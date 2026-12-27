@@ -160,7 +160,8 @@ pub(crate) mod tests {
 
     // Signed with a throwaway key (`tauri signer generate`), never a release key.
     pub(crate) const TEST_KEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDJDNkMyMzZCOTYwN0Q2MTAKUldRUTFnZVdheU5zTElwbGNISW5BM004RDlaYWhmZ1ZRNkFONXFqdmI0YnY1dnZTMnFhWWdiU3gK";
-    pub(crate) const DATA: &[u8] = b"vigie signed data";
+    // The text is the signed one: Argus made these signatures.
+    pub(crate) const DATA: &[u8] = b"argus signed data";
     /// `DATA`, signed for version 1.2.3.
     pub(crate) const DATA_SIG: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRUTFnZVdheU5zTExIN1c3aUMxUE10KzNRblg5eWwvb1J3aFUyZ1VTR1AvdVdTVkxKU1NvL2VRSldYd1FuMjFOUCt6V1dZRmNMNllOM3dwOWdWM3Y2SDRFY2tPekxTM0FVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzkyMTg2NDc3CWZpbGU6ZGF0YS5iaW4JdmVyc2lvbjoxLjIuMwpqVW1oV3FjNEMvSnFqdHJ3bjFYOVVEMlQ3RnY4TVE4eUg2WVN4YXhQeGtTSWhkWXk5SkZ6cFlVaU1LQUNpSGZyYmUwLy9YWHRjYWFOYmhuM0Ixd2hBdz09Cg==";
 
@@ -198,7 +199,7 @@ pub(crate) mod tests {
             pq: None,
         };
         assert_eq!(
-            verify_update(b"vigie signed datA", tampered, &keys, INSTALLER, "1.2.3"),
+            verify_update(b"argus signed datA", tampered, &keys, INSTALLER, "1.2.3"),
             Err(SIGNATURE)
         );
         // Required without a key to check it with: nothing passes.
@@ -254,21 +255,24 @@ pub(crate) mod tests {
         assert!(check(&keys(None, false).strict(), None).is_ok());
     }
 
-    /// The normal updater must reject a missing signature even without
-    /// the release check's explicit strict mode.
+    /// Without keys, updates are off and nothing passes; with them, every one
+    /// must be readable and the post-quantum signature required.
     #[test]
-    fn embedded_policy_requires_post_quantum_signatures() {
+    fn embedded_keys_are_absent_or_complete() {
+        let updater = &vigie_app::config::manifest()["updater"];
+        let embedded = TrustedKeys::embedded();
         assert_eq!(
-            super::verify_pq(DATA, None, &TrustedKeys::embedded(), INSTALLER, "1.2.3"),
+            check(&embedded, None),
+            Err(SIGNATURE),
+            "a throwaway key is trusted"
+        );
+        if embedded.minisign.is_empty() {
+            return;
+        }
+        assert_eq!(
+            super::verify_pq(DATA, None, &embedded, INSTALLER, "1.2.3"),
             Err(SIGNATURE)
         );
-    }
-
-    /// The keys this build trusts must all be readable.
-    #[test]
-    fn embedded_keys_decode() {
-        let updater = &vigie_app::config::manifest()["updater"];
-        assert!(updater["pubkey"].as_str().is_some_and(|k| !k.is_empty()));
         let listed = updater["pqPubkeys"].as_array().cloned().unwrap_or_default();
         assert!(!listed.is_empty(), "missing post-quantum public keys");
         for key in &listed {
