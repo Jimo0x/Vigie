@@ -75,8 +75,10 @@ impl Lang {
             format!("{days} {day} {hours} h {minutes} min")
         } else if hours > 0 {
             format!("{hours} h {minutes} min")
-        } else {
+        } else if minutes > 0 {
             format!("{minutes} min {} s", seconds % 60)
+        } else {
+            format!("{seconds} s")
         }
     }
 }
@@ -94,5 +96,6 @@ mod tests {
         assert_eq!(En.bytes(512), "512 B");
         assert_eq!(Fr.duration(90_061), "1 j 1 h 1 min");
         assert_eq!(En.duration(61), "1 min 1 s");
+        assert_eq!(Fr.duration(12), "12 s");
     }
 }
