@@ -44,6 +44,7 @@ icons! {
     Globe "globe",
     Gpu "gpu",
     HardDrive "hard-drive",
+    History "history",
     Info "info",
     Languages "languages",
     LayoutGrid "layout-grid",
@@ -63,6 +64,7 @@ icons! {
     Square "square",
     Thermometer "thermometer",
     Timer "timer",
+    Trash "trash-2",
     X "x",
 }
 

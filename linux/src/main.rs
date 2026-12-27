@@ -2,17 +2,20 @@
 //! apps and specifications, in French or English.
 
 mod app;
+mod history;
 mod i18n;
 mod linux;
 mod lists;
 mod performance;
 mod preferences;
 mod processes;
+mod record;
 mod sampler;
 mod settings;
 mod specs;
 mod table;
 mod theme;
+mod usage;
 mod widgets;
 
 use i18n::Lang;
@@ -28,7 +31,8 @@ Vigie, moniteur système pour Linux / system monitor for Linux
   vigie --json             un relevé complet en JSON / one full reading as JSON
   vigie --version | --help
 
-PAGE: processes performance services connections startup specs settings about
+PAGE: processes performance services connections history startup specs
+      settings about
 ";
 
 /// Unlike `print!`, no panic when the reader (`| head`) has gone.
@@ -46,6 +50,7 @@ fn page(name: &str) -> Option<Page> {
         "performance" => Page::Performance,
         "services" => Page::Services,
         "connections" => Page::Connections,
+        "history" => Page::History,
         "startup" => Page::Startup,
         "specs" => Page::Specs,
         "settings" => Page::Settings,
@@ -83,7 +88,7 @@ fn run() -> Result<ExitCode, Box<dyn std::error::Error>> {
             return Ok(print(&specs::markdown(&sampler.specs(lang), lang)));
         }
         // Rates and processor time need two readings.
-        std::thread::sleep(std::time::Duration::from_millis(500));
+        std::thread::sleep(std::time::Duration::from_secs(1));
         let text = serde_json::to_string_pretty(&sampler.snapshot())?;
         return Ok(print(&(text + "\n")));
     }

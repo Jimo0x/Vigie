@@ -1,6 +1,7 @@
 //! The window: its state, title bar, tabs, status bar and dialogs. Each page
 //! has a module of its own.
 
+use crate::history::Past;
 use crate::i18n::Lang;
 use crate::linux::{App, Connection, Service, StartupApp};
 use crate::processes::View;
@@ -98,6 +99,9 @@ impl History {
             );
             self.push(&format!("sent:{}", network.name), network.sent as f32);
         }
+        if let Some(gpu) = s.busiest_gpu() {
+            self.push("gpu", gpu.usage.unwrap_or(0.));
+        }
         for (index, gpu) in s.gpus.iter().enumerate() {
             if let Some(usage) = gpu.usage {
                 self.push(&format!("gpu:{index}"), usage);
@@ -140,9 +144,11 @@ pub struct Vigie {
     jobs: Sender<Job>,
     news: Receiver<News>,
     /// Readings are left aside: the figures stay as they are.
-    paused: bool,
+    pub paused: bool,
     pub snapshot: Snapshot,
     pub history: History,
+    /// The recorded history and how it is shown.
+    pub past: Past,
     pub apps: HashMap<String, App>,
     pub services: Option<Result<Vec<Service>, String>>,
     pub connections: Vec<Connection>,
@@ -153,7 +159,7 @@ pub struct Vigie {
     /// The rows folded or unfolded by hand.
     pub flipped: HashSet<String>,
     pub pane: bool,
-    pub sorts: [Sort; 4],
+    pub sorts: [Sort; 5],
     /// The process selected, with its start: the number alone may be reused.
     pub process: Option<(u32, u64)>,
     pub service: Option<(String, bool)>,
@@ -197,6 +203,7 @@ impl Vigie {
             paused: false,
             snapshot: Snapshot::default(),
             history: History::default(),
+            past: Past::default(),
             apps: HashMap::new(),
             services: None,
             connections: Vec::new(),
@@ -211,6 +218,7 @@ impl Vigie {
                 sort(0, false),
                 sort(3, false),
                 sort(0, false),
+                sort(1, true),
             ],
             process: None,
             service: None,
@@ -270,6 +278,7 @@ impl Vigie {
                 News::Services(services) => self.services = Some(services),
                 News::Connections(connections) => self.connections = connections,
                 News::Startup(apps) => self.startup = apps,
+                News::Past(from, to, frames) => self.past.take(from, to, frames),
                 News::Specs(specs) => self.specs = specs,
                 News::Applications(apps) => self.apps = apps,
                 News::Done(Ok(())) => {
@@ -352,6 +361,7 @@ impl Vigie {
                 "Search name or description",
             ),
             Page::Startup => self.t("Rechercher un nom", "Search name"),
+            Page::History => self.t("Rechercher un processus", "Search process"),
             Page::Connections => self.t(
                 "Rechercher une adresse, un processus",
                 "Search address or process",
@@ -434,6 +444,7 @@ impl Vigie {
             (Page::Services, "Services", "Services"),
             (Page::Startup, "Démarrage", "Startup"),
             (Page::Connections, "Connexions", "Connections"),
+            (Page::History, "Historique", "History"),
             (Page::Specs, "Spécifications", "Specifications"),
             (Page::Settings, "Paramètres", "Settings"),
             (Page::About, "À propos", "About"),
@@ -447,6 +458,7 @@ impl Vigie {
             Key::Num6,
             Key::Num7,
             Key::Num8,
+            Key::Num9,
         ];
         ui.scope_builder(UiBuilder::new().max_rect(left), |ui| {
             ui.style_mut().spacing.scroll.bar_width = 0.;
@@ -730,6 +742,9 @@ impl Vigie {
         });
         if yes {
             if let Some(question) = self.question.take() {
+                if matches!(question.job, Job::Forget) {
+                    self.past.forget();
+                }
                 self.send(question.job);
             }
         } else if no || modal.should_close() {
@@ -786,6 +801,7 @@ impl Vigie {
                 Page::Services => self.service_list(ui),
                 Page::Connections => self.connection_list(ui),
                 Page::Startup => self.startup_list(ui),
+                Page::History => self.past(ui),
                 Page::Specs => self.specifications(ui),
                 Page::Settings => self.preferences(ui),
                 Page::About => self.about(ui),
@@ -895,6 +911,7 @@ mod tests {
                 Page::Services,
                 Page::Startup,
                 Page::Connections,
+                Page::History,
                 Page::Specs,
                 Page::Settings,
                 Page::About,
@@ -931,6 +948,55 @@ mod tests {
         // The category folds, and takes its rows with it.
         window.click(row(0.));
         assert!(window.app.flipped.contains("Background"));
+    }
+
+    #[test]
+    fn the_history_is_asked_for_pinned_and_zoomed() {
+        use crate::record::{Frame, Program};
+        let mut window = Window::open(vec2(1280., 800.));
+        window.app.page = Page::History;
+        window.frame(Vec::new());
+        let Ok(Job::Past(from, to)) = window.jobs.try_recv() else {
+            panic!("the page asks for its frames");
+        };
+        assert_eq!(to - from, 300);
+        let program = Program {
+            name: "web".into(),
+            cpu: 12.,
+            memory: 1e9,
+            ..Default::default()
+        };
+        let frame = |index: u64| Frame {
+            time: from + index * 5,
+            values: vec![Some(40.); 10],
+            peak: 60.,
+            programs: vec![program.clone()],
+        };
+        let frames = (0..60).filter(|index| !(20..30).contains(index)).map(frame);
+        window.app.past.take(from, to, frames.collect());
+        window.frame(Vec::new());
+        // The only program, in the table under the curves.
+        window.click(pos2(300., 555.));
+        assert!(
+            window.app.past.follows("web"),
+            "{:?}",
+            window.app.past.held()
+        );
+        window.click(pos2(700., 200.));
+        let (pinned, zoomed) = window.app.past.held();
+        assert!(pinned && !zoomed);
+        window.frame(vec![Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: vec2(0., 200.),
+            modifiers: Modifiers::NONE,
+            phase: egui::TouchPhase::Move,
+            source: egui::MouseWheelSource::Wheel,
+        }]);
+        (0..5).for_each(|_| window.frame(Vec::new()));
+        assert!(window.app.past.held().1);
+        // Back to live, at the right of the readings.
+        window.click(pos2(1200., 102.));
+        assert_eq!(window.app.past.held(), (false, false));
     }
 
     #[test]

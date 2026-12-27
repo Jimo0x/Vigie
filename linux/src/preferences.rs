@@ -1,7 +1,8 @@
 //! The Specifications, Settings and About pages.
 
-use crate::app::{INTERVALS, Vigie};
+use crate::app::{INTERVALS, Question, Vigie};
 use crate::i18n::Lang;
+use crate::sampler::Job;
 use crate::settings::Theme;
 use crate::specs::{self, Part};
 use crate::theme::{self, palette};
@@ -131,6 +132,7 @@ impl Vigie {
                 self.t("Langue et apparence", "Language and appearance"),
             ),
             (Icon::Timer, self.t("Données", "Data")),
+            self.history_section(),
             (Icon::Bell, self.t("Alertes", "Alerts")),
         ];
         let current = Id::unique("settings-section");
@@ -232,6 +234,57 @@ impl Vigie {
                 });
 
                 heading(ui, 2);
+                let name = self.t("Enregistrer l’historique", "Record the history");
+                let about = self.t(
+                    "Tant que Vigie est ouverte : mesures et noms des programmes, sur ce disque seulement.",
+                    "While Vigie is open: readings and names of programs, on this disk only.",
+                );
+                setting(ui, Icon::History, name, about, |ui| {
+                    toggle(ui, &mut self.settings.record, name);
+                });
+                let days = |days: u64| {
+                    let unit = if days > 1 {
+                        lang.t("jours", "days")
+                    } else {
+                        lang.t("jour", "day")
+                    };
+                    format!("{days} {unit}")
+                };
+                let name = self.t("Durée de conservation", "Keep for");
+                let about = self.t(
+                    "Les jours plus anciens sont supprimés.",
+                    "Older days are deleted.",
+                );
+                setting(ui, Icon::Timer, name, about, |ui| {
+                    combo("keep-days")
+                        .width(110.)
+                        .selected_text(days(self.settings.keep_days))
+                        .show_ui(ui, |ui| {
+                            for count in [1, 3, 7, 30] {
+                                let kept = &mut self.settings.keep_days;
+                                ui.selectable_value(kept, count, days(count));
+                            }
+                        });
+                });
+                let used = lang.bytes(self.past.size());
+                let about = format!("{} {used}", self.t("Taille :", "Size:"));
+                let name = self.t("Fichiers de l’historique", "History files");
+                let delete = self.t("Supprimer", "Delete");
+                setting(ui, Icon::Trash, name, &about, |ui| {
+                    if ui.button(delete).clicked() {
+                        let text = self.t(
+                            "Supprimer tout l’historique enregistré ? Il ne pourra pas être retrouvé.",
+                            "Delete the whole recorded history? It cannot be recovered.",
+                        );
+                        self.question = Some(Question {
+                            text: text.to_owned(),
+                            yes: delete,
+                            job: Job::Forget,
+                        });
+                    }
+                });
+
+                heading(ui, 3);
                 let name = self.t("Notifications d’alerte", "Alert notifications");
                 let about = self.t(
                     "Prévenir quand une mesure reste au-dessus de son seuil.",

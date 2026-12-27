@@ -53,6 +53,8 @@ struct Sums {
     memory: u64,
     read: u64,
     written: u64,
+    network: u64,
+    gpu: f32,
 }
 
 impl Sums {
@@ -63,6 +65,8 @@ impl Sums {
             sums.memory += p.memory;
             sums.read += p.read;
             sums.written += p.written;
+            sums.network += p.received + p.sent;
+            sums.gpu += p.gpu;
         }
         sums
     }
@@ -123,7 +127,9 @@ fn order(rows: &mut [Row], sort: Sort) {
             3 => a.sums.cpu.total_cmp(&b.sums.cpu),
             4 => a.sums.memory.cmp(&b.sums.memory),
             5 => a.sums.read.cmp(&b.sums.read),
-            _ => a.sums.written.cmp(&b.sums.written),
+            6 => a.sums.written.cmp(&b.sums.written),
+            7 => a.sums.network.cmp(&b.sums.network),
+            _ => a.sums.gpu.total_cmp(&b.sums.gpu),
         };
         directed(order, sort).then(a.first.pid.cmp(&b.first.pid))
     });
@@ -285,11 +291,11 @@ fn csv(processes: &[Process]) -> String {
         format!("\"{guard}{}\"", text.replace('"', "\"\""))
     };
     let mut out = String::from(
-        "pid,parent,name,user,cpu_percent,memory_bytes,read_bytes_per_s,written_bytes_per_s,status,threads,command\n",
+        "pid,parent,name,user,cpu_percent,memory_bytes,read_bytes_per_s,written_bytes_per_s,status,threads,command,received_bytes_per_s,sent_bytes_per_s,gpu_percent\n",
     );
     for p in processes {
         out += &format!(
-            "{},{},{},{},{:.2},{},{},{},{},{},{}\n",
+            "{},{},{},{},{:.2},{},{},{},{},{},{},{},{},{:.2}\n",
             p.pid,
             p.parent.map(|n| n.to_string()).unwrap_or_default(),
             quote(&p.name),
@@ -300,7 +306,10 @@ fn csv(processes: &[Process]) -> String {
             p.written,
             quote(&p.status),
             p.threads,
-            quote(&p.command)
+            quote(&p.command),
+            p.received,
+            p.sent,
+            p.gpu
         );
     }
     out
@@ -317,7 +326,7 @@ fn status(name: &str, lang: Lang) -> &str {
     }
 }
 
-fn app_icon(ui: &Ui, center: egui::Pos2, size: f32, app: Option<&App>, color: Color32) {
+pub fn app_icon(ui: &Ui, center: egui::Pos2, size: f32, app: Option<&App>, color: Color32) {
     if let Some((address, bytes)) = app.and_then(|app| app.icon.as_ref()) {
         let source = ImageSource::Bytes {
             uri: address.clone().into(),
@@ -445,13 +454,8 @@ impl Vigie {
                 top: network_top,
             },
         ];
-        // Intel's driver publishes no usage: no graph of nothing.
-        let card = s
-            .gpus
-            .iter()
-            .enumerate()
-            .find(|(_, gpu)| gpu.usage.is_some());
-        if let Some((index, gpu)) = card {
+        // No graph of nothing where no card tells its usage.
+        if let Some(gpu) = s.busiest_gpu() {
             let heat = gpu.temperature.map(|t| format!("{} °C", number(t)));
             vitals.push(Vital {
                 name: "GPU",
@@ -460,10 +464,7 @@ impl Vigie {
                 figure: number(gpu.usage.unwrap_or(0.)),
                 unit: "%".into(),
                 detail: heat.unwrap_or_default(),
-                lines: vec![Line {
-                    values: h.get(&format!("gpu:{index}")),
-                    dashed: false,
-                }],
+                lines: vec![line("gpu")],
                 top: 100.,
             });
         }
@@ -546,12 +547,14 @@ impl Vigie {
         let s = &self.snapshot;
         let columns = [
             column(self.t("Nom", "Name"), 0., false),
-            column("PID", 72., true),
-            column(self.t("Utilisateur", "User"), 88., false),
-            column("CPU", 70., true),
-            column(self.t("Mémoire", "Memory"), 92., true),
-            column(self.t("Lecture", "Disk read"), 96., true),
-            column(self.t("Écriture", "Disk write"), 96., true),
+            column("PID", 68., true),
+            column(self.t("Utilisateur", "User"), 84., false),
+            column("CPU", 66., true),
+            column(self.t("Mémoire", "Memory"), 88., true),
+            column(self.t("Lecture", "Disk read"), 92., true),
+            column(self.t("Écriture", "Disk write"), 92., true),
+            column(self.t("Réseau", "Network"), 92., true),
+            column("GPU", 60., true),
         ];
         let rate = |bytes: u64| match bytes {
             0 => "0".to_owned(),
@@ -566,6 +569,9 @@ impl Vigie {
             whole(percent(s.memory_used, s.memory_total)),
             rate(s.disk_read),
             rate(s.disk_written),
+            rate(s.received + s.sent),
+            s.busiest_gpu()
+                .map_or("–".to_owned(), |gpu| whole(gpu.usage.unwrap_or(0.))),
         ];
         let list = List {
             all: &s.processes,
@@ -580,10 +586,10 @@ impl Vigie {
         let mut fold = None;
         let figures = |row: &Row| {
             let sums = row.sums;
-            let tenths = usize::from(sums.cpu < 10. && sums.cpu >= 0.05);
+            let part = |value: f32| lang.percent(value, usize::from((0.05..10.).contains(&value)));
             [
                 (
-                    lang.percent(sums.cpu, tenths),
+                    part(sums.cpu),
                     theme::heat(Heat::Percent, sums.cpu.into()),
                     sums.cpu >= 0.05,
                 ),
@@ -601,6 +607,16 @@ impl Vigie {
                     rate(sums.written),
                     theme::heat(Heat::Rate, sums.written as f64),
                     sums.written > 0,
+                ),
+                (
+                    rate(sums.network),
+                    theme::heat(Heat::Rate, sums.network as f64),
+                    sums.network > 0,
+                ),
+                (
+                    part(sums.gpu),
+                    theme::heat(Heat::Percent, sums.gpu.into()),
+                    sums.gpu >= 0.05,
                 ),
             ]
         };
@@ -939,6 +955,9 @@ impl Vigie {
             (self.t("Mémoire", "Memory"), lang.bytes(process.memory)),
             (self.t("Lecture", "Disk read"), rate(process.read)),
             (self.t("Écriture", "Disk write"), rate(process.written)),
+            (self.t("Réception", "Receive"), rate(process.received)),
+            (self.t("Envoi", "Send"), rate(process.sent)),
+            ("GPU", lang.percent(process.gpu, 1)),
             ("Threads", process.threads.to_string()),
             (
                 self.t("Actif depuis", "Running for"),
@@ -1097,6 +1116,6 @@ mod tests {
         let text = csv(&[one]);
         let line = text.lines().nth(1).unwrap();
         assert!(line.contains("\"a\"\"b\""), "{line}");
-        assert!(line.ends_with("\"'=cmd()\""), "{line}");
+        assert!(line.contains(",\"'=cmd()\",0,0,0.00"), "{line}");
     }
 }

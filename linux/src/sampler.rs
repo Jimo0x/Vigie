@@ -5,8 +5,10 @@ use crate::i18n::Lang;
 use crate::linux::{
     self, App, Battery, Cards, Connection, Gpu, Service, ServiceAction, StartupApp,
 };
+use crate::record::{self, Frame, RECENT, Recorder};
 use crate::settings::Settings;
 use crate::specs::{self, Section};
+use crate::usage::Usage;
 use serde::Serialize;
 use std::collections::HashMap;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
@@ -22,6 +24,7 @@ pub enum Page {
     Performance,
     Services,
     Connections,
+    History,
     Startup,
     Specs,
     Settings,
@@ -40,6 +43,10 @@ pub struct Process {
     /// Bytes per second.
     pub read: u64,
     pub written: u64,
+    pub received: u64,
+    pub sent: u64,
+    /// Percent of the graphics card it uses most.
+    pub gpu: f32,
     pub status: String,
     pub threads: usize,
     pub command: String,
@@ -99,6 +106,17 @@ pub struct Snapshot {
     pub processes: Vec<Process>,
 }
 
+impl Snapshot {
+    /// The card at work: a laptop has one that sleeps.
+    pub fn busiest_gpu(&self) -> Option<&Gpu> {
+        let known = self.gpus.iter().filter(|gpu| gpu.usage.is_some());
+        known.max_by(|a, b| {
+            let usage = |gpu: &Gpu| gpu.usage.unwrap_or(0.);
+            usage(a).total_cmp(&usage(b))
+        })
+    }
+}
+
 pub enum Job {
     /// The page in view: only its lists are read.
     Show(Page),
@@ -116,6 +134,10 @@ pub enum Job {
     },
     Service(Service, ServiceAction),
     Startup(StartupApp, bool),
+    /// The history between two moments, in seconds since 1970.
+    Past(u64, u64),
+    /// Deletes the history.
+    Forget,
 }
 
 pub enum News {
@@ -125,6 +147,8 @@ pub enum News {
     Startup(Vec<StartupApp>),
     Specs(Vec<Section>),
     Applications(HashMap<String, App>),
+    /// The moments asked for, and what was recorded between them.
+    Past(u64, u64, Vec<Frame>),
     /// What an action came to; an error in the tool's own words.
     Done(Result<(), String>),
 }
@@ -136,6 +160,7 @@ pub struct Sampler {
     components: Components,
     users: Users,
     cards: Cards,
+    usage: Usage,
     /// Bytes read, bytes written and busy milliseconds of each disk.
     counted: HashMap<String, (u64, u64, u64)>,
     /// The physical network interfaces met, with their card's name.
@@ -166,6 +191,12 @@ fn is_cpu_sensor(label: &str) -> bool {
 impl Sampler {
     pub fn new() -> Result<Self, sysinfo::Error> {
         let mut system = System::new_all()?;
+        let disks = Disks::new_with_refreshed_list()?;
+        let components = Components::new_with_refreshed_list()?;
+        let users = Users::new_with_refreshed_list()?;
+        let cards = Cards::find();
+        let usage = Usage::new();
+        // The counters last, beside the clock: the first rates are true too.
         system.refresh_cpu_usage();
         let counted = linux::disks()
             .into_iter()
@@ -175,11 +206,12 @@ impl Sampler {
             counted,
             adapters: HashMap::new(),
             system,
-            disks: Disks::new_with_refreshed_list()?,
+            disks,
             networks: Networks::new_with_refreshed_list()?,
-            components: Components::new_with_refreshed_list()?,
-            users: Users::new_with_refreshed_list()?,
-            cards: Cards::find(),
+            components,
+            users,
+            cards,
+            usage,
             last: Instant::now(),
         })
     }
@@ -277,6 +309,9 @@ impl Sampler {
             .filter(|(label, _)| is_cpu_sensor(label))
             .map(|(_, t)| *t)
             .reduce(f32::max);
+        let mut gpus = self.cards.read();
+        let shares = self.usage.read(&mut gpus);
+        let share = |pid: Pid| shares.get(&pid.as_u32()).copied().unwrap_or_default();
         let threads = self.system.cpus().len().max(1) as f32;
         let processes: Vec<Process> = self
             .system
@@ -296,6 +331,9 @@ impl Sampler {
                 memory: process.memory(),
                 read: per_second(process.disk_usage().read_bytes, seconds),
                 written: per_second(process.disk_usage().written_bytes, seconds),
+                received: share(process.pid()).received,
+                sent: share(process.pid()).sent,
+                gpu: share(process.pid()).gpu,
                 status: process.status().to_string(),
                 threads: process.tasks().map_or(1, |tasks| tasks.len().max(1)),
                 command: process
@@ -343,7 +381,7 @@ impl Sampler {
             networks,
             temperatures,
             cpu_temperature,
-            gpus: self.cards.read(),
+            gpus,
             processes,
         }
     }
@@ -396,6 +434,7 @@ pub fn start(
     std::thread::Builder::new()
         .name("vigie-sampler".into())
         .spawn(move || {
+            let mut recorder = Recorder::new(record::folder());
             let mut alarms: [Alarm; 3] = Default::default();
             let mut lists_due = Instant::now();
             // The language the names below were read in.
@@ -408,6 +447,12 @@ pub fn start(
                     let snapshot = sampler.snapshot();
                     if settings.alerts {
                         alert(&settings, &snapshot, &mut alarms);
+                    }
+                    let keep = settings.record.then_some(settings.keep_days);
+                    if let Err(error) = recorder.take(&snapshot, keep) {
+                        let lang = settings.lang.unwrap_or_else(Lang::system);
+                        let text = lang.t("Historique non enregistré : ", "History not saved: ");
+                        let _ = tell.send(News::Done(Err(format!("{text}{error}"))));
                     }
                     if tell.send(News::Snapshot(Box::new(snapshot))).is_err() {
                         return;
@@ -461,6 +506,7 @@ pub fn start(
                     }
                     Job::Configure(changed) => {
                         settings = changed;
+                        recorder.reopen();
                         lists_due = Instant::now();
                         continue;
                     }
@@ -488,6 +534,26 @@ pub fn start(
                         });
                         continue;
                     }
+                    Job::Past(from, to) => {
+                        // The last minutes are in memory; the rest may take
+                        // a while to read.
+                        if to.saturating_sub(from) <= RECENT && from + RECENT + 30 >= record::now()
+                        {
+                            let within = |frame: &&Frame| (from..=to).contains(&frame.time);
+                            let frames = recorder.recent.iter().filter(within).cloned();
+                            let _ = tell.send(News::Past(from, to, frames.collect()));
+                            wake();
+                            continue;
+                        }
+                        let (tell, wake) = (tell.clone(), wake.clone());
+                        std::thread::spawn(move || {
+                            let frames = record::folder().map(|dir| record::read(&dir, from, to));
+                            let _ = tell.send(News::Past(from, to, frames.unwrap_or_default()));
+                            wake();
+                        });
+                        continue;
+                    }
+                    Job::Forget => recorder.forget().map_err(|error| error.to_string()),
                     Job::Startup(app, enabled) => {
                         lists_due = Instant::now();
                         linux::set_startup(&app, enabled).map_err(|error| error.to_string())
