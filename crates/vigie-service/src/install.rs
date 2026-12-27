@@ -974,8 +974,8 @@ mod tests {
                 "start",
                 "registered",
                 "flush",
-                "remove vigie-service.old.exe",
                 "remove left.exe",
+                "remove vigie-service.old.exe",
             ]
         );
         assert_eq!(world.files(), [IMAGE]);

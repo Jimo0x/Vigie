@@ -92,4 +92,4 @@ When `vigie.exe --mcp` cannot obtain a response from Vigie, it returns one of th
 | `Vigie answered in a form this program cannot read.` | After an update, the running Vigie instance and `vigie.exe` are different versions | Restart Vigie |
 | `Vigie has not taken its first sample yet.` | Vigie has just started | Retry shortly |
 
-During an Vigie update, the installer ends running bridge processes before replacing `vigie.exe`. A bridge process that the AI client restarts in the meantime writes `vigie --mcp: Vigie is being updated; connect again once the update is done` to standard error and exits immediately, without holding the program file being replaced. Once the update finishes, reconnect from the AI client.
+During a Vigie update, the installer ends running bridge processes before replacing `vigie.exe`. A bridge process that the AI client restarts in the meantime writes `vigie --mcp: Vigie is being updated; connect again once the update is done` to standard error and exits immediately, without holding the program file being replaced. Once the update finishes, reconnect from the AI client.

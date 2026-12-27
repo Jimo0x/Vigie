@@ -1346,13 +1346,13 @@ mod native {
             };
             assert_eq!(blocked.failure.unwrap().stage, "copy program bytes");
             assert_eq!(std::fs::read(&target).unwrap(), original);
-            assert_eq!(names(&directory), ["vigie.exe", "replacement.exe"]);
+            assert_eq!(names(&directory), ["replacement.exe", "vigie.exe"]);
             drop(lock);
             // What a power cut during an earlier copy leaves is replaced.
             std::fs::write(directory.join("vigie.exe.partial"), b"part of a program").unwrap();
             assert!(copy_main(&source, &target, &mut log).is_ok());
             assert_eq!(std::fs::read(&target).unwrap(), replacement);
-            assert_eq!(names(&directory), ["vigie.exe", "replacement.exe"]);
+            assert_eq!(names(&directory), ["replacement.exe", "vigie.exe"]);
             let path = log.path.clone();
             drop(log);
             if let Some(path) = path {
@@ -1383,7 +1383,7 @@ mod native {
                 })
             );
             assert_eq!(std::fs::read(&target).unwrap(), b"installed program");
-            assert_eq!(names(&directory), ["vigie.exe", "replacement.exe"]);
+            assert_eq!(names(&directory), ["replacement.exe", "vigie.exe"]);
             drop(held);
             assert!(copy_main(&source, &target, &mut log).is_ok());
             assert_eq!(std::fs::read(&target).unwrap(), b"replacement program");
@@ -1422,7 +1422,7 @@ mod native {
         #[test]
         #[ignore = "subprocess fixture, run by a parent test"]
         fn running_instance_fixture() {
-            // The running program holds its own image, as an Vigie in the
+            // The running program holds its own image, as a Vigie in the
             // tray holds the installed vigie.exe.
             let directory = PathBuf::from(std::env::var_os("VIGIE_INSTALLER_TEST_DIR").unwrap());
             std::fs::write(directory.join("ready"), b"").unwrap();

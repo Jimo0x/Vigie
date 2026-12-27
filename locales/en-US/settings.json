@@ -807,7 +807,7 @@
       "export": "Could not export configuration file: {error}",
       "read": "Could not read configuration file: {error}",
       "tooLarge": "The configuration file exceeds 4 MiB and cannot be imported.",
-      "notConfig": "The selected file is not an Vigie configuration file.",
+      "notConfig": "The selected file is not a Vigie configuration file.",
       "newerVersion": "This configuration file was exported by a newer version of Vigie. Update Vigie first.",
       "corrupt": "The configuration file is damaged and cannot be imported.",
       "apply": "Could not import configuration: {error}",

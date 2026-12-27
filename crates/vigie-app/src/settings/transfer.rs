@@ -205,7 +205,7 @@ pub fn parse(bytes: &[u8]) -> Result<ImportedConfig, TransferError> {
     if bytes.len() as u64 > MAX_BYTES {
         return Err(TransferError::TooLarge);
     }
-    // Text that does not parse is damaged only if it names itself an Vigie
+    // Text that does not parse is damaged only if it names itself a Vigie
     // configuration; anything else is some other file picked by mistake.
     let value: Value = serde_json::from_slice(bytes).map_err(|_| {
         if bytes.windows(13).any(|w| w == b"\"vigieConfig\"") {

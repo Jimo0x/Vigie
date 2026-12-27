@@ -1240,7 +1240,7 @@ mod tests {
             .map(|entry| entry.unwrap().file_name().into_string().unwrap())
             .collect();
         left.sort();
-        assert_eq!(left, [IMAGE, LAUNCHER, ICON, "grant.json", "launch.json"]);
+        assert_eq!(left, ["grant.json", "launch.json", IMAGE, LAUNCHER, ICON]);
         // An account without a folder here has nothing to remove.
         assert_eq!(remove_account_in_cleanup(&root, mine, never), Ok(false));
         // Only an account's own folder is ever named.

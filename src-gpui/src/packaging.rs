@@ -164,7 +164,7 @@ mod tests {
             .map(|path| path.file_name().unwrap().to_string_lossy().into_owned())
             .collect();
         found.sort();
-        assert_eq!(found, ["Vigie.lnk", "Other.LNK"]);
+        assert_eq!(found, ["Other.LNK", "Vigie.lnk"]);
         assert!(links_in(&folder.join("missing")).is_empty());
         std::fs::remove_dir_all(&folder).unwrap();
     }

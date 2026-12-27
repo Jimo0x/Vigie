@@ -57,7 +57,7 @@
   ; Reinstalling keeps both.
   ${If} $EXEDIR != $INSTDIR
     ; Restart Manager (CheckIfAppIsRunning) closes only $INSTDIR's vigie.exe.
-    ; An Vigie the task manager replacement opened is a copy in the service's
+    ; A Vigie the task manager replacement opened is a copy in the service's
     ; folder: left running, it keeps the single-instance lock and its settings,
     ; so the next install's first start goes to it (no onboarding though the
     ; data was deleted, the old settings written back). Ending it first also

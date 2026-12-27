@@ -207,7 +207,7 @@ mod tests {
     #[test]
     fn groups_changes_under_their_headings() {
         let note = parse(
-            "**此版本已撤回。**\n\n本版新增界面缩放。\n\n### 新功能\n\n- **界面缩放**：自定义比例。\n- **字体大小**: 可调整，\n  立即生效。\n\n### Fixes\n\n- Plain change ([#20](https://example.com))\n\n### 包含的更新\n\n- 包含 v0.3.1 的修复。\n",
+            "**此版本已撤回。**\n\n本版新增界面缩放。\n\n### Nouvelles fonctionnalités\n\n- **界面缩放**：自定义比例。\n- **字体大小**: 可调整，\n  立即生效。\n\n### Fixes\n\n- Plain change ([#20](https://example.com))\n\n### Changements inclus\n\n- 包含 v0.3.1 的修复。\n",
         );
         assert_eq!(note.notice.as_deref(), Some("此版本已撤回。"));
         assert_eq!(note.intro, ["本版新增界面缩放。"]);
@@ -234,18 +234,17 @@ mod tests {
     #[test]
     fn headings_of_every_language_have_their_kind() {
         for (title, kind) in [
-            ("升级提示", Kind::Upgrade),
             ("Upgrading", Kind::Upgrade),
-            ("Hinweise zur Aktualisierung", Kind::Upgrade),
-            ("已知限制", Kind::Known),
+            ("Remarques sur la mise à jour", Kind::Upgrade),
             ("Known issues", Kind::Known),
-            ("既知の問題", Kind::Known),
-            ("破坏性变更", Kind::Breaking),
+            ("Limitations connues", Kind::Known),
+            ("Breaking changes", Kind::Breaking),
+            ("Changements incompatibles", Kind::Breaking),
             ("Performance", Kind::Performance),
-            ("Производительность", Kind::Performance),
-            ("修正", Kind::Fix),
+            ("Performances", Kind::Performance),
+            ("Corrections", Kind::Fix),
             ("Nouvelles fonctionnalités", Kind::Feature),
-            ("Cambios incluidos", Kind::Other),
+            ("Changements inclus", Kind::Other),
         ] {
             let note = parse(&format!("### {title}\n\n- x\n"));
             assert_eq!(note.groups[0].kind, kind, "{title}");

@@ -142,7 +142,7 @@ struct Targets<'a> {
     launcher: &'a Path,
 }
 
-/// Points the account's shortcuts that start `source` or an Vigie copy at
+/// Points the account's shortcuts that start `source` or a Vigie copy at
 /// `launcher`. What could not be changed is logged and stays as it is.
 pub(super) fn retarget(id: &str, source: &Path, launcher: &Path) {
     if !launcher.is_file() {

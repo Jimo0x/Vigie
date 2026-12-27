@@ -64,7 +64,7 @@ pub fn is_interface_name(name: &str) -> bool {
 }
 
 /// Whether `path` is one of the replacement's interface copies in this
-/// build's protected folder. An Vigie opened by the replacement runs one, and
+/// build's protected folder. A Vigie opened by the replacement runs one, and
 /// the uninstaller's Restart Manager check knows only the installed vigie.exe.
 pub fn is_interface_copy(path: &Path) -> bool {
     let Ok(dir) = crate::layout::root() else {
@@ -651,13 +651,13 @@ mod tests {
         assert_eq!(disk.read(RECOVER), Some(NEW.1));
         assert_eq!(disk.read(RECOVERY_TEXT), Some(recovery_text().as_bytes()));
         // The replaced copy is gone with nothing running it.
-        assert_eq!(disk.names(), [LAUNCHER, RECOVER, INTERFACE, RECOVERY_TEXT]);
+        assert_eq!(disk.names(), [RECOVERY_TEXT, LAUNCHER, RECOVER, INTERFACE]);
         // Already this build: nothing is written again.
         let before = disk.clone();
         assert!(follow(&mut record, &mut disk, &j, b"ui 2", NEW).unwrap());
         assert_eq!(disk, before);
 
-        // An Vigie the replacement opened still runs: its file stays under
+        // A Vigie the replacement opened still runs: its file stays under
         // another name until it exits, and the copy in place is the new one.
         let (mut record, mut disk, j) = enabled();
         disk.run(INTERFACE);
@@ -703,7 +703,7 @@ mod tests {
 
     #[test]
     fn a_failed_follow_keeps_the_copy_the_record_names() {
-        // Whether an Vigie the replacement opened runs the copy meanwhile.
+        // Whether a Vigie the replacement opened runs the copy meanwhile.
         for running in [false, true] {
             // The launcher is running: the copy the record names stays.
             let (mut record, mut disk, j) = enabled();
@@ -723,7 +723,7 @@ mod tests {
         disk.remove(INTERFACE);
         disk.run(LAUNCHER);
         assert!(follow(&mut record, &mut disk, &j, b"ui 2", NEW).is_err());
-        assert_eq!(disk.names(), [LAUNCHER, RECOVER, RECOVERY_TEXT]);
+        assert_eq!(disk.names(), [RECOVERY_TEXT, LAUNCHER, RECOVER]);
     }
 
     #[test]
