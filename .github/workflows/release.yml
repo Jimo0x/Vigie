@@ -1,9 +1,11 @@
 # A version tag builds both editions and publishes them with their checksums.
+# Started by hand, it does the same but publishes nothing.
 name: Release
 
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -32,7 +34,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           version="$(node -p 'require("./package.json").version')"
-          test "v$version" = "$GITHUB_REF_NAME"
+          if [ "$GITHUB_EVENT_NAME" = push ]; then test "v$version" = "$GITHUB_REF_NAME"; fi
           # The English and French sections of this version.
           section() { awk -v v="$version" 'index($0, "## [" v "]") == 1 { on = 1; next } /^## \[/ { on = 0 } on' "$1"; }
           { section changelog/fr-FR.md; printf '\n---\n'; section changelog/en-US.md; } > notes.md
@@ -41,4 +43,7 @@ jobs:
           find files -mindepth 1 -type d -empty -delete
           cd files
           sha256sum -- * > SHA256SUMS.txt
+          cat SHA256SUMS.txt ../notes.md
+          test "$(wc -l < SHA256SUMS.txt)" -eq 7
+          if [ "$GITHUB_EVENT_NAME" != push ]; then echo "Trial run: nothing is published."; exit 0; fi
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "Vigie $version" --notes-file ../notes.md -- *
