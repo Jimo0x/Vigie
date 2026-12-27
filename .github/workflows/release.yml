@@ -36,6 +36,9 @@ jobs:
           # The English and French sections of this version.
           section() { awk -v v="$version" 'index($0, "## [" v "]") == 1 { on = 1; next } /^## \[/ { on = 0 } on' "$1"; }
           { section changelog/fr-FR.md; printf '\n---\n'; section changelog/en-US.md; } > notes.md
+          # The Linux artifact keeps its folders: every file goes to the top.
+          find files -mindepth 2 -type f -exec mv -n -t files {} +
+          find files -mindepth 1 -type d -empty -delete
           cd files
           sha256sum -- * > SHA256SUMS.txt
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "Vigie $version" --notes-file ../notes.md -- *
