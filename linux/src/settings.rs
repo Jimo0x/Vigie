@@ -21,6 +21,9 @@ pub struct Settings {
     pub ask_lang: bool,
     pub theme: Theme,
     pub interval_ms: u64,
+    /// Whether the history is written to the disk, and for how many days.
+    pub record: bool,
+    pub keep_days: u64,
     pub alerts: bool,
     pub alert_cpu: f32,
     pub alert_memory: f32,
@@ -34,6 +37,8 @@ impl Default for Settings {
             ask_lang: false,
             theme: Theme::System,
             interval_ms: 1500,
+            record: true,
+            keep_days: 7,
             alerts: false,
             alert_cpu: 90.,
             alert_memory: 90.,
@@ -62,6 +67,7 @@ impl Settings {
             .unwrap_or_default();
         // The file may have been edited by hand.
         settings.interval_ms = settings.interval_ms.clamp(500, 10_000);
+        settings.keep_days = settings.keep_days.clamp(1, 365);
         settings
     }
 

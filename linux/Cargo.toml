@@ -1,6 +1,6 @@
 [package]
 name = "vigie"
-version = "1.0.0"
+version = "1.1.0"
 edition = "2024"
 rust-version = "1.95"
 description = "Vigie, native system monitor for Linux (French and English)"
@@ -11,6 +11,7 @@ repository = "https://github.com/Jimo0x/Vigie"
 [workspace]
 
 [dependencies]
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
 eframe = { version = "0.38.1", default-features = false, features = ["accesskit", "default_fonts", "glow", "wayland", "x11"] }
 egui_extras = { version = "0.38.1", default-features = false, features = ["svg", "image"] }
 image = { version = "0.25", default-features = false, features = ["png"] }
@@ -28,7 +29,7 @@ section = "utils"
 priority = "optional"
 # Loaded at run time, so not found by $auto.
 depends = "$auto, libegl1, libgl1, libwayland-client0, libwayland-egl1, libx11-6, libx11-xcb1, libxcursor1, libxi6, libxkbcommon0, libxkbcommon-x11-0"
-recommends = "libnotify-bin, pciutils, polkitd | policykit-1"
+recommends = "iproute2, libnotify-bin, pciutils, polkitd | policykit-1"
 extended-description = "Processes, performance, services, connections, startup apps and hardware specifications in one window, in French or English."
 assets = [
   ["target/release/vigie", "usr/bin/", "755"],
