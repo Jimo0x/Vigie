@@ -1027,7 +1027,10 @@ impl Vigie {
                 (names[1], &mut s.alert_memory, " %"),
                 (names[2], &mut s.alert_temperature, " °C"),
             ] {
-                let slider = Slider::new(value, 40.0..=100.).suffix(unit).step_by(1.);
+                let slider = Slider::new(value, 40.0..=100.)
+                    .suffix(unit)
+                    .step_by(1.)
+                    .fixed_decimals(0);
                 ui.add_enabled(on, slider.text(name));
             }
             ui.separator();
