@@ -4,9 +4,9 @@ name: Linux
 on:
   push:
     branches: [main]
-    paths: ["linux/**", "LICENSE", ".github/workflows/linux.yml"]
+    paths: ["linux/**", "resources/theme.json", "resources/logo.svg", "LICENSE", ".github/workflows/linux.yml"]
   pull_request:
-    paths: ["linux/**", "LICENSE", ".github/workflows/linux.yml"]
+    paths: ["linux/**", "resources/theme.json", "resources/logo.svg", "LICENSE", ".github/workflows/linux.yml"]
   workflow_dispatch:
   workflow_call:
 
