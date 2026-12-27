@@ -272,7 +272,7 @@ impl Desktop {
         self.rebuild_rows(false, cx);
     }
     /// The running process `pid` in the latest snapshot.
-    pub(in crate::frontend) fn process(&self, pid: u32) -> Option<&argus_core::ProcessRow> {
+    pub(in crate::frontend) fn process(&self, pid: u32) -> Option<&vigie_core::ProcessRow> {
         self.snapshot
             .as_ref()?
             .processes

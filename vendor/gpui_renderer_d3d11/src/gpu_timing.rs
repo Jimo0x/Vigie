@@ -59,7 +59,7 @@ fn emit(record: String) {
     if let Some(sender) = SENDER.get_or_init(|| {
         let (sender, receiver) = mpsc::sync_channel::<String>(32);
         std::thread::Builder::new()
-            .name("argus-gpu-timing".into())
+            .name("vigie-gpu-timing".into())
             .spawn(move || {
                 while let Ok(record) = receiver.recv() {
                     println!("{record}");
@@ -135,7 +135,7 @@ impl<const N: usize> GpuTimings<N> {
         kind: &'static str,
     ) -> Option<Self> {
         static ENABLED: OnceLock<bool> = OnceLock::new();
-        if !*ENABLED.get_or_init(|| std::env::var_os("ARGUS_GPUI_GPU_TIMING").is_some()) {
+        if !*ENABLED.get_or_init(|| std::env::var_os("VIGIE_GPUI_GPU_TIMING").is_some()) {
             return None;
         }
         match Self::new(device, context, kind) {

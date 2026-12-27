@@ -1,0 +1,131 @@
+# The Windows application: checks, tests, and unsigned packages.
+name: Windows
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["linux/**", "**.md", ".github/workflows/linux.yml"]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  translations:
+    name: Translations and formatting
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - run: node scripts/i18n.mjs
+      - run: |
+          rustup toolchain install "$(cat .rust-version)" --profile minimal --component rustfmt --no-self-update
+          cargo "+$(cat .rust-version)" fmt --all --check
+
+  test:
+    name: Rust tests
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: |
+          toolchain="$(cat .rust-version)-x86_64-pc-windows-msvc"
+          rustup toolchain install "$toolchain" --profile minimal --no-self-update
+          rustup default "$toolchain"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: windows-tests
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Build the tests
+        run: cargo test --workspace --locked --no-run
+      - run: echo "CACHE_ON_FAILURE=true" >> "$GITHUB_ENV"
+      - name: Tests
+        run: cargo test --workspace --locked --no-fail-fast
+
+  package:
+    name: Package (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x64, runner: windows-latest, host: x86_64-pc-windows-msvc }
+          - { arch: arm64, runner: windows-11-arm, host: aarch64-pc-windows-msvc }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - name: Install NSIS
+        run: ./scripts/install-nsis.ps1
+      - name: Install Rust
+        run: |
+          $toolchain = "$(Get-Content .rust-version)-${{ matrix.host }}"
+          rustup toolchain install $toolchain --profile minimal --no-self-update
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          rustup default $toolchain
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: windows-package-${{ matrix.arch }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Build the application and its installer
+        run: node scripts/build.mjs --installer --arch ${{ matrix.arch }}
+      - run: '"CACHE_ON_FAILURE=true" >> $env:GITHUB_ENV'
+      - name: Install and uninstall silently
+        timeout-minutes: 10
+        run: |
+          $ErrorActionPreference = "Stop"
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $setup = (Get-ChildItem "target/release/bundle/nsis/Vigie_*_${{ matrix.arch }}-setup.exe" | Select-Object -First 1).FullName
+          if (-not $setup) { throw "No installer was built" }
+          $dir = Join-Path $env:RUNNER_TEMP "vigie-smoke"
+          $p = Start-Process $setup -ArgumentList "/S", "/D=$dir" -WindowStyle Hidden -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "The installer exited with $($p.ExitCode)" }
+          foreach ($file in "vigie.exe", "uninstall.exe") {
+            if (-not (Test-Path (Join-Path $dir $file))) { throw "$file is missing after installation" }
+          }
+          $entry = Get-ItemProperty "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Vigie"
+          if ($entry.DisplayVersion -ne $version) { throw "Uninstall entry: version $($entry.DisplayVersion)" }
+          if ($entry.Publisher -ne "Vigie contributors") { throw "Uninstall entry: publisher $($entry.Publisher)" }
+          node scripts/uninstall-smoke.mjs $dir
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Stage the packages
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Path staged -Force | Out-Null
+          $setup = Get-ChildItem "target/release/bundle/nsis/Vigie_*_${{ matrix.arch }}-setup.exe" | Select-Object -First 1
+          Copy-Item -LiteralPath $setup.FullName -Destination staged
+          Copy-Item -LiteralPath "target/release/vigie.exe" -Destination (Join-Path staged ($setup.Name -replace '-setup\.exe$', '.exe'))
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vigie-windows-${{ matrix.arch }}
+          path: staged/*
+          if-no-files-found: error
+          retention-days: 14

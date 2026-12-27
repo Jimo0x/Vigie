@@ -5,7 +5,7 @@
     "settings": { "languagePlugin": "contoso.sample" },
     "files": {
       "language-plugin-start.pending": null,
-      "plugins/language/e4851f65076a171a5e1bd9d51926ccbe.argusplugin": "tools/window-probe/fixtures/language-plugin.argusplugin"
+      "plugins/language/e4851f65076a171a5e1bd9d51926ccbe.vigieplugin": "tools/window-probe/fixtures/language-plugin.vigieplugin"
     }
   },
   "steps": [

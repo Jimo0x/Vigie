@@ -1,10 +1,10 @@
-//! Argus patch: a window whose renderer cannot be created on the current
+//! Vigie patch: a window whose renderer cannot be created on the current
 //! DirectX device opens on another device instead of failing, and every such
 //! failure is logged with the step that failed.
 //!
 //! On a hybrid laptop the discrete card can be listed first while only the
 //! integrated one drives the display; a driver there removed the device right
-//! after it was created, every time the window opened (Argus issue 266). The
+//! after it was created, every time the window opened (Vigie issue 266). The
 //! window then tries a fresh device on the same card once (a removal can be
 //! transient), and after that leaves the adapter out for the rest of the
 //! session: the next hardware adapter in the system's order, then the
@@ -194,7 +194,7 @@ pub fn log_renderer_failure(
     }
     let adapter = Adapter::of(&devices.adapter);
     log::warn!(
-        target: "argus::graphics",
+        target: "vigie::graphics",
         "DirectX renderer creation failed; during={during}; stage={stage}; code={}; removed_reason={}; vendor_id=0x{:04X}; device_id=0x{:04X}; software={}; display_outputs={}",
         hex(code),
         hex(removed),
@@ -246,7 +246,7 @@ pub fn exclude_adapter(adapter: &IDXGIAdapter1) -> bool {
     excluded.push(info.luid);
     drop(excluded);
     log::warn!(
-        target: "argus::graphics",
+        target: "vigie::graphics",
         "DirectX adapter excluded after runtime recovery failure; vendor_id=0x{:04X}; device_id=0x{:04X}",
         info.vendor_id,
         info.device_id,
@@ -314,7 +314,7 @@ impl Fallback {
         match step {
             Next::GiveUp => {
                 log::warn!(
-                    target: "argus::graphics",
+                    target: "vigie::graphics",
                     "DirectX window renderer fallback stopped; attempts={}",
                     self.attempts - 1,
                 );
@@ -323,7 +323,7 @@ impl Fallback {
             Next::RetrySame => {
                 self.retried.push(adapter.card());
                 log::info!(
-                    target: "argus::graphics",
+                    target: "vigie::graphics",
                     "DirectX window renderer retrying after device removal",
                 );
                 std::thread::sleep(RETRY_DELAY);
@@ -331,7 +331,7 @@ impl Fallback {
             Next::Exclude => {
                 exclude(adapter.luid);
                 log::warn!(
-                    target: "argus::graphics",
+                    target: "vigie::graphics",
                     "DirectX adapter excluded for this session; vendor_id=0x{:04X}; device_id=0x{:04X}; software={}",
                     adapter.vendor_id,
                     adapter.device_id,
@@ -343,7 +343,7 @@ impl Fallback {
             Ok(devices) => {
                 crate::ui_activity::mark(crate::ui_activity::Milestone::DeviceReady);
                 log::info!(
-                    target: "argus::graphics",
+                    target: "vigie::graphics",
                     "DirectX window renderer moved to a replacement device",
                 );
                 REPLACED.with(|replaced| *replaced.borrow_mut() = Some(devices.clone()));
@@ -351,7 +351,7 @@ impl Fallback {
             }
             Err(error) => {
                 log::warn!(
-                    target: "argus::graphics",
+                    target: "vigie::graphics",
                     "DirectX window renderer has no replacement device; code={}",
                     hex(hresult_of(&error)),
                 );
@@ -362,7 +362,7 @@ impl Fallback {
 }
 
 /// Debug builds of isolated test instances (`--test`) only: with
-/// `ARGUS_GPUI_TEST_FAIL_RENDERER=hardware`, creating a window's renderer on a
+/// `VIGIE_GPUI_TEST_FAIL_RENDERER=hardware`, creating a window's renderer on a
 /// hardware adapter fails as on a removed device, so the fallback can be
 /// exercised on any machine.
 fn injection_enabled() -> bool {
@@ -370,7 +370,7 @@ fn injection_enabled() -> bool {
     {
         static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
         *ENABLED.get_or_init(|| {
-            std::env::var("ARGUS_GPUI_TEST_FAIL_RENDERER").is_ok_and(|value| value == "hardware")
+            std::env::var("VIGIE_GPUI_TEST_FAIL_RENDERER").is_ok_and(|value| value == "hardware")
                 && std::env::args().any(|arg| arg == "--test")
         })
     }

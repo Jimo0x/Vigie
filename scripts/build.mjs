@@ -1,7 +1,7 @@
 // Build the native host after its embedded task manager helpers.
 //
 //   node scripts/build.mjs [--arch x64|arm64] [--installer | --bundle-only] [--skip-helpers]
-//   node scripts/build.mjs [--arch x64|arm64] --quick   target/[<triple>/]quick/argus.exe
+//   node scripts/build.mjs [--arch x64|arm64] --quick   target/[<triple>/]quick/vigie.exe
 //   node scripts/build.mjs [--arch x64|arm64] --helpers-only | --probe   only the helpers, or the window probe
 import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
@@ -25,10 +25,10 @@ const targetArgs = target.cross ? ["--target", target.rustTarget] : [];
 const helpersOnly = args.has("--helpers-only");
 const probeOnly = args.has("--probe");
 if ((helpersOnly || probeOnly) && args.size > 1) throw new Error("--helpers-only and --probe go with no other option but --arch");
-if (probeOnly) run("cargo", ["build", "--locked", ...targetArgs, ...profile, "-p", "argus-window-probe", "--features", "capture"]);
+if (probeOnly) run("cargo", ["build", "--locked", ...targetArgs, ...profile, "-p", "vigie-window-probe", "--features", "capture"]);
 else if (!args.has("--bundle-only")) {
-  if (!args.has("--skip-helpers")) run("cargo", ["build", "--locked", ...targetArgs, ...profile, "-p", "argus-service", "--bins"]);
-  if (!helpersOnly) run("cargo", ["build", "--locked", ...targetArgs, ...profile, "-p", "argus", "--bin", "argus"]);
+  if (!args.has("--skip-helpers")) run("cargo", ["build", "--locked", ...targetArgs, ...profile, "-p", "vigie-service", "--bins"]);
+  if (!helpersOnly) run("cargo", ["build", "--locked", ...targetArgs, ...profile, "-p", "vigie", "--bin", "vigie"]);
 }
 if (args.has("--installer") || args.has("--bundle-only"))
   run(process.execPath, ["scripts/bundle.mjs", "--arch", target.arch]);

@@ -9,7 +9,7 @@ use super::blocks::{
 };
 use super::*;
 use crate::settings::DeskGraph;
-use argus_view_logic::desk_blocks::{Block, Cell as Value, TILE_GAP, tile_rows};
+use vigie_view_logic::desk_blocks::{Block, Cell as Value, TILE_GAP, tile_rows};
 
 /// Beside a tile's content.
 const SIDE: f32 = 10.;

@@ -157,7 +157,7 @@ impl D3D11Renderer {
             return false;
         };
         if r.flip_check.poll(&devices.device_context) {
-            log::warn!(target: "argus::graphics", "Back buffer changed during presentation; composed={}", self.composed_present());
+            log::warn!(target: "vigie::graphics", "Back buffer changed during presentation; composed={}", self.composed_present());
             return true;
         }
         false

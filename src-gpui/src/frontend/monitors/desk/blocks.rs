@@ -3,8 +3,8 @@
 //! curves of a block (`desk_blocks`). Colour is left to the bars and the
 //! curves; text is amber or red only past a limit, under a ▲ then.
 use super::*;
-use argus_view_logic::desk_blocks::{Block, Cell as Value, STEPS};
 use gpui_kit::gpui::ContentMask;
+use vigie_view_logic::desk_blocks::{Block, Cell as Value, STEPS};
 
 /// The blocks to draw and how; and, in the monitor's window, where each
 /// was drawn.

@@ -66,7 +66,7 @@ fn pump(limit: u32) -> u32 {
 #[test]
 #[ignore = "creates windows on an inactive desktop"]
 fn a_hidden_window_with_an_update_region_is_painted_once() {
-    let name: Vec<u16> = format!("ArgusHiddenPaint-{}", std::process::id())
+    let name: Vec<u16> = format!("VigieHiddenPaint-{}", std::process::id())
         .encode_utf16()
         .chain(Some(0))
         .collect();
@@ -98,7 +98,7 @@ fn a_hidden_window_with_an_update_region_is_painted_once() {
     let result = std::thread::spawn(move || unsafe {
         SetThreadDesktop(HDESK(desktop_raw as _)).unwrap();
         let module = GetModuleHandleW(None).unwrap();
-        let class = w!("ArgusHiddenPaintTest");
+        let class = w!("VigieHiddenPaintTest");
         RegisterClassW(&WNDCLASSW {
             lpfnWndProc: Some(window_proc),
             hInstance: module.into(),
@@ -109,7 +109,7 @@ fn a_hidden_window_with_an_update_region_is_painted_once() {
         let hwnd = CreateWindowExW(
             WS_EX_NOREDIRECTIONBITMAP | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
             class,
-            w!("Argus hidden paint test"),
+            w!("Vigie hidden paint test"),
             WS_POPUP,
             80,
             80,

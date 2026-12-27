@@ -226,7 +226,7 @@ pub(super) struct PrefixComposition {
 
 fn composition_rejected(reason: &'static str) -> Option<PrefixComposition> {
     static ENABLED: OnceLock<bool> = OnceLock::new();
-    if *ENABLED.get_or_init(|| std::env::var_os("ARGUS_GPUI_DIAGNOSTICS").is_some()) {
+    if *ENABLED.get_or_init(|| std::env::var_os("VIGIE_GPUI_DIAGNOSTICS").is_some()) {
         static COUNT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         let count = COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         if count < 3 || count.is_multiple_of(400) {

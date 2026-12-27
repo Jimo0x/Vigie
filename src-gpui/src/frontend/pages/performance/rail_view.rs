@@ -3,10 +3,10 @@ use super::super::super::*;
 use super::disk::disk_title;
 use super::{battery_state, duration, gb, gb_symbol, ghz, missing, npu_percent, rail};
 use crate::frontend::layout::{PERFORMANCE_DEVICE_PICKER, Side};
-use argus_view_logic::disk_health_sheet::disk_kind;
 use charts::{Line, RateScale, Scale};
 use gpui_kit::base::ElementExt;
 use gpui_kit::component::ActiveTheme;
+use vigie_view_logic::disk_health_sheet::disk_kind;
 
 /// Device rail row geometry.
 pub(super) const ROW_HEIGHT: f32 = 58.;
@@ -144,14 +144,14 @@ impl Device {
 }
 
 pub(in crate::frontend::pages::performance) fn available_devices(
-    snapshot: Option<&argus_core::Snapshot>,
+    snapshot: Option<&vigie_core::Snapshot>,
     p: Palette,
 ) -> Vec<Device> {
     let empty;
     let snapshot = match snapshot {
         Some(snapshot) => snapshot,
         None => {
-            empty = argus_core::Snapshot::default();
+            empty = vigie_core::Snapshot::default();
             &empty
         }
     };
@@ -417,7 +417,7 @@ impl Desktop {
     /// device, so that it never offers one that is gone.
     pub(in crate::frontend) fn refresh_device_picker_after_snapshot(
         &mut self,
-        previous: Option<&argus_core::Snapshot>,
+        previous: Option<&vigie_core::Snapshot>,
     ) {
         if !self.device_picker_is_open() {
             return;

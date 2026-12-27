@@ -3,11 +3,11 @@
 //! After a session that ended with a read pending, the page waits to be asked
 //! instead (`disk_reads`).
 use super::*;
-use argus_core::hardware::disk_details::{
+use vigie_core::hardware::disk_details::{
     DiskCounter, DiskDetails, DiskQuery, DiskQueryState, DiskQueryStatus, NvmeHealth, SmartHealth,
     UsbSpeed,
 };
-use argus_view_logic::disk_health_sheet::{
+use vigie_view_logic::disk_health_sheet::{
     Arrangement, Attribute, CELL_GAP, Condition, GROUP_GAP, IdentityText, SPLIT_ROWS, SPLIT_TABLES,
     Sheet, arrange, assess, assess_legacy, ata_name, ata_standard, attributes, band_rows, counter,
     grouped, grouped_known, identity_text, interface, link, missing, raw_bytes, reason_list,
@@ -541,7 +541,7 @@ impl Desktop {
     /// with its lifetime totals under them.
     fn disk_health(
         &self,
-        disk: &argus_core::hardware::DiskStats,
+        disk: &vigie_core::hardware::DiskStats,
         details: &DiskDetails,
         health: &NvmeHealth,
         read_at: Option<String>,

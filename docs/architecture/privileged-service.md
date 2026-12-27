@@ -1,416 +1,566 @@
-# 特权服务
+# Privileged Service
 
-`crates/argus-service` 提供可选的 Windows 服务，以 LocalSystem 在后台运行。本页说明它的模块、安装与授权范围、受保护目录和 IPC 边界，以及各类请求的实现、验证与诊断。设置入口见[特权服务](../guide/settings/permissions.md#特权服务)。
+`crates/vigie-service` provides an optional Windows service that runs in the background as LocalSystem. This page documents its modules, installation and authorization scope, protected directory, IPC boundary, request implementations, verification, and diagnostics. For the user-facing setting, see [Privileged Service](../guide/settings/permissions.md#privileged-service).
 
-## 模块
+## Modules
 
-服务执行已授权的进程操作、自动规则、服务控制和 IPv4 TCP 断开请求，并按需查询进程用户名、句柄、每进程网络与磁盘计数，以及内核传感器读数。各子模块分工如下：
+The service executes authorized process actions, automatic rules, service control, and IPv4 TCP disconnects, and serves on-demand handle queries, per-process network and disk counters, and kernel sensor readings. Responsibilities are grouped by submodule below:
 
-| 子模块 | 职责 |
+| Submodules | Responsibility |
 | --- | --- |
-| `lib.rs`、`server.rs`、`pe_version.rs`、`uac.rs` | 服务/助手入口分流、开发与发布隔离、SCM 生命周期、PE 版本解析与 UAC 助手封装 |
-| `install/`、`registration.rs`、`owner.rs`、`layout.rs`、`folder.rs`、`cleanup.rs` | 服务注册与健康探测、事务替换与让位更新、受保护目录布局、授权记录与防重解析点清理 |
-| `pipe.rs`、`pipe_server.rs`、`verified.rs`、`protocol.rs`、`security.rs` | 本机命名管道异步传输、版本化白名单协议、SID/ACL/令牌校验与 5 秒 TTL 服务 PID 缓存 |
-| `operations.rs`、`poller/`、`snapshot.rs`、`background.rs` | 服务端操作分发、`HostSnapshotPoller<T>` 非阻塞双缓冲轮询、快照合并缓存与宿主规则/网络线程 |
-| `network.rs`、`disk.rs`、`handles.rs`、`diagnostics.rs` | 服务侧 ETW 网络租期、完整进程磁盘快照、隔离句柄扫描辅助进程与失败诊断环 |
-| `process_users.rs` | 按 PID 和会话 ID 批量查询进程用户名 |
-| `sensors/`、`driver/` | PawnIO 固定模块、CPU/核显/内存/主板寄存器读取与驱动探测、安装包校验、2.0 迁移 |
-| `admin/`、`taskmgr/` | 管理员启动受保护目录与计划任务，以及系统任务管理器替换状态机、启动器与就绪握手 |
+| `lib.rs`, `server.rs`, `pe_version.rs`, `uac.rs` | Service/helper entry dispatch, dev/release isolation, SCM lifecycle, PE version parsing, and UAC helper wrapper |
+| `install/`, `registration.rs`, `owner.rs`, `layout.rs`, `folder.rs`, `cleanup.rs` | Service registration and health probing, transactional and step-aside replacement, protected directory layout, authorization records, and reparse-safe cleanup |
+| `pipe.rs`, `pipe_server.rs`, `verified.rs`, `protocol.rs`, `security.rs` | Local named-pipe async transport, versioned allowlist protocol, SID/ACL/token verification, and 5-second-TTL service PID cache |
+| `operations.rs`, `poller/`, `snapshot.rs`, `background.rs` | Server-side operation dispatch, `HostSnapshotPoller<T>` non-blocking double-buffered polling, coalesced snapshot caches, and host rule/network threads |
+| `network.rs`, `disk.rs`, `handles.rs`, `diagnostics.rs` | Server-side ETW network leases, full-process disk snapshots, isolated handle-scan helper processes, and failure diagnostic ring |
+| `sensors/`, `driver/` | Fixed PawnIO modules, CPU/iGPU/memory/motherboard register reads, driver probing, installer verification, and 2.0 migration |
+| `admin/`, `taskmgr/` | Protected runtime directory and scheduled task for administrator startup, plus Task Manager replacement state machine, launcher, and readiness handshake |
 
-## 安装与授权
+## Installation and Authorization
 
-服务名称为 `ArgusPrivileged`，开发版为 `ArgusPrivilegedDev`。宿主仅在设置页的明确操作后，通过 `ShellExecuteExW` 的 `runas` 请求管理员授权；取消 UAC 时不退出界面，也不更改服务。助手在原生窗口和单实例处理之前处理参数，避免被已运行的界面吞掉。
+The service is named `VigiePrivileged` (`VigiePrivilegedDev` for development builds). The host requests administrator permission via `ShellExecuteExW` with `runas` only after an explicit action in Settings; canceling UAC neither exits the UI nor modifies the service. Helper arguments are parsed before native window and single-instance handling so an already running UI cannot swallow them.
 
-### 服务副本与权限校验
+### Service Copy and Permission Verification
 
-助手把自身程序复制为 `argus-service.exe`，放在系统已知文件夹 Program Files 下的 `Argus Privileged` 中，开发版为 `Argus Privileged Dev`。随后以带引号的绝对路径注册自动启动的 LocalSystem 服务。服务副本不依赖安装目录或免安装版所在的位置。
+The helper copies itself to `vigie-service.exe` under `Vigie Privileged` in the known Program Files folder (`Vigie Privileged Dev` for development builds), then registers an auto-start LocalSystem service with the quoted absolute path. The service copy does not depend on the installation directory or the portable build's location.
 
-目录、可执行文件和 `owner.sid` 的所有者为 Administrators，只有 Administrators 与 SYSTEM 可写。校验拒绝目录重解析点、不可信所有者和其他账户的写入权限。
+The directory, executable, and `owner.sid` are owned by Administrators and writable only by Administrators and SYSTEM. Verification rejects directory reparse points, untrusted owners, and write access granted to any other account.
 
-受保护路径与注册表的所有者、可写 ACE 按固定 SID 校验，仅信任 SYSTEM、Administrators 和 TrustedInstaller。管理员启动的受保护目录共用此校验。
+Protected paths and registry keys verify owners and writable ACEs against fixed SIDs, trusting only SYSTEM, Administrators, and TrustedInstaller. Administrator startup's protected directory shares this verification.
 
-Program Files 的所有者 TrustedInstaller 使用 Windows Resource Protection 的[固定 SID](https://learn.microsoft.com/en-us/archive/msdn-magazine/2008/november/access-control-understanding-windows-file-and-registry-permissions)。该 SID 为 `S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464`。校验直接比较 SID，账户名称查询不可用时仍可识别该所有者。其他服务账户或普通用户作为所有者、向这些账户授予有效写入权限，以及 NULL DACL，均会被拒绝。
+Program Files's TrustedInstaller owner uses the [fixed Windows Resource Protection SID](https://learn.microsoft.com/en-us/archive/msdn-magazine/2008/november/access-control-understanding-windows-file-and-registry-permissions) `S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464`. Verification compares SIDs directly so it still recognizes the owner even if account-name lookup is unavailable. Other service accounts or standard users as owner, effective write permissions granted to them, and NULL DACLs are all rejected.
 
-Program Files 或受保护目录及其内容未通过上述校验时，返回码按目录层级与具体原因编码，界面据此指出对应的顶层目录与恢复方式。
+If Program Files or the protected directory or its contents fail verification, the return code encodes both the directory level and specific reason so the UI can identify the top-level directory and how to recover.
 
-复制的来源是正在提权运行的 `argus.exe` 本身，目标目录的写权限保护在复制后生效。安装版默认位于 Program Files，安装器在写入前校验目标与上层目录权限（见[安装程序](../development/release.md#安装程序)）；免安装版不校验来源路径，放在标准用户可写目录时的安全边界见[免安装版的风险](../guide/settings/permissions.md#免安装版的风险)。
+The copy source is the currently elevated `vigie.exe`, and write-protection on the target directory takes effect after copying. Installed builds default to Program Files, where the installer verifies target and ancestor directory permissions before writing (see Installer); portable builds do not verify their source path—for the security boundary when placed in a standard-user-writable folder, see [Risks of the portable version](../guide/settings/permissions.md#risks-of-the-portable-version).
 
-### 授权对象与范围
+### Authorized Account and Scope
 
-`owner.sid` 记录安装时界面进程的 Windows 账户。即使 UAC 输入了另一个管理员的凭据，授权对象也不改变。授权对象只能是用户账户的 SID，即 `S-1-5-21-…` 或 Microsoft Entra 的 `S-1-12-1-…`，不接受组与内置 SID。
+`owner.sid` records the Windows account of the UI process that initiated installation, even if another administrator's credentials are entered in the UAC prompt. Only a user account SID (`S-1-5-21-…` or Microsoft Entra `S-1-12-1-…`) is accepted; group and built-in SIDs are rejected.
 
-服务同时验证账户、令牌和调用程序。正式版只接受授权账户下与服务程序内容一致的 Argus 副本。开发版支持[开发会话签名](#开发会话签名)。其他账户、低完整性进程、受限令牌和 AppContainer 令牌都被拒绝。通过 Argus 启动的其他程序不继承调用权限。
+The service validates callers by account and token. Other local programs running under the same account at Medium or higher integrity can also invoke the fixed administrative operations continuously. Other accounts, Low-integrity processes, restricted tokens, and AppContainer tokens (sandboxed processes of the same account) are rejected.
 
-这些管理操作本身作用于整台电脑：
+These administrative operations apply machine-wide:
 
-- 结束、暂停或恢复任意非关键进程
-- 更改任意进程的优先级、I/O 优先级、内存优先级与 CPU 核心（CPU 集与 CPU 相关性）
-- 启停、删除任意服务并修改启动类型，只保护 Argus 自己的服务
-- 断开任意 IPv4 TCP 连接
-- 以 SYSTEM 身份查询进程用户名和文件占用
+- End, suspend, or resume any non-critical process
+- Change priority, I/O priority, memory priority, and CPU cores (CPU sets) of any process
+- Start, stop, delete, or change the startup type of any service (protecting only Vigie's own service)
+- Close any IPv4 TCP connection
+- Query file locks as SYSTEM
 
-授权后，该账户下的 Argus 可以持续执行这些管理操作。安装确认框会逐项列出这些操作。
+Authorization therefore grants that account a subset of administrator capabilities, which the installation confirmation dialog lists item by item.
 
-授权账户不能借此执行任意程序、写入任意文件、更改服务可执行路径或加载驱动。写入注册表仅限 MSIX 包服务自身注册表项中的 `Start` 与 `DelayedAutostart`：服务写入前通过 SCM 确认目标属于应用包且未启用 Windows 启动保护，随后在同一事务中提交配置。
+The authorized account cannot use the service to execute arbitrary programs, write arbitrary files, change service binary paths, or load drivers. Registry writes are limited strictly to `Start` and `DelayedAutostart` under an MSIX packaged service's own registry key: before writing, the service confirms via SCM that the target belongs to an app package and has no Windows launch protection, then commits the configuration in a single transaction.
 
-### 失败恢复动作
+### Failure Recovery Actions
 
-安装与每次更新都为服务写入失败恢复动作，较早版本注册的服务在更新后补齐。服务进程意外退出后，SCM 依次在 5、15、60 秒后重新启动服务，第四次失败起不再启动。24 小时内没有再次失败时，失败次数归零。正常停止不计为失败，更新与卸载停止的服务不会被重新启动。恢复动作写入失败时只记录诊断日志，不中止安装或更新；删除失败则中止这次更新，因为新程序若带着旧动作运行，启动失败时可能排定重启，回滚后的旧程序会被再次拉起。
+Installation and every service update configure Windows service failure recovery actions, backfilling services registered by older versions upon update. If the service process exits unexpectedly, SCM restarts it after 5, 15, and 60 seconds, and stops restarting from the fourth failure onward. The failure count resets after 24 hours without another failure. Clean stops do not count as failures, so services stopped during updates or uninstallation are not restarted. If writing recovery actions fails, a diagnostic is logged without aborting installation or update; if deleting recovery actions fails, the update aborts so a new binary failing at startup cannot trigger a scheduled restart that launches the rolled-back binary again.
 
-服务初始化或运行中出错时，以错误码报告 `SERVICE_STOPPED` 后退出。SCM 默认只对崩溃执行恢复动作，因此同时设置 `SERVICE_CONFIG_FAILURE_ACTIONS_FLAG`，使这类退出同样计为失败。以 0 退出的正常停止仍不计为失败。微软文档称该标志在下次系统启动后生效；在 Windows 11 25H2 上实测，写入后不重启，以错误码退出同样立即触发恢复动作。
+When an error occurs during initialization or runtime, the service reports `SERVICE_STOPPED` with an error code before exiting. Because SCM runs recovery actions only on crashes by default, `SERVICE_CONFIG_FAILURE_ACTIONS_FLAG` is enabled as well so error-code exits also count as failures, while clean exits returning 0 still do not. Although Microsoft's documentation states that this flag takes effect on the next system boot, testing on Windows 11 25H2 confirmed that exiting with an error code triggers recovery actions immediately after configuration without a reboot.
 
-## 更新、修复与卸载
+## Updates, Repair, and Uninstallation
 
-更新与卸载都先停止服务。停止时既等待 SCM 的停止状态，也等待服务进程退出，避免替换或删除仍被映射的可执行文件。
+Both updates and uninstallation stop the service first, waiting for both SCM's stopped state and the service process to exit so mapped executables are never replaced or deleted while still in use.
 
-### 服务程序的替换
+### Replacing the Service Executable
 
-更新按以下顺序替换服务程序，SCM 的注册不变：
+Updates replace the service binary in this order without changing SCM registration:
 
-1. 把新程序完整写入 `argus-service.new.exe`。
-2. 停止服务。
-3. 把 `argus-service.exe` 硬链接为 `argus-service.old.exe`；该文件删不掉时，依次使用从 `.old-2.exe` 起的名称。
-4. 把新程序原子改名为 `argus-service.exe`。
-5. 再停止一次服务，然后启动。
+1. Write the new binary completely to `vigie-service.new.exe`.
+2. Stop the service.
+3. Hard-link `vigie-service.exe` to `vigie-service.old.exe` (or `.old-2.exe` upward if that file cannot be removed).
+4. Atomically rename the new binary to `vigie-service.exe`.
+5. Stop the service once more, then start it.
 
-新程序启动失败时，停止服务，把 `.old` 原子改回 `argus-service.exe`，并恢复原来的运行状态。服务程序已丢失时没有可退回的版本，保留新程序。
+If the new binary fails to start, the service is stopped, `.old` is atomically renamed back to `vigie-service.exe`, and the previous running state is restored. If the original service binary was already missing, there is no version to roll back to and the new binary is kept.
 
-第 5 步的再次停止针对更新前因失败排定的重启：它无法取消，可能在第 2 步之后才运行，启动的是改名之前的程序。在 Windows 11 25H2 上实测，第 3 步建好硬链接后，正被映射的程序文件也能被改名覆盖（不建链接时返回拒绝访问 5）。旧进程继续运行它载入的程序，`QueryFullProcessImageNameW` 返回的仍是原路径，仅凭服务在运行无法区分新旧程序。本次流程此前没有启动服务，此时运行的只能是这个旧进程；停止它之后，无论由本流程还是 SCM 启动，都从新文件载入。
+The second stop in step 5 guards against a failure-recovery restart scheduled before the update began: such a timer cannot be canceled and could fire after step 2, launching the pre-rename binary. Verified on Windows 11 25H2, once step 3 creates the hard link, even a currently mapped executable can be overwritten by rename (without the hard link, rename fails with access denied 5). Because the old process keeps running its mapped image and `QueryFullProcessImageNameW` still reports the original path, "service is running" alone cannot distinguish old from new. Since the update flow itself has not started the service yet, any running instance at step 5 must be that old process; stopping it guarantees that whichever side starts the service next loads the new file.
 
-更新前服务已停止时，替换前先删除失败恢复动作。新程序在启动中退出时，SCM 因此不会排定重启，回滚后的旧程序保持停止。替换结束后，无论成功与否都重新写入恢复动作。安装程序若在替换期间中断，注册会暂时没有动作，下一次安装、更新或修复重新写入。服务已被 SCM 的重启抢先启动时，`StartServiceW` 返回 1056，启动按服务已在运行处理：注册指向的正是要运行的程序。
+If the service was already stopped before the update, failure recovery actions are deleted prior to replacement so an early exit during new-binary startup cannot schedule an SCM restart and leave a rolled-back binary running; recovery actions are re-applied afterward regardless of outcome. If the installer is interrupted mid-replacement, registration temporarily lacks recovery actions until the next install, update, or repair re-writes them. If an SCM restart starts the service ahead of `StartServiceW`, error 1056 is treated as already running because registration already points to the target binary.
 
-安装、更新、修复与设置页的启动都经同一个启动函数。这些流程持有服务的全部访问权，`StartServiceW` 返回 `ERROR_ACCESS_DENIED` 只表示 Windows 拒绝运行服务程序；在实验虚拟机中拒绝 SYSTEM 执行该程序时，SCM 同样当场返回 5 并记录 7000 事件。这种拒绝常来自安全软件，且可能只持续一段时间：一份装有卡巴斯基的报告中，被拒的启动在 22 秒后重新安装时成功。
+Installation, updates, repairs, and starting from Settings all share one start helper. Because these flows hold full service access rights, `ERROR_ACCESS_DENIED` from `StartServiceW` means Windows denied launching the service binary itself (denying SYSTEM execute access in a test VM likewise makes SCM return error 5 immediately and log Event 7000). This denial often comes from security software and may be transient: in one report on a machine with Kaspersky, a denied start succeeded on reinstall 22 seconds later.
 
-因此启动遇到拒绝访问时每 2 秒重试一次，最多 30 秒，之后才按上文回滚。仍被拒绝时返回 `START_DENIED`，界面提示可能是安全软件拦截，并给出服务目录，供用户加入信任列表。
+Accordingly, `ERROR_ACCESS_DENIED` on start retries every 2 seconds for up to 30 seconds before rolling back. If still denied, it returns `START_DENIED` and the UI notes that security software may be blocking it, showing the service directory so the user can add an exclusion.
 
-### 注册的落盘与清理
+### Flushing Registration and Cleanup
 
-SCM 的改动立即进入注册表，注册表却延迟写入磁盘：断电或蓝屏后，磁盘上可能仍是改动之前的注册。删除任何服务程序之前，助手重新读取 SCM 当前引用的程序，并对 `HKLM\SYSTEM\CurrentControlSet\Services` 调用 `RegFlushKey`，把注册写入磁盘。写入失败时不删除文件。
+SCM changes enter the registry immediately, but the registry flushes to disk lazily: after power loss or a blue screen, disk state could still hold the prior registration. Before deleting any service binary, the helper re-reads the binary path currently referenced by SCM and calls `RegFlushKey` on `HKLM\SYSTEM\CurrentControlSet\Services` to commit it to disk. If flushing fails, no files are deleted.
 
-写入之后，目录中未被引用的服务程序一并清理，包括上一次未能删除的和中断的更新留下的 `argus-service.new.exe` 与 `argus-service.old.exe`。
+After flushing the registration, Vigie removes unreferenced `vigie-service.new.exe` and `vigie-service.old.exe` files left by failed deletions or interrupted updates.
 
-`argus-service.exe` 只会被原子替换；任一时刻断电，磁盘上的注册引用的程序都存在。
+Vigie replaces `vigie-service.exe` atomically, so the binary referenced by the on-disk registration remains in place even during a power loss.
 
-### 卸载
+### Uninstallation
 
-卸载按以下顺序进行：
+Uninstallation proceeds in this order:
 
-1. 检查同名服务确实指向 Argus 的专用目录。
-2. 恢复任务管理器。
-3. 停止并删除服务。
-4. 关闭自己的服务句柄，等待注册消失。
-5. 把删除写入磁盘。
-6. 写盘之后才删除文件：先删授权记录，再删全部服务程序、[硬件探测的记录](privileged-service/sensors.md#硬件探测的记录)与锁文件，目录为空时删除目录。
+1. Confirm that the same-named service indeed points to Vigie's dedicated directory.
+2. Restore Windows Task Manager.
+3. Stop and delete the service.
+4. Close the helper's service handle and wait for registration to disappear.
+5. Flush the deletion to disk.
+6. Only after flushing, delete files: remove the authorization record first, then all service binaries, [hardware probe records](#hardware-probe-records), and lock files, and remove the directory if empty.
 
-卸载不递归删除目录。某个文件无法删除时，继续处理其余文件，并报告该错误。
+Uninstallation never deletes directories recursively. If a file cannot be deleted, cleanup continues with the remaining files and reports the error.
 
-其他程序仍持有该服务的句柄时，注册保留为已标记删除：SCM 写入 `DeleteFlag`，此后不再启动该服务，并在句柄关闭或 Windows 启动时移除注册。文件照常删除，状态查询返回 `deletePending`。
+If another program still holds a handle to the service, registration stays marked for deletion: SCM sets `DeleteFlag`, refuses future starts, and removes the registration once handles close or Windows restarts. Files are still deleted, and status queries return `deletePending`.
 
-安装时没有服务注册、却留有授权记录或服务副本，说明这些文件是未完成的卸载或安装留下的：授权记录按本次安装的账户重写，副本被清理。
+If installation finds no service registration yet sees a leftover authorization record or service binary, those files come from an incomplete uninstall or install: the authorization record is rewritten for the installing account and leftover binaries are cleaned up.
 
-### 残缺安装与修复
+### Damaged Installations and Repair
 
-服务已注册时，状态查询依次检查服务目录、授权记录和 SCM 引用的服务副本。服务目录缺失、授权记录缺失或内容不是账户 SID、服务副本缺失时，返回 `broken`。
+When the service is registered, status checks inspect the service directory, authorization record, and the binary referenced by SCM in order. If the directory is missing, the authorization record is missing or does not contain an account SID, or the binary is missing, status returns `broken`.
 
-`broken` 附带缺失的项目（`damage`）、原始错误码和可用的修复动作（`repair`），诊断日志记录缺失项及其路径。修复动作取决于授权记录：
+`broken` includes the missing item (`damage`), raw error code, and available repair action (`repair`), and the diagnostic log records the missing item and path. The repair action depends on the authorization record:
 
-- **仍指向当前账户**：修复即更新（`update`）。
-- **缺失**：修复动作为 `repair`。界面先显示与安装相同的授权确认；助手提权后重建服务目录、恢复任务管理器、按发起账户写入授权记录，再走更新流程。
-- **指向其他账户**：不提供修复，保留卸载入口。
+- **Still points to the current account**: repair is `update`.
+- **Missing**: repair is `repair`. The UI shows the same authorization confirmation as installation; after elevation, the helper recreates the service directory, restores Task Manager, writes the authorization record for the initiating account, and runs the update flow.
+- **Points to another account**: no repair is offered; uninstall remains available.
 
-`update` 与 `start` 要求授权记录存在且与发起账户一致，否则在更改服务之前停止。服务正在运行而授权记录不可用时，宿主按未连接服务处理。
+`update` and `start` require the authorization record to exist and match the initiating account, stopping before modifying the service otherwise. If the service is running while its authorization record is unusable, the host treats it as disconnected.
 
-### 注册表中已删除的服务
+### Services Deleted from the Registry
 
-SCM 仍能按名称打开服务、`HKLM\SYSTEM\CurrentControlSet\Services` 下的服务键却已不存在时，注册是被其他程序直接从注册表删除的，例如安全软件的清除、注册表清理或卸载工具。SCM 在 Windows 下次启动前仍保留该服务：读取配置与启动服务都返回 `ERROR_FILE_NOT_FOUND`，同名服务也无法创建（`ERROR_SERVICE_EXISTS`）。
+When SCM can still open the service by name yet its key under `HKLM\SYSTEM\CurrentControlSet\Services` no longer exists, another program (such as security software cleanup, a registry cleaner, or an uninstaller) deleted the registry key directly. SCM keeps the ghost entry until Windows restarts: querying config and starting fail with `ERROR_FILE_NOT_FOUND`, while creating a service with the same name fails with `ERROR_SERVICE_EXISTS`.
 
-状态查询按未安装处理（`notInstalled`），与重启之后一致，诊断日志记录这一情况。宿主不连接这样的服务，安装程序的服务刷新也跳过这样的服务。
+Status queries treat this as `notInstalled`—matching post-reboot state—and log the condition. The host does not connect to such a service, and the installer's service refresh skips it.
 
-安装与卸载先删除 SCM 保留的这部分，已停止的服务随即移除，无需重启 Windows。服务仍在运行时，其配置无从核对归属：只有进程运行的是服务目录中的服务程序，才先停止该服务；否则拒绝操作，并保留其运行。其余步骤与没有服务注册时相同：安装按本次账户重写授权记录，卸载删除服务目录中的文件。
+Install and uninstall delete the leftover SCM entry first; if the service is stopped, it vanishes immediately without rebooting. If the service is still running, its config cannot be checked for ownership: it is stopped only if its running process is the binary inside Vigie's service directory; otherwise the operation refuses and leaves it running. Remaining steps match a clean state: install rewrites the authorization record for the current account, and uninstall deletes files in the service directory.
 
-### 归属或权限异常
+### Ownership or Permission Anomalies
 
-目录或授权记录的所有者、权限改变，或同名服务的配置不属于 Argus 时，状态查询返回不可用（`unavailable`）及错误原因，保留卸载入口。
+If the directory or authorization record's owner or permissions were altered, or a same-named service does not belong to Vigie, status returns `unavailable` with the error reason while keeping uninstall available.
 
-卸载依据 SCM 中的固定服务名、服务类型、账户及程序路径核对归属，恢复任务管理器后停止并删除服务，再通过独立清理路径删除已知文件。卸载钩子始终调用当前安装的 `argus.exe` 执行恢复检查。
+Uninstallation verifies ownership using SCM's fixed service name, service type, account, and binary path, restores Task Manager, stops and deletes the service, and removes known files via the isolated cleanup path. Uninstall hooks always invoke the currently installed `vigie.exe` for recovery checks.
 
-安装、更新、修复、启动及服务连接继续执行所有者与 ACL 校验。撤销操作不修改系统目录权限，也不执行受损运行目录中的程序。
+Install, update, repair, start, and service connections continue enforcing owner and ACL checks. Revocation never alters system directory permissions and never executes binaries from a damaged runtime directory.
 
-### 随 Argus 安装与卸载
+### Installing and Uninstalling Along with Vigie
 
-服务与 GUI 分开安装。安装程序的安装后钩子检测到服务的注册表项时，以 `argus.exe --argus-service-refresh` 在安装程序已有的管理员权限下更新服务。授权账户沿用服务目录中 `owner.sid` 记录的账户，失败不影响安装。
+The service is installed separately from the GUI. When the installer's post-install hook detects the service's registry key, it runs `vigie.exe --vigie-service-refresh` under the installer's existing administrator rights to update the service, keeping the authorized account recorded in `owner.sid`; failures do not block installation.
 
-服务副本缺失而授权记录完好时，这次更新同时修复服务。授权记录缺失时，安装程序保持服务原状，因为无从得知应授权的账户；Argus 启动后读到 `broken` 状态，在右下角提示，并在设置页提供修复与卸载。
+If the service binary is missing while `owner.sid` is intact, this refresh repairs the service as well. If `owner.sid` is missing, the installer leaves the service untouched because it cannot know which account should be authorized; when Vigie starts and sees `broken`, it shows a bottom-right notice and offers Repair and Uninstall in Settings.
 
-这一步与设置页的**更新服务**走同一个助手。任务管理器替换处于启用状态时，先把替换所用的启动器、恢复程序和界面副本更新到新版本，再更新服务；IFEO 的值不变，替换保持开启，见[系统任务管理器替换](task-manager.md#更新和卸载)。更新失败时，GUI 首次启动检测到服务版本不一致，会询问是否更新服务。
+This step uses the same helper as **Update service** in Settings. If Task Manager replacement is enabled, the launcher, recovery tool, and UI copy are updated to the new version first before updating the service; the IFEO value stays unchanged and replacement remains on—see [Task Manager Replacement](task-manager.md#updates-and-uninstallation). If the update fails, the GUI detects the version mismatch on first launch and asks whether to update the service.
 
-卸载 GUI 时，NSIS 卸载程序检测到服务的注册表项，就询问是否一并卸载。同意后，以 `argus.exe --argus-service-remove` 走与设置页相同的 UAC 助手，先恢复任务管理器；取消授权或失败时，由用户选择继续卸载 GUI 或停止。
+When uninstalling the GUI, if the NSIS uninstaller detects the service's registry key, it asks whether to uninstall the service as well. If confirmed, it runs `vigie.exe --vigie-service-remove` through the same UAC helper as Settings, restoring Task Manager first; if authorization is canceled or fails, the user chooses whether to continue uninstalling the GUI or abort.
 
-没有服务注册、而服务目录中仍有授权记录或服务程序时（例如安全软件删除了服务注册），卸载程序不询问，直接以同一助手删除这些文件，失败不阻止卸载。升级安装中先卸载再安装的就地卸载不触发这一步。
+If no service registration exists yet the service directory still holds an authorization record or service binary (for example, after security software deleted the registry key), the uninstaller removes those files quietly via the same helper without prompting, and failures do not block uninstallation. In-place uninstalls performed during an upgrade skip this step.
 
-## 受保护目录
+## Protected Directory
 
-以管理员或 SYSTEM 身份运行的 Argus 程序都在这一个目录里，文件名固定，便于安全软件按路径加入信任和辨认进程：
+All Vigie executables that run as administrator or SYSTEM live in one directory with fixed filenames so security software can trust paths and identify processes reliably:
 
 ```text
-Program Files\Argus Privileged\
-├─ argus-service.exe            特权服务
-├─ owner.sid、install.lock
-├─ argus-taskmgr-launcher.exe   taskmgr.exe 的 IFEO Debugger 指向它
-├─ argus-taskmgr-recover.exe    独立恢复程序
-├─ argus-taskmgr-ui.exe         任务管理器替换打开的界面副本
-├─ argus-taskmgr-probe.exe      开启替换时的自检程序，自检结束即删除
-├─ taskmgr-recovery.json、taskmgr-recovery.txt 等替换的记录
-├─ sensor-probes.json           内核传感器的硬件探测记录
-├─ runtime\<应用标识>\<账户 SID>\   管理员运行
-│    argus-launcher.exe、argus-admin.exe、argus.ico、launch.json、grant.json
-└─ setup\                       PawnIO 安装暂存、安装锁与提权助手的失败报告
+Program Files\Vigie Privileged\
+├─ vigie-service.exe            Privileged service
+├─ owner.sid, install.lock
+├─ vigie-taskmgr-launcher.exe   Target of taskmgr.exe's IFEO Debugger
+├─ vigie-taskmgr-recover.exe    Standalone recovery tool
+├─ vigie-taskmgr-ui.exe         UI copy launched by Task Manager replacement
+├─ vigie-taskmgr-probe.exe      Self-test binary during enable; deleted afterward
+├─ taskmgr-recovery.json, taskmgr-recovery.txt, and other replacement records
+├─ sensor-probes.json           Hardware probe records for kernel sensors
+├─ runtime\<AppID>\<Account SID>\   Run as administrator
+│    vigie-launcher.exe, vigie-admin.exe, vigie.ico, launch.json, grant.json
+└─ setup\                       PawnIO install staging, install lock, and elevation helper failure reports
 ```
 
-`runtime` 中的管理员运行文件见[管理员启动](administrator-startup.md)。PawnIO 是第三方共享驱动，安装在它自己的 `Program Files\PawnIO`，不在此列。
+For administrator startup files under `runtime`, see [Administrator Startup](administrator-startup.md). PawnIO is a shared third-party driver installed in its own `Program Files\PawnIO` directory and is not listed here.
 
-目录可能只因管理员运行或内核传感器而存在。服务、管理员运行和传感器安装各自只删除自己的文件，最后一个清空该目录的操作删除空目录。任务管理器替换的启动器、恢复程序与记录随服务卸载删除，前提是替换已恢复且入口未被其他程序接管（见[更新和卸载](task-manager.md#更新和卸载)）。
+The directory may exist solely for administrator startup or kernel sensors. The service, administrator startup, and sensor setup each delete only their own files, and whichever operation empties the directory last removes it. Task Manager replacement's launcher, recovery tool, and records are deleted with service uninstallation, provided replacement has been restored and no other program has taken over the entry point (see [Updates and Uninstallation](task-manager.md#updates-and-uninstallation)).
 
-## 运行中程序的替换
+## Replacing Running Executables
 
-正在运行的程序不能覆盖或删除，但可以多一个名字。更新运行中的副本时（`layout::swap_in`），先给原文件建一个硬链接 `<名称>.old.exe`，仍被占用时依次用 `.old-2.exe` 到 `.old-9.exe`；再把完整写好的新文件原子改名为固定名。
+A running executable cannot be overwritten or deleted, but it can be given another name. When updating a running copy (`layout::swap_in`), Vigie first creates a hard link `<name>.old.exe` (trying `.old-2.exe` through `.old-9.exe` if occupied), then atomically renames the fully written new file to the fixed name.
 
-固定名任何时刻都指向一个完整文件，断电后是旧版或新版之一。旧进程继续运行，退出后由下一次维护删除 `.old` 文件。改名遇到访问被拒或共享冲突时（安全软件刚打开新文件），在一秒内重试。
+The fixed name points to a complete file at every instant, so power loss leaves either the old or new version intact. The old process keeps running, and the `.old` file is removed on the next maintenance pass after it exits. If renaming hits access denied or a sharing violation (security software scanning the newly written file), it retries for up to 1 second.
 
-## IPC 边界
+## IPC Boundary
 
-服务只接受本机命名管道上的请求。管道为 `\\.\pipe\Argus.Privileged.v1`，开发版为 `\\.\pipe\Argus.Privileged.Dev.v1`，拒绝远程连接。
+The service accepts requests only over a local named pipe: `\\.\pipe\Vigie.Privileged.v1` (`\\.\pipe\Vigie.Privileged.Dev.v1` for development builds), rejecting remote connections.
 
-### 管道实例与连接
+### Pipe Instances and Connections
 
-第一个管道实例独占创建；下一监听实例在移交当前连接前创建，避免管道名称被抢占。
+The first pipe instance is created exclusively; each next listening instance is created before handing off the current connection so the pipe name can never be hijacked.
 
-客户端在接入前断开时，服务断开并复用当前监听实例，继续处理后续请求；接入时的管道关闭错误（109、232、233）按单次连接结束处理。连接数达到上限时同样复用监听实例，保持管道名称占用和实例数量上限。
+If a client disconnects before connecting completes, the server disconnects and reuses the current listening instance for subsequent requests; pipe-closed errors on connect (109, 232, 233) are treated as single-connection ends. When the connection cap is reached, the listening instance is likewise reused to keep the pipe name claimed and enforce the instance limit.
 
-管道复用 8 个工作线程，线程局部及 DLL 清理统一留到服务停止时完成。监听线程不等待已回复请求的线程退出。连接槽位在服务端管道句柄关闭后归还，排队和处理中请求合计仍以 8 个为上限。
+The pipe reuses 8 worker threads, deferring thread-local and DLL cleanup until service shutdown. The listener thread does not wait for threads of completed replies to exit. Connection slots return once the server-side pipe handle closes, capping queued plus active requests at 8.
 
-### 访问控制与调用者身份
+### Access Control and Caller Identity
 
-管道的 ACL 只允许 SYSTEM、提升后的 Administrators 和授权账户访问。授权账户只获得读写数据、读属性与同步权限，不获得 `FILE_CREATE_PIPE_INSTANCE`，原因见 Microsoft 的[命名管道访问权限说明](https://learn.microsoft.com/en-us/windows/win32/ipc/named-pipe-security-and-access-rights)。
+The pipe ACL grants access only to SYSTEM, elevated Administrators, and the authorized account. The authorized account receives read/write data, read attributes, and synchronize rights—never `FILE_CREATE_PIPE_INSTANCE`; see Microsoft's [Named Pipe Security and Access Rights](https://learn.microsoft.com/en-us/windows/win32/ipc/named-pipe-security-and-access-rights).
 
-客户端用 SCM 的服务 PID 核对管道服务端 PID，并通过 `VerifiedService` 缓存已核验的 PID 与 `PROCESS_SYNCHRONIZE` 句柄（有效期 5 秒，进程已退出或管道身份失配时立即失效），避免每次后台轮询或操作都访问 SCM。服务只给授权账户开放自身进程的查询和同步权限。客户端限制为身份识别级别，不能被管道服务端借去执行操作。
+Clients verify the pipe server PID against SCM's service PID and cache the verified PID plus a `PROCESS_SYNCHRONIZE` handle in `VerifiedService` (5-second TTL, invalidated immediately if the process exits or pipe identity mismatches) to avoid hitting SCM on every poll or action. The service grants the authorized account only query and synchronize rights on its own process. Clients connect at Identification impersonation level so the server cannot borrow their token to act on their behalf.
 
-服务通过管道模拟调用者，按实际令牌验证账户 SID 与完整性级别，然后恢复自身身份。恢复失败时终止服务。
+The server impersonates the caller over the pipe to verify account SID and integrity level from the actual token, then reverts to self. If reverting fails, the service terminates.
 
-模拟需要先读到请求。连接接入时，服务先从管道取得客户端 PID，打开并持有进程句柄，按进程自身的令牌核对账户、完整性级别与沙盒。无法查询、令牌不符或连接已满时直接断开，不占用工作线程。工作线程读取请求后再核对管道令牌和 PID，防止受限进程借用其他令牌。
+Because impersonation requires reading a request first, after accepting a connection and before handing it to a worker thread, the server checks the client process's own token for integrity level and sandboxing (disconnecting immediately without checking if slots are full). Processes below Medium integrity (the pipe's mandatory label allows read-only opens from such processes but blocks writes) or holding restricted or AppContainer tokens are disconnected immediately without consuming a connection slot or worker thread.
 
-### 调用程序的验证
+If the client has already exited or its process/token cannot be queried by the service, the connection is handed off normally and decided by post-impersonation verification. Because this pre-check inspects the process token rather than a thread impersonation token, it complements rather than replaces post-impersonation verification: a restricted process is disconnected here even if it connects with a qualifying token. Vigie's own clients never impersonate another token when connecting.
 
-正式版服务启动时从自身进程映像取得文件长度与整文件 SHA-256。安装版、免安装版、管理员副本和任务管理器界面副本来自[同一份程序](../development/signing.md#签名范围与派生程序)。文件名与版本号不作为身份凭据。
+### Protocol Version and Limits
 
-`pipe_server/client.rs` 根据进程句柄查询原生映像路径，只打开本地 `\Device\HarddiskVolume…` 下的可执行文件。打开时使用 `OBJ_DONT_REPARSE`，禁止写入共享。通过 `ProcessImageFileMapping` 核对打开的文件与进程实际加载的映像后，用同一个句柄校验内容。
+The service uses protocol version 15 (`PROTOCOL = 15`). It supports `Reply::ProtocolMismatch { protocol }`, I/O and memory priority and CPU set actions, service deletion, and registry startup-type writes for packaged services. The pipe name and version 1 Ping envelope allow the host to discover services that need an update. Other requests reject mismatched protocol versions, unknown operations, and unknown fields.
 
-服务最多保留 32 个进程实例的验证结果。每次连接用 PID 和 `CompareObjectHandles` 确认进程对象，执行前检查进程仍在运行。并发首次请求共用一次文件校验，检查文件时不持有缓存锁。后续请求清除已退出进程的记录，服务重启后重新验证。账户和令牌检查每次都执行。
+Error replies carry no localized text. System call failures return an HRESULT via `ActionError::Os { code }`, and the UI looks up the Windows system message preferring the UI language and falling back to the account's display language if that language pack is not installed (see [System Messages](../development/i18n.md#system-messages)). Other server-side failures return `ActionError::Failed`, recording the cause in service diagnostics.
 
-程序验证同样适用于查询和 Ping。服务在执行前用 `ProtocolMismatch` 拒绝不匹配的请求，不返回诊断内容。客户端按服务返回的协议号区分原因。协议号相同时记录调用程序身份不匹配，协议号不同时记录协议版本不兼容。两种情况都保留本地权限回退和服务维护入口。
+Requests are capped at 16 KiB and replies at 1 MiB (to accommodate cumulative network counters and handle results), with up to 8 concurrent requests. Timeouts are:
 
-此检查限制其他程序直接调用服务。它验证磁盘上的进程映像，不验证运行中的全部代码和用户意图。应保护好程序来源和用户配置。只读 MCP 接口沿用自己的调用方检查。
-
-### 开发会话签名
-
-仅启用 `debug_assertions` 的开发服务编译会话验签逻辑。`scripts/desktop.mjs` 的持续监听模式为每个脚本进程生成一对临时 ECDSA P-256 密钥。私钥通过 Web Crypto 创建为不可导出，留在监听进程中。签名只写入独立的运行副本，Cargo 原始产物保持不变。
-
-副本末尾附加 144 字节，依次为 16 字节标记 `Argus.Dev.IPC.v1`、公钥坐标和签名。公钥与签名各由两个 32 字节大端整数构成。签名消息按顺序拼接标记、公钥和原始程序的 SHA-256 摘要，使用 ECDSA 和 SHA-256 签署。
-
-管理员安装或更新服务时，整个运行副本进入受保护目录。开发服务从自身映像中取得公钥，先用 Windows CNG 验证自身签名，再用该公钥核对客户端签名。缺少签名标记的服务仍要求文件完全一致。带标记但签名无效的服务拒绝启动。
-
-授权覆盖同一密钥签署的各次构建。脚本退出后私钥随进程释放，已签署的副本仍有效。更换会话或调整服务自身逻辑时，按[开发版特权服务](../development/README.md#开发版特权服务)更新。正式版始终执行整文件校验。
-
-### 协议版本与限额
-
-协议为第 15 版（`PROTOCOL = 15`），包含 `Reply::ProtocolMismatch { protocol }`、I/O 与内存优先级及可用核心（`Cores`）操作、删除服务及写入应用包服务的注册表启动类型。管道名称和第 1 版 Ping 信封保持不变，以便发现旧服务并提示更新。其他请求拒绝不匹配的版本、未知操作和未知字段。
-
-失败的回复不携带文字。系统调用的失败以 `ActionError::Os { code }` 返回 HRESULT，界面按错误码查询系统消息，优先使用界面语言，Windows 未安装该语言时使用界面所在账户的显示语言（见[系统消息](../development/i18n.md#系统消息)）。服务一侧另有原因的失败返回 `ActionError::Failed`，原因记入服务的诊断。
-
-请求上限仍为 16 KiB，回复上限为 1 MiB，以容纳网络累计计数和句柄结果；最多同时处理 8 个请求。各项超时如下：
-
-| 超时项 | 时长 |
+| Timeout | Duration |
 | --- | --- |
-| 读取 | 5 秒 |
-| 手动操作请求 | 30 秒 |
-| 后台规则、网络、磁盘及传感器请求 | 2 秒 |
-| 进程用户名查询 | 各批次按本轮剩余的 2 秒预算收发，单次连接等待另限 1 秒 |
-| 句柄请求 | 20 秒，连接等待另限 1 秒 |
+| Read | 5 seconds |
+| Manual action request | 30 seconds |
+| Background rules, network, disk, and sensor requests | 2 seconds |
+| Handle request | 20 seconds, plus a separate 1-second connect timeout |
 
-I/O 取消后等待完成，再释放缓冲区。
+Canceled I/O waits for completion before releasing buffers.
 
-### 读取的缓存与合并
+### Read Caching and Coalescing
 
-网络、磁盘和传感器的原生读取各自在一个工作线程执行。有效缓存立即返回。过期或缺少缓存时，每类数据仅允许一个请求等待新样本，最多 1.5 秒；其他请求立即得到等待状态或空快照。并发请求合并为一次刷新。
+Native network, disk, and sensor reads each run on their own worker thread. Valid caches return immediately. When expired or empty, at most one request per data class waits for a fresh sample (up to 1.5 seconds); other concurrent requests immediately receive a pending status or empty snapshot. Concurrent requests coalesce into a single refresh.
 
-刷新与缓存的参数如下：
+Refresh and cache parameters:
 
-| 参数 | 网络与磁盘 | 传感器 |
+| Parameter | Network and Disk | Sensors |
 | --- | --- | --- |
-| 刷新的最短间隔 | 250 ms | 500 ms |
-| 缓存有效期 | 2 秒 | 3 秒 |
-| 无请求后释放数据源与缓存 | 15 秒 | 65 秒，见[读取与计数基线](privileged-service/sensors.md#读取与计数基线) |
+| Minimum refresh interval | 250 ms | 500 ms |
+| Cache TTL | 2 seconds | 3 seconds |
+| Idle release of source and cache | 15 seconds | 65 seconds, see [Readings and Counter Baselines](#readings-and-counter-baselines) |
 
-读取缓存不会延长其有效期。释放之前仅按请求刷新，后台低频采样保持原有节拍。网络累计计数与磁盘计数保留实际采集时间，重复读取同一帧沿用原有速率。
+Reading from the cache does not extend its TTL. Before idle release, refreshes happen only on demand so low-frequency background sampling keeps its cadence. Cumulative network and disk counters retain their actual collection timestamps so reading the same frame twice preserves the original rate.
 
-### 进程用户名
+### Process Action Protections
 
-勾选**用户名**列后，宿主的账户查询线程将本地读取缺失的 PID 和会话 ID 配对、排序并去重。每个 `ProcessUsers` 请求含 1 至 256 对。服务以 SYSTEM 身份调用 `WTSEnumerateProcessesW`，只解析请求匹配的进程账户，返回 PID、会话 ID、用户名和域名。SID 留在服务进程内。
+All process actions reuse `InstancePolicy` (PID plus start time) and critical/frozen process blocking rules from `vigie-core` (see [Process actions](core/operations.md#process-actions)). Server-side IPC enforces these additional boundary constraints:
 
-服务同一时间只处理一批账户查询。宿主丢弃请求范围外的结果，按[进程实例](core/process.md)核对查询前后的快照。请求失败或服务不可用时，保留本地结果和本轮已完成批次的结果。
+- Rejects ending, suspending, or acting on PIDs 0 and 4, the service itself, or the calling client; accepts no `force` parameter to bypass critical-process checks; and forbids stopping or modifying the Vigie privileged service itself.
+- `IoPriority` accepts only Very low, Low, and Normal; `MemoryPriority` accepts levels 1–5; and `CpuSets` accepts all cores, P-cores only, or E-cores only (rejecting read-only `custom`).
 
-### 进程操作的保护
+Services speaking older protocols reject requests before execution so the host falls back to local permissions via its existing compatibility path rather than letting older checks bypass new protections.
 
-进程操作全部沿用 `argus-core` 的 `InstancePolicy`（PID + 启动时间）与关键/冻结进程拦截规则（见[进程操作](core/operations.md#进程操作)）。服务端 IPC 额外执行以下边界约束：
+### Lost Replies and Older Protocols
 
-- 拒绝结束、暂停或操作 PID 0/4、服务自身与发起客户端，不接受绕过关键进程检查的 `force` 参数，且不得停止或修改 Argus 特权服务自身。
-- `IoPriority` 仅接受非常低/低/正常，`MemoryPriority` 接受 1–5，`Cores` 拒绝不含任何更改、处理器组数超过 64，以及相关性跨处理器组的请求。
+If a reply is lost after sending a process action, rule, or service control request, the outcome is unknown and the host forbids replaying it.
 
-旧协议服务在操作前拒绝请求，宿主按已有兼容流程改为本地权限，避免旧检查逻辑绕过新保护。
+For a non-Ping request with a mismatched protocol version, the service returns `Reply::ProtocolMismatch { protocol }` before execution. The host can then try the action with local permissions. If those permissions are insufficient, it returns `AppActionError::ServiceOutdated` (`HostActionError::ServiceOutdated` in the UI) and prompts the user to **Update service**. Rules also run locally until that service process exits.
 
-### 丢失回复与旧协议
+`VerifiedService` remembers the rejection for that service process and keeps the verified PID and handle. Only Ping requests reach the service until it exits or is updated from Settings. A disconnect (errors 109, 232, or 233) or timeout (1460) fails that request and leaves the protocol assessment unchanged.
 
-进程操作、规则和服务控制发出后若丢失回复，执行结果未知，宿主禁止重放。
+Periodic collection, read-only handle queries, and idempotent Task Manager recovery are handled as described below. `pipe_server.rs` uses a child process to test rejection of wrong-version requests.
 
-非 Ping 请求的协议版本不匹配时，服务必须在执行前拒绝并返回 `Reply::ProtocolMismatch { protocol }`，客户端在单次往返内判定不兼容。宿主随后按本地权限执行；权限不足时返回 `AppActionError::ServiceOutdated`（界面层为 `HostActionError::ServiceOutdated`），并提示**更新服务**。规则在该服务进程退出前也改为本地执行。
+## Disk Details
 
-`VerifiedService` 按服务进程记住这次拒绝。协议不同的服务此后只收到 Ping，其他请求直接判定为不兼容，已核验的 PID 与句柄保持有效；该进程退出或经设置页更新服务后重新判断。请求被断开（错误 109、232、233）或超时（1460）只记为这次失败，不用于判断协议。
+`DiskDetails { index }` accepts only a physical disk index from 0 to 4095, from which the service constructs the `PhysicalDrive` path—accepting no arbitrary paths, IOCTLs, or write payloads. The service executes at most one disk-details request concurrently (2-second per-command timeout, 20-second total budget), running fixed read-only ATA/SAT/SCSI supplemental queries; for command scope, returned structures, and host fallback logic, see [Disk details API](core/disk-details.md).
 
-周期采集、只读句柄查询及幂等的任务管理器恢复分别按下文处理。`pipe_server.rs` 使用子进程验证错版请求的拒绝行为。
+## System Task Manager Replacement
 
-## 磁盘详情
+The service exposes only a fixed restore action for Task Manager replacement; enabling goes through the administrator maintenance helper. Uninstalling the service restores the system entry point first; updating the service updates an enabled, intact replacement in place while restoring any other state first. For the state machine, standalone binaries, and verification boundaries, see [Task Manager Replacement](task-manager.md).
 
-`DiskDetails { index }` 仅接受 0–4095 的物理磁盘编号，由服务拼接 `PhysicalDrive` 路径，不接受任意路径、IOCTL 或写入数据。服务仅并发执行一个磁盘详情请求（单命令超时 2 秒、总预算 20 秒），固定执行只读 ATA/SAT/SCSI 补充查询，命令范围、返回结构与宿主回退逻辑见[磁盘详情接口](core/disk-details.md)。
+## Handle Queries
 
-## 系统任务管理器替换
+`FindHandles` is a read-only request using the service's account and integrity verification. When the service is unavailable or the query fails, the host retries under the current account's permissions while preserving the service error. If the protocol version is outdated, Settings offers to update the service.
 
-系统任务管理器替换只通过服务提供固定的恢复操作，开启走管理员维护助手。卸载服务前先恢复系统入口；更新服务时，已启用且完整的替换随之更新并保持开启，其他状态先恢复。状态机、独立程序与验证边界见[系统任务管理器替换](task-manager.md)。
+### Helper Process
 
-## 句柄查询
+Each scan launches the executable in helper mode, branching before native window, single-instance, and sampler initialization. The child waits for a start byte so the parent can assign it to a kill-on-close Job capped at 1 process and 256 MiB private memory before releasing it. The child creates no window and pins its working directory to the system directory so it never locks the folder being queried.
 
-`FindHandles` 是只读请求，使用服务的账户和完整性级别校验。服务不可用或查询失败时，宿主以当前账户权限重试，并保留服务错误。协议版本过旧时，可在设置中更新服务。
+Handle duplication, name queries, file info, and handle closing all happen inside the helper. The helper emits a progress cursor before querying and streams matches as found; the parent reads available bytes via `PeekNamedPipe` to avoid spawning a reader thread that could block indefinitely.
 
-### 辅助进程
+If a single cursor makes no progress for 500 ms, the helper is terminated, matches found so far are kept, and scanning resumes after that cursor, up to 4 restarts. Preparation is capped at 3 seconds, the controller total budget is 15 seconds, and the helper itself has a 12-second budget. Timeouts and early exits return whatever results were collected; process creation and resource cleanup time are excluded from the scan budget.
 
-每次扫描启动自身程序的辅助模式，在原生窗口、单实例与采样器初始化之前分流。子进程先等待一个启动字节，父进程将子进程放入关闭即终止的 Job 后才放行；Job 限制为一个进程、256 MiB 私有内存。子进程不创建窗口，工作目录固定为系统目录，避免自己制造待查目录的占用。
+### Reading the Handle Table
 
-复制、名称查询、文件信息和关闭句柄都在辅助进程中进行。辅助进程在查询前发出进度游标，并逐项返回匹配；父进程通过 `PeekNamedPipe` 读取已有字节，避免另起一个可能永久阻塞的读线程。
+`vigie-core::handles` reads the handle table via `NtQuerySystemInformation(SystemExtendedHandleInformation)`. The `File` object type index is detected dynamically from the helper's own `NUL` handle. Struct layouts follow [phnt](https://github.com/winsiderss/phnt/blob/master/ntexapi.h), validating returned length and entry count before reading.
 
-单个游标 500 ms 无进度时，终止辅助进程，保留已发现项，并从游标之后重新启动，最多重启 4 次。准备阶段限 3 秒，控制器总预算 15 秒；辅助进程本身也有 12 秒预算。超时或提前退出均返回已找到的结果，创建进程和清理资源的耗时另计。
+When the system handle table exceeds 64 MiB, the scan switches to opening processes individually and calling `NtQueryInformationProcess(ProcessHandleInformation)`. A process leaking millions of handles can inflate the global table to hundreds of megabytes at 40 bytes per entry. Per-process enumeration requires `PROCESS_QUERY_INFORMATION` and `PROCESS_DUP_HANDLE`; inaccessible processes are skipped and each process's table is capped at 128 MiB.
 
-### 句柄表的读取
+After opening a source process and verifying its creation time, each handle is duplicated with `DuplicateHandle`. After re-checking type and skipping pipes and devices, `NtQueryObject` queries the name. Only the duplicate is closed, never the source handle.
 
-`argus-core::handles` 用 `NtQuerySystemInformation(SystemExtendedHandleInformation)` 读取句柄表。File 类型的索引根据自己持有的 NUL 句柄动态识别。结构布局参考 [phnt](https://github.com/winsiderss/phnt/blob/master/ntexapi.h)，读取前检查返回长度与条目数。
+### Matching Rules
 
-整张表超过 64 MiB 时，改为逐个打开进程，用 `NtQueryInformationProcess(ProcessHandleInformation)` 读取该进程自己的句柄表。有进程泄漏数百万个句柄时，整张表可达数百 MB，每个条目 40 字节。逐进程读取需要 `PROCESS_QUERY_INFORMATION` 与 `PROCESS_DUP_HANDLE`，打不开的进程不读取，单个进程的表以 128 MiB 为限。
+Files compare volume serial and file ID first to detect hard links, falling back to name matching when file IDs are unavailable. Directories match themselves and descendants on path-separator boundaries so `folder-other` never matches `folder`.
 
-源进程打开后核对创建时间，再用 `DuplicateHandle` 复制句柄。复核类型、排除管道和设备后，以 `NtQueryObject` 读取名称。只关闭复制件，不关闭来源句柄。
+Results include PID, creation time, process name, first matching path, and handle count; Restart Manager results still supplement loaded modules and similar references.
 
-### 匹配规则
+### Scope and Limits
 
-文件优先比较卷号与文件 ID，识别硬链接；不提供文件 ID 时退回名称匹配。目录按路径分隔符边界匹配自身及其后代，不将 `folder-other` 算作 `folder`。
+Each parent process runs at most one handle scan at a time. Checked and skipped candidates are capped at 200,000 combined, at most 128 processes are returned, and long names or paths are truncated for display.
 
-结果包含 PID、启动时间、进程名、首个匹配路径和句柄数，Restart Manager 的结果仍用于补充加载模块等引用。
+Scans reject network paths, device paths, relative paths, alternate data streams, and path traversal. Targets must resolve to `\Device\HarddiskVolume…` and are opened with `OBJ_DONT_REPARSE` so directory junctions cannot redirect SYSTEM to a remote share. The UI merges Restart Manager and handle-scan results by PID and start time; for known scan coverage limitations, see [Known Issues](../known-issues.md).
 
-### 范围与限制
+## Automatic Rules and Network Sampling
 
-每个父进程一次只运行一个句柄扫描。检查与跳过的候选合计最多 200,000 个，最多返回 128 个进程，长名称与路径会截短显示。
+The rule thread and network reader thread in `background.rs` run in the background on the host, handing only the latest results to the sampling thread.
 
-扫描拒绝网络、设备、相对路径、数据流和路径穿越。目标只映射到 `\Device\HarddiskVolume…`，并以 `OBJ_DONT_REPARSE` 打开，避免 SYSTEM 被目录联接引到远程共享。界面按 PID 与启动时间合并 Restart Manager 与句柄扫描结果，扫描覆盖范围的已知局限见[已知问题](../known-issues.md)。
+### Rule Thread
 
-## 自动规则与网络采样
+The host's `RuleRunner` thread matches rules by PID, creation time, and name. When no enabled rules with actions exist, an atomic flag lets the sampling thread skip target construction and worker wakeups altogether; when enabled rules exist and the thread is busy, only the latest snapshot is retained, and RPCs run after releasing config and stats locks. When rules are edited, already-sent actions may complete while unsent legacy actions and old-version stats are discarded.
 
-`background.rs` 中的规则线程和网络读取线程在宿主后台运行，只把最新结果交给采样线程。
+Each match sends one `ApplyRule` request: efficiency mode first, then explicit priority, verifying process instance identity on both steps. After a transport failure, remaining targets in that batch are marked failed without waiting on repeated timeouts against the same service, and uncertain actions are never replayed automatically. The next rule save or a change in service PID or availability re-evaluates existing processes and resets previous stats.
 
-### 规则线程
+### Network Counters
 
-宿主 `RuleRunner` 线程按 PID、启动时间和名称匹配规则。没有已启用且含动作的规则时，采样线程通过原子标记直接跳过每轮目标构建与工作线程唤醒；存在启用规则且线程忙时仅保留最新快照，RPC 在释放配置与统计锁后执行。规则修改后，已发出的操作可能完成，未发出的旧操作和旧版本统计随之丢弃。
+On its first `NetworkSnapshot` request, the service starts its own ETW session—`Vigie Service Network` in release builds and `Vigie Service Network (dev)` in development builds. Startup cleans up any leftover same-named session, 15 consecutive seconds without reads closes the session, and shutdown waits for the consumer thread to exit.
 
-每个匹配使用一个 `ApplyRule` 请求，各项的顺序与校验见[自动规则](core/operations.md#自动规则)。CPU 核心由宿主换算为逻辑处理器后随请求发送，I/O 优先级、内存优先级与核心均为可选字段。一次传输失败后，本批次其余目标记为失败，不继续等待相同服务的超时；不自动重放不确定的操作。下一次规则保存或服务 PID、可用状态变化时，重新检查已有进程，并清空上一轮统计。
+If ETW fails to start or the consumer exits, the service returns unavailable. When ETW slots are exhausted, retry intervals back off from 30 seconds up to 10 minutes. The first request after an idle period attempts startup immediately, preserving the active fault's attempt count and backoff progress if it still fails. For error categories and diagnostic fields, see [Network traffic](core/process.md#network-traffic).
 
-### 网络计数
+Network replies carry the source epoch, source clock (microseconds), cumulative sent/received bytes for up to 8192 PIDs, and counter generations. Only the service's network thread drains raw deltas from the tracker; multiple clients read the same cumulative counters without consuming each other's data. Entries idle for 30 seconds are reclaimed and get a new generation if they reappear; exceeding capacity or overflowing counters shuts down the source and returns unavailable.
 
-服务首次收到 `NetworkSnapshot` 时启动自己的 ETW 会话，发布版名为 `Argus Service Network`，开发版名为 `Argus Service Network (dev)`。启动时清理同名残留会话，连续 15 秒无读取时关闭会话，退出时等待消费者线程结束。
+The host's `NetworkClient` keeps at most one pending read and one completed result. Neither while local ETW is starting nor while it is available does the host query the service. Once local ETW is confirmed unavailable, the sampling thread reads the background cache, computes rates using the source clock, and passes them to the UI and history. A source change or a changed PID creation time resets the baseline, and reading the same snapshot twice does not double-count bytes.
 
-ETW 启动失败或消费者退出时返回不可用。名额用尽时，重试间隔从 30 秒逐步延长至 10 分钟。空闲后的首次请求立即尝试启动，若仍失败，沿用同一次故障的计数和退避进度。错误分类和诊断字段见[网络收发](core/process.md#网络收发)。
+Background IPC and service caching add latency, so rates preserve actual source timestamps. Host cache entries expire after two sampling intervals plus 2 seconds (using the longer of the current and previous interval). If the service disconnects and returns empty results, network columns hide, and the first sample after recovery serves only as a baseline to avoid false spikes.
 
-网络回复包括来源 epoch、来源时钟（微秒）、最多 7168 个 PID 的累计收发字节与计数代次；上限按每个计数都取最大值时回复仍不超过 1 MiB 确定。本机回环的累计字节以同序的可选字段 `loopback` 附带；旧版服务不发送该字段，收发字节中包含回环，宿主把回环读数记为未知，IPC 协议版本不变。只有服务的网络线程从 tracker 取走原始增量；不同客户端读取同一份累计计数，互不消耗数据。30 秒不活跃的条目回收，再出现时获得新代次；超过容量或计数溢出时关闭该来源并返回不可用。
+## Per-Process Disk Read and Write
 
-宿主的 `NetworkClient` 只保留一个待执行读取和一个完成结果。本地 ETW 启动期间和可用时均不请求服务。确定本地不可用后，采样线程读取后台缓存、按来源时钟计算速率，再交给界面和历史。来源变化或观察到 PID 启动时间变化时重新建立基线，重复读取同一快照不重复计算字节。
+`DiskSnapshot {}` takes no parameters. Replies contain only the source monotonic clock plus PID, creation time, and cumulative read/write bytes for up to 8192 processes—never paths, command lines, or account fields from full process info. Query failures reply with `DiskFailed`, carrying only the failure category and NTSTATUS.
 
-后台通信与服务缓存带来采样延迟，速率保留实际来源时间。宿主缓存超过两个采样间隔加 2 秒即失效，采样间隔取本次与上一次采样中较长的节拍。服务断线返回空结果后隐藏网络列，恢复后的第一份数据只作基线，避免虚假峰值。
+The fallback source is the disk-counter extension of `SystemFullProcessInformation`, separate from generic I/O. The service creates no trace sessions, loads no drivers, and changes no system accounting flags.
 
-## 每进程磁盘读写
+### Rate Calculation
 
-`DiskSnapshot {}` 无参数。回复仅包含来源单调时钟，以及最多 8192 个进程的 PID、创建时间、累计读取和写入字节数，不传输完整进程信息中的路径、命令行或账户字段。查询失败时回复 `DiskFailed`，只含失败类别与 NTSTATUS。
+When regular process queries already provide valid disk counters, the host uses them directly without calling the service. Otherwise, `DiskClient` reads on a dedicated thread: querying full process info directly when elevated, or through the authorized service when standard. The sampling thread reads only the cache and computes rates.
 
-后备来源为 `SystemFullProcessInformation` 的磁盘计数扩展，与通用 I/O 分开。服务不创建跟踪会话，不加载驱动，不修改系统计数开关。
+Old values are never reused when the cache exceeds two sampling intervals plus 2 seconds, the service is unavailable, counters move backward, or process identity changes. The sampling interval is the longer of the current and previous intervals, so the first tick after returning to the foreground still accepts the snapshot fetched on the last background tick.
 
-### 速率的换算
+First observations and long gaps establish a fresh baseline. A long gap is more than 35 seconds—the maximum 30-second background interval plus sampling jitter.
 
-普通进程查询已提供有效磁盘计数时，宿主直接使用该结果，不发起服务请求。其余情况下，`DiskClient` 在独立线程读取：管理员权限下查询完整信息，标准权限下通过已授权服务查询。采样线程只读取缓存并计算速率。
+Processes absent from the previous snapshot whose creation time is later than that snapshot's timestamp start from a zero baseline, converting the `GetTickCount64` source clock against local wall time. New processes therefore report rates on the very next snapshot, matching regular process queries.
 
-缓存超过两个采样间隔加 2 秒、服务不可用、计数器回退或进程身份变化时，不复用旧值。采样间隔取本次与上一次采样中较长的节拍；窗口回到前台的第一拍，仍使用上一个后台拍取得的快照。
+Header and app-group totals sum only processes with readings, showing missing only when all are missing rather than treating missing values as zero.
 
-首次观察和长间隔之后重新建立基线。长间隔指超过 35 秒，即最长的后台间隔 30 秒加上采样时刻的抖动。
+### Failure Logging
 
-上一份快照中没有、创建时间又晚于该快照取时的进程，以零为基线；来源时钟为 `GetTickCount64`，按本机墙上时间换算。因此新进程在下一份快照即有速率，与普通进程查询的做法一致。
+The host logs the failure source, NTSTATUS or Win32 error code, and categories such as record-bounds or response-type errors, once per cause per running instance (up to 8 entries). The service includes the failure reason in its reply. Without the service or administrator rights, privileged queries are marked unavailable. The service validates record bounds before reading fixed-size fields from extended records.
 
-表头与应用分组的合计只累加有读数的进程，全部缺失时才显示为缺失，缺失值不作为零值计算。
+## CPU Kernel Sensors
 
-### 失败记录
+`SensorSnapshot {}` uses the same protocol version and token verification and rejects extra fields. The service returns fixed-schema temperature, voltage, current, power, clock, limit status, per-core readings, fan speeds, and motherboard sensor readings. Modules, registers, and IOCTLs are fixed server-side.
 
-宿主记录磁盘查询的失败来源、NTSTATUS 或 Windows 错误码，以及记录越界、响应类型错误等类别。每种原因按运行实例记录一次，最多八条。服务在回复中携带失败原因。缺少服务或管理员权限时，特权查询标为不可用。服务解析扩展记录时先检查边界，再读取定长字段。
+### PawnIO Modules
 
-## CPU 内核传感器
+Modules are pinned to PawnIO.Modules 0.2.12, embedding 9 signed binaries at compile time: `IntelMSR`, `IntelMCHBAR`, and `IntelPCHThermal` for Intel processors; `AMDFamily10`, `AMDFamily17`, and `RyzenSMU` for AMD processors; and `LpcIO`, `SmbusI801`, and `SmbusPIIX4` for motherboards and memory. The [PawnIO modules directory](../../crates/vigie-service/vendor/pawnio) holds pinned SHA-256 digests, upstream version, full corresponding source, and LGPL license; the notices script checks file digests as well.
 
-服务通过固定的 PawnIO 模块读取处理器、核显、内存与主板传感器，不接受客户端指定模块、寄存器或 IOCTL。模块的范围、缓存、SMU 表与硬件探测的保护见[内核传感器的读取](privileged-service/sensors.md)。
+CPU calls are limited to register reads and fixed SMU table locate, refresh, and read operations. Although `IntelMSR` since 0.2.12 permits writes to registers such as temperature targets and turbo/uncore ratio caps, the service invokes only its read entry points. `IntelPCHThermal` is read-only with no inputs—the module selects registers by chipset model, and the service converts readings by the returned register type. SMN and SMU accesses coordinate with other monitoring tools via `Global\Access_PCI`, waiting at most 20 ms. Other entry points exposed by the modules are never opened over IPC.
 
-## PawnIO 驱动的准备
+AMD SMN temperatures retain the last valid reading per register. If waiting on the PCI lock times out or a read is invalid, the service may reuse that reading: readings younger than 3 seconds are reused as usual; once 3 seconds old, a reading is reused only on the first consecutive failed read and only while it is younger than the counter baseline validity window (`COUNTER_GAP`, 65 seconds). In the tray or when minimized, the host requests sensors every 5 seconds by default and at most every 30 seconds, so the previous reading is usually already 3 seconds old; a single bus contention with another monitoring tool still shows the previous reading. Package temperature is computed by subtracting the model's offset from control temperature.
 
-安装或启动驱动由独立的 UAC 助手完成，服务与采集线程不安装驱动。下载与校验、安装、修复、替换其他软件的注册与旧版迁移见[PawnIO 驱动的准备](privileged-service/pawnio.md)。
+### Comet Lake Integrated GPU Registers
 
-## 验证
+`IntelMCHBAR` integrated GPU reads run only on single-socket Comet Lake S/H (Family 6, Model A5h) following Intel 615212-003, reading only these fixed registers:
 
-服务测试在隔离环境中运行，不改动真实服务注册表。
+| Register | Content |
+| --- | --- |
+| `5948h` | Frequency and VID |
+| `5980h` | GT temperature |
+| `5998h` | Frequency capabilities |
+| `5918h` | Shared memory clock |
+| `5848h` | GT activity counter |
+| `5858h` | Media activity counter |
+| `5900h` | Limit status |
 
-### 单元测试
+The service never substitutes CPU temperature for GPU temperature, never writes registers, never clears latched flags, and never wakes the GPU. Activity counters use the 24 MHz timebase specified in sections 9.8/9.9 divided by elapsed sample time, resetting baselines after failures, counter resets, or long gaps.
 
-`cargo test -p argus-service` 使用临时命名管道与自有子进程验证通信、身份与参数校验、进程实例保护、规则执行与并发缓存。安装、更新、修复与卸载通过 `install/{scm,tx,health}.rs` 的内存替身验证磁盘注册引用的文件始终有效。让位替换、残缺安装分类、`DeleteFlag` 与 `RegFlushKey` 另在临时目录与 HKCU 临时键中验证。
+Integrated GPU fields return as optional `CpuSensors.integratedGpu` data; older services omitting it are treated as unavailable without changing the request. The host matches readings by Intel vendor ID, PCI `0:2:0`, and sole matching adapter, never applying them to discrete GPUs or multi-socket systems.
 
-### 示例程序
+### Comet Lake Integrated GPU Clocks and Power
 
-独立示例的文件内容与 Argus 不同，不能直接使用已安装的特权服务。句柄查询可回退到本地权限，服务独有的读数不可用。
+The GPU page separates current clock fields from capability ranges. When the frequency field reads zero, both core clock and unslice clock display 0 MHz (RC6 sleep and slice gating can both produce zero). Current ratios convert using the nominal 16.666 MHz step from section 9.32, and capability ranges use the 50 MHz step from section 9.38.
 
-`cargo run -p argus-service --example sampling_bridge --release` 测量真实采样上新增的队列提交与缓存读取开销，不配置规则或安装服务。
+In `5918h`, the QCLK ratio is `[6:0]` and reference select is bit 7. Configured memory clock displays `DCLK = QCLK / 2` per section 9.41, with DDR transfer rate at roughly twice DCLK. Because this layout has no confirmed measured base-clock source, `5F60h` is not read and other generations' `[9:2]`/bit 10 bitfields are not applied.
 
-`cargo run -p argus-service --example handle_lockers --release -- <绝对路径>` 通过同样的隔离流程打印句柄查询结果，不安装服务或请求提权。回归测试覆盖辅助进程终止、超时续扫、结果保留和按实例合并。
+GT/media activity rates do not overwrite Windows engine utilization. Integrated GPU RAPL power prefers valid PP1 energy deltas read directly by the service, falling back to Windows counters when absent; valid direct readings still take precedence when Windows reports zero, while native vendor readings keep their higher priority.
 
-`cargo run -p argus-service --example inspect_process --release` 以普通权限启动查看句柄、文件、模块与线程的辅助进程，查询示例自身并核对结果。
+### Readings and Counter Baselines
 
-`cargo run -p argus-service --example network_provider --release` 对照各个 ETW 网络来源，记录事件元数据、丢失计数与测试进程的回环字节数，不记录数据内容。
+**Kernel sensors** is off by default. On the first request, the service opens an already-installed PawnIO device; the collection thread never installs or starts the driver. Module-load failures retry after 30 seconds—or immediately if driver presence or version changes—and modules are released after 65 seconds without requests.
 
-`admin_startup` 是管理员启动传递过程的冒烟测试程序，以 `--release` 构建，会注册计划任务并写入受保护目录。
+Delta baselines for energy, APERF/MPERF, and integrated GPU activity counters stay valid across gaps up to 65 seconds. That 65-second window covers the host's longest background interval (30 seconds) missing one tick plus request jitter, so readings while minimized or in the tray still report power and effective clocks. Longer gaps (such as sleep) reset baselines.
+
+During refreshes, a still-valid full snapshot is reused; without one, `Pending` is returned while underlying `NoData` and error states pass through unchanged. GUI reads run on a dedicated thread so the sampling thread never waits on RPC.
+
+### Memory Sensors
+
+Protocol version 14 adds parameterless `MemorySnapshot {}`, reusing the same account and process verification. `memorySnapshotAvailable` in the CPU snapshot indicates that the service handles this request; development services lacking the flag continue returning existing data while Memory details prompts to update. Once kernel sensors are enabled and the CPU snapshot is ready, the client requests memory readings alongside regular sampling at least 2 seconds apart, continuing across page switches and following background sampling intervals when minimized or in the tray.
+
+A dedicated client thread collects replies. The result of each sampling request is collected on the next sample, and cached results stay valid for 5 seconds or three sampling intervals, whichever is longer; with a fixed 5 seconds, about half the results would expire at the tray's default 5-second interval. On the server, the first request spawns a dedicated reader thread that reuses snapshots within 1.5 seconds and releases modules only after 65 seconds without requests, the same as CPU sensors. At the 30-second background interval, the service therefore keeps the opened modules, the sensors already found, and the retry intervals, without reopening modules and rescanning the bus on every request. Timings and temperatures report independent statuses; the endpoint accepts only fixed requests, with modules, controllers, registers, and read/write direction fixed server-side.
+
+Intel timings come from `IntelMCHBAR` and AMD timings from SMN reads via `AMDFamily17`, holding `Global\Access_PCI` during PCI configuration and AMD index accesses. For per-generation layouts and references, see [Memory controller](core/hardware.md#memory-controller).
+
+`SmbusI801` and `SmbusPIIX4` transfers are restricted to identity, configuration, and temperature registers on DDR4 and DDR5 sensors, waiting at most 10 ms on `Global\Access_SMBUS.HTP.Method` before access. On AMD systems only the primary port is read, skipping secondary ports. The driver modules manage temporary bus-controller access state internally; the service never switches SPD pages, enables sensors, or writes to DIMMs.
+
+Intel server and HEDT platforms (X99, X299, W790, and the corresponding Xeons) do not scan for DIMM sensors: on these platforms the DIMMs sit on the processor memory controller's own SMBus and cannot be found on the chipset bus.
+
+After an initial discovery pass, only recognized addresses are polled, re-probing every 60 seconds and adding newly recognized addresses. When a full scan recognizes no sensors, the temperature status is Unsupported. When the bus is busy, the port is not the primary port, or a read fails, each address keeps its last reading from within 10 seconds; after 10 seconds of consecutive failures the bus is closed and rediscovered 60 seconds later.
+
+### Processor Coverage
+
+Both vendors support up to 256 logical processors per pass. The AMD collection thread sets and restores affinity per processor group within a 500 ms loop budget, reading node 0 on single-socket systems only without guessing unknown CCD or voltage layouts.
+
+Intel package temperature, power, power limits, and Ring metrics are read by a dedicated thread pinned to logical processor 0 in group 0. Each logical processor uses its own worker thread that binds on first read and keeps its affinity across subsequent reads, covering up to 256 logical processors. Worker threads refresh on demand, release modules and affinity after 65 seconds of inactivity, and clear stale readings after 3 seconds.
+
+Aggregation groups data by physical core; SMT effective clock and C0 activity average only when all sibling threads have valid readings. If one thread's initial affinity migration stalls, the remaining cores and package readings keep refreshing.
+
+### Host Polling
+
+Host sensor polling runs independently on the active sampling interval so slow regular process/device collection never pauses service requests; turning off **Kernel sensors** or exiting the client stops polling.
+
+On the first sample after returning to the foreground, polling switches to the foreground interval and triggers an immediate request. That tick still evaluates cache staleness against the previous background interval so it displays the latest background reading, and the next tick shows the fresh reading. If lock contention occurs between sampling and cache publication, the last obtained snapshot and its original receive time are reused, still expiring on timeout.
+
+### SMU and Motherboard Sensors
+
+SMU tables are parsed only against the 73 embedded exact-version layouts in the [CPU layouts directory](../../crates/vigie-service/vendor/cpu-layouts), never applying adjacent versions to unknown firmware. Fields are validated for finiteness and unit ranges; bus contention reuses readings up to 3 seconds old, and transient APU table-refresh rejections wait briefly and retry once. Full tables and physical addresses never cross IPC, and large Threadripper tables read only the first 4 KiB page. Per-core energy is counted per physical core while APERF/MPERF are sampled per logical processor and merged so SMT-shared power is never double-counted.
+
+Granite Ridge `0x00620205` (dual-CCD 16 slots), `0x00620105` (single-CCD 8 slots), single-CCD Raphael `0x00540104` (8 slots), and 6-core Vermeer `0x00380905` each use their own dedicated mapping. `0x00620205` does not reuse `0x00621202`'s header and power layout, does not treat FIT as live frequency, distinguishes SoC set voltage from SVI3 telemetry voltage, and omits unconfirmed EDC/VRM/L3 candidates.
+
+CCDs with disabled cores read the disable bitmap through existing PawnIO modules using the [ZenStates-Core fixed register layout](https://github.com/irusanov/ZenStates-Core/blob/869b7e82572337e5a673e92230edc92bddf0e44b/Cpu.cs#L251). The service validates `CoreId` and slot per CCD and skips disabled slots (zero voltage, 100% CC6); if the bitmap is missing or inconsistent, per-core fields remain unknown and retry while package-level readings continue displaying.
+
+Nuvoton sensor access coordinates via `Global\Access_ISABUS.HTP.Method`, waiting at most 20 ms. Chip ID, BAR, vendor ID, and fixed registers are verified before reading; only configuration selectors, bank selectors, and monitoring I/O gates are temporarily adjusted and then restored. No PWM, fan-curve, or arbitrary port writes are exposed.
+
+ITE support currently covers IT8728F only, sharing the same lock. The service first reads the chip ID without sending an entry sequence. If an ITE chip answers at this point, the firmware has left it in configuration mode: the service sends it neither the Nuvoton nor the ITE entry sequence, and does not exit configuration mode after reading. Only when the chip does not answer does the service enter configuration mode with ITE's four-byte sequence, exiting via register `02h` when done.
+
+This matches the [Linux it87 driver](https://github.com/torvalds/linux/blob/master/drivers/hwmon/it87.c). On some motherboards, the second ITE chip (IT8790E, IT8792E/IT8795E, and early IT87952E) is placed in configuration mode by the firmware, and entering or exiting configuration mode freezes the whole machine.
+
+The service reads the base address of the Environment Controller (logical device 4) only if already enabled, and then restores the original logical device. Each sample verifies vendor register `58h` equals `90h` before reading five 16-bit fan tachometer counts without writing configuration or monitoring registers.
+
+Fans are reported by hardware channel index. Motherboard voltages and temperatures are reported only when board vendor, model, and chip ID match: voltages apply their divider ratios, and temperatures verify multiplexer sources before reading fixed fallback registers. Battery monitoring leaves firmware's existing enablement state untouched.
+
+### Hardware Probe Records
+
+Super I/O chip detection, DIMM sensor scanning, and chipset temperature reads all access shared hardware buses and can freeze the whole machine on a few motherboards. When that happens, the log has no time to reach disk, and after the next sign-in Vigie starts automatically and repeats the same probe.
+
+Before each service process runs one of these probes for the first time, the service writes the probe name to `sensor-probes.json` in the protected directory (writing and flushing `sensor-probes.new` first, then replacing the original file), and waits for the bus lock and accesses the hardware only after the write reaches disk; the file is never written while holding the bus lock. If creating, writing, or replacing fails, the probe is not run this time: motherboard Super I/O detection and chipset temperature are not tried again in this service process, DIMM sensor scanning tries again after writing the record anew on the next scan, and other sensors are read as usual.
+
+The 3 minutes count from when the bus lock is acquired and probing actually starts. While waiting for the bus lock, each sample requests it again and the record is kept; a record no longer requested for a full 3 minutes is cleared, and the record must be written again before probing once the bus lock is acquired later. The record is cleared once the machine keeps running for 3 minutes after probing starts, or the service stops normally (including at shutdown).
+
+If the service finds an uncleared record at startup, the previous service process ended abnormally shortly after the probe. The same version then skips that probe, and the log records `sensor probe preceded an unclean stop` followed by `sensor probe skipped`. A power loss or system crash while waiting for the bus lock or within 3 minutes after probing starts likewise causes the probe to be skipped.
+
+Updating to another version, or uninstalling and reinstalling the privileged service, retries skipped probes. If the record cannot be written, the log records `sensor probe record` and `sensor probe not recorded`.
+
+## Preparing the PawnIO Driver
+
+When the user enables the switch, the host confirms the privileged service is running and authorized before checking PawnIO. If installation or startup is needed, it launches a standalone UAC helper with `--vigie-sensor-driver-manage`, or `--vigie-sensor-driver-replace` after the user agrees to replace another program's registration (see [Replacing Another Program's Registration](#replacing-another-programs-registration)). Neither mode accepts extra arguments, custom install paths, download URLs, or custom service names.
+
+### Package Download and Verification
+
+The pinned package is [PawnIO 2.2.0](https://github.com/namazso/PawnIO.Setup/releases/tag/2.2.0), with URL, size, and SHA-256 stored in the [installer manifest](../../crates/vigie-service/vendor/pawnio/installer.json). Downloads allow only HTTPS on fixed GitHub release domains; after size and full digest match, WinVerifyTrust verifies the Authenticode signature and certificate revocation status.
+
+### Installation and Startup
+
+The installer is written into a staging folder under the protected `setup` directory writable only by Administrators and SYSTEM, holding a read-only file handle before execution to prevent tampering. Arguments are fixed to `-install -silent`.
+
+Multiple Vigie instances share an install lock. After waiting for the installer to exit, only files and folders created for this run are cleaned up without ever terminating a driver installation early; the install lock is then deleted, removing `setup` and the protected directory if empty.
+
+Startup accepts only the `PawnIO` kernel service, verifying its protected official driver location and minimum version without overwriting a different service type of the same name. Compatible versions also verify the service's PnP device: both the service and device must be healthy to be considered ready; if the device is disabled, Vigie prompts the user to enable it in Device Manager and retry.
+
+### Repairing Device and Installation Records
+
+Because the driver creates `\Device\PawnIO` only inside `AddDevice` for the `Root\PawnIO` device node, starting the service after that node has been deleted will not recreate the device, and the official installer exits with code 183 without recreating the node if the same version is already registered.
+
+Therefore, when the installed driver version is not newer than the pinned installer, the helper runs `-uninstall -silent` with the pinned installer first and then `-install -silent` to rebuild the node, re-checking state once after downloading. Uninstall clears the registration while leaving the service and driver package intact, returns 0 even if unregistered, and can be retried if interrupted. Newer driver versions are never downgraded and report not ready instead.
+
+Before installing or repairing, Vigie checks `DisplayVersion` under `Uninstall\PawnIO` across both registry views. If the highest registered version exceeds the pinned installer, Vigie prompts to repair using that version before requesting elevation or downloading, and checks again after downloading to avoid disturbing a newer version just installed by other software.
+
+When another program deletes the `PawnIO` service or rewrites its driver path, the official uninstall entry may still remain. When the installer returns 183, Vigie runs uninstall and then install once only if the registered version is verifiable and not newer than the pinned package; if the entry is missing, unverifiable, or still returns 183 on retry, it reports a registration conflict. When the version field alone is missing, the official installer may backfill it directly on initial install.
+
+When the driver is stopped and its device reports Code 39, Vigie checks `DEVPKEY_Device_DriverInfPath` on the service's sole present device, locates the bound `pawnio.inf` via `SetupGetInfDriverStoreLocationW`, and inspects the driver-store folder hierarchy—prompting to remove the damaged package only when the package folder exists and lacks `PawnIO.sys`. At that point the installer may already have repointed the service to `System32\drivers\PawnIO.sys`, so re-running it would keep reusing the damaged package.
+
+Vigie leaves the shared driver package in place; for manual removal steps, see [Troubleshooting the driver and device](../guide/settings/kernel-sensors.md#troubleshooting-the-driver-and-device). Whenever setup fails or the installer returns a non-zero exit code, diagnostics log each install and uninstall exit code, pre- and post-operation uninstall versions, and device and driver-package states.
+
+Device enumeration passes `CM_GETIDLIST_DONOTGENERATE` to inspect only existing device nodes. After startup completes, a fixed version IOCTL confirms device accessibility. The enabled setting is saved only after readiness is confirmed.
+
+Turning off the switch or uninstalling Vigie leaves the shared PawnIO driver installed on the system. For sensor semantics, see [Hardware Data](../guide/hardware-data.md).
+
+### Replacing Another Program's Registration
+
+Because PawnIO's device name and service name are fixed, only one copy can exist on a system. Peripheral or hardware utilities may register `PawnIO` directly via `sc create` pointing to a bundled driver file (often 2.0 or 2.1) with no INF, device node, or uninstall entry. If the service type or filename does not match, or the version cannot be verified, the check reports the specific reason without touching the service.
+
+Only when the driver resides outside supported directories (`ForeignDriverReason::ThirdPartyLocation`) does Settings explain the situation and ask whether to replace it with the official version. After user confirmation, the helper downloads and verifies the package, re-checks that the same registration is still present, requests the driver to stop (waiting up to 10 seconds), and runs the official installer. The installer repoints the service to the official driver in the driver store and creates the `Root\PawnIO` node and uninstall entry, leaving the third-party driver file untouched.
+
+- If the driver stopped, the installer returns 0 and the driver can start immediately.
+- If the driver is still held open by another app or loaded by PnP and cannot stop, the installer returns 3010 and prompts to restart Windows.
+- If the other program later repoints or deletes the service again, re-enabling prompts once more and recovers via the 183 handling above.
+
+At no point is the other program's driver file started, modified, or deleted. Official modules behave identically across PawnIO 2.0.1, 2.1.0, and 2.2.0, and 2.2.0 also exposes the legacy `\\.\PawnIO` path, so software using official modules normally keeps working after replacement.
+
+### Reusing an Already Running Driver
+
+Vigie checks a running PawnIO device with the fixed version IOCTL. It reuses the device if it meets the minimum version, the PnP device is healthy, and the service is still running on recheck. A standard-permission host reads `sensor_driver_version` from the authenticated privileged service's `Ping` reply. If the reply omits the driver version, the host checks the driver file on disk.
+
+Reuse neither reads nor loads driver files from disk and never changes system directory permissions; logs record device version and file version separately. Disabled devices, reboot-pending states, or services that stopped by re-check preserve their respective errors.
+
+Upgrading an existing driver or starting it from disk validates paths across the file and every ancestor directory, holding the verified path handle open until startup completes. When a directory or file fails owner, write-permission, or reparse-point checks, the return code encodes both directory depth and specific cause so the UI can pinpoint the affected directory and recovery steps, with a separate notice when the install staging directory fails verification. Live-device reuse results apply only to readiness checks; startup flows always re-verify on-disk paths.
+
+### Migrating from PawnIO 2.0
+
+The signed driver in the official 2.0.1 installer lacks a `VERSIONINFO` resource. `driver/legacy.rs` identifies known official x64 and ARM64 binaries by file size and full SHA-256, rejecting any other binary without version info. Migration also requires the driver to live in the default `Program Files\PawnIO`, all uninstall entries present in both registry views to point there with a 2.0 version, and trusted registry key owners.
+
+Default Windows uninstall-key permissions can include write access for Terminal Server User. Before running the legacy uninstaller, the helper temporarily renames the original key, creates a replacement writable only by Administrators and SYSTEM at the original path, copies and re-verifies all values, and removes the old key. Swapping key objects prevents pre-existing write handles from modifying the new copy; if copying fails, the original key is restored, and if the backup name is taken, migration stops while preserving the backup. Unexpected subkeys, registry symlinks, or a competing key created at the original path abort migration without recursively deleting unknown registry content.
+
+Because the [official 2.2.0 installer](https://github.com/namazso/PawnIO.Setup/releases/tag/2.2.0) supports direct upgrades only from 2.1.0, migrating from 2.0 prepares and verifies both the legacy and new packages, re-checks the installation, and runs `-uninstall -silent` with the pinned 2.0.1 installer rather than executing the registry's uninstall command.
+
+The legacy installer's URL, size, and digest are pinned in `legacy-installer.json` and likewise verified for Windows signatures. The child's `TEMP`/`TMP` point to the protected staging directory so cross-volume moves cannot fail. Legacy NTSTATUS return codes map to Win32 errors. Version 2.2.0 is installed only after uninstall succeeds and the old service is gone; if the service is still in use or pending deletion, migration stops and prompts for a restart without killing other monitoring tools or force-deleting the service.
+
+### Enable Failure Diagnostics
+
+When enabling fails, the host appends one read-only diagnostic snapshot to `vigie.log` containing:
+
+- Current privilege level, privileged service status, and authorization result
+- PawnIO service type, state, and startup type
+- Driver path category and permission-check depth
+- Numeric version, version resource size and language/codepage, and whether the original filename matches
+- Whether the binary matches an official legacy digest, plus file size and SHA-256 when version resources are missing
+- PnP device count, started count, problem code, and reboot-pending flag
+- Failing verification stage and error code
+
+When version resources are missing, digests are computed only for files up to 1 MiB (larger files are rejected), and matching digests must still pass path and uninstall checks. If a device is marked reboot-pending, a reboot is required even if the service is still running.
+
+The snapshot never loads or starts drivers. It records the actual driver path, rejected parent directory or file, failing API, owner class, and ACE index, type, flags, and access mask, omitting device instance IDs, account names, and free-form resource strings. Paths are length-capped and escaped.
+
+The failure captured during the operation and the state queried afterward are logged separately so re-querying never masks the root cause.
+
+While the switch stays on, if live readings transition to driver-unavailable or module-rejected (for example, the shared driver was stopped, uninstalled, or lost its PnP device), the host's sensor thread appends this snapshot once as well, logging again only after readings recover so background retries never spam the log.
+
+## Verification
+
+Service tests run in isolated environments without modifying the real service registry.
+
+### Unit Tests
+
+`cargo test -p vigie-service` uses temporary named pipes and self-spawned child processes to verify IPC, identity and parameter validation, process-instance protection, rule execution, and concurrent caches. Installation, update, repair, and uninstallation use in-memory doubles in `install/{scm,tx,health}.rs` to verify that binaries referenced by on-disk registrations always exist, while step-aside replacement, damaged-installation classification, `DeleteFlag`, and `RegFlushKey` are tested in temporary directories and temporary keys under `HKCU`.
+
+### Example Programs
+
+`cargo run -p vigie-service --example sampling_bridge --release` measures the queue submission and cache read overhead added on top of real sampling without configuring rules or installing the service.
+
+`cargo run -p vigie-service --example handle_lockers --release -- <absolute path>` prints handle-query results through the same isolated workflow without installing the service or requesting elevation. Regression tests cover helper termination, timeout resume, partial result retention, and per-instance merging.
+
+`cargo run -p vigie-service --example inspect_process --release` launches the standard-permission helper process that inspects handles, files, modules, and threads, querying the example itself and verifying the output.
+
+`cargo run -p vigie-service --example network_provider --release` compares ETW network sources, logging event metadata, drop counts, and loopback byte counts for a test process without logging payload contents.
+
+`admin_startup` is a smoke-test binary for the administrator startup handoff (built with `--release`) that registers a scheduled task and writes to the protected directory.
 
 > [!CAUTION]
-> `admin_startup` 仅在一次性虚拟机中运行，不要在开发机上运行。
+> Run `admin_startup` only in a disposable VM, never on a development machine.
 
-## 诊断传递
+## Diagnostic Propagation
 
-宿主按观察到的服务状态变化记录异常停止及退出码。重复查询同一次停止保持原状态，服务重新启动、正常停止或移除后可记录下一次故障。标准权限下本地网络 ETW 因权限不足而转向特权服务的路径记为 INFO；服务侧或管理员环境中的 ETW 启动失败仍记为警告。
+The host logs abnormal service stops and exit codes as observed state transitions. Repeated queries of the same stop keep the recorded state, logging the next fault only after the service restarts, stops cleanly, or is removed. Falling back from local network ETW to the privileged service under standard permissions due to insufficient privileges logs at `INFO`, while ETW startup failures in the service or elevated sessions log as warnings.
 
-### 服务的失败记录
+### Service Failure Records
 
-服务在内存中保存最近 32 条失败记录，每条最多 4096 个字符。`Ping` 回复通过可选字段 `diagnostics` 携带记录。没有记录时省略该字段。宿主按服务进程身份和序号去重后写入 `argus.log`。
+The service keeps the latest 32 failure records in memory, up to 4096 characters each. `Ping` replies include `diagnostics` when records are available. The host deduplicates records by service process identity and sequence number before writing them to `vigie.log`.
 
-网络或传感器读取失败时，后台客户端每分钟至多额外查询一次诊断，正常采样不增加请求。驱动打开、模块加载和 ETW 失败保留原始错误码，模块的可选寄存器读取仅记首次失败。
+When network or sensor reads fail, background clients poll diagnostics at most once per minute; normal sampling adds no extra requests. Driver open, module load, and ETW failures preserve raw error codes, and optional module register reads log only their first failure.
 
-### 提权助手的失败报告
+### Elevation Helper Failure Reports
 
-提权助手在 GUI 日志初始化前运行，失败详情写入受保护目录 `setup` 下受管理员权限保护的报告；受保护目录不存在时由助手创建。宿主以启动时取得的进程句柄核对 PID、创建时间和退出码，并检查目录与文件权限后读取；报告不可用时，同时保留助手退出码和报告读取错误。每份报告上限 256 KiB，最多保留最近 16 份。
+Because elevation helpers run before GUI logging initializes, failure details are written to administrator-protected reports under `setup` in the protected directory (creating the protected directory if absent). Using the process handle obtained at launch, the host verifies PID, creation time, and exit code, checks directory and file permissions, and reads the report; if the report is unavailable, both the helper exit code and the report read error are preserved. Reports are capped at 256 KiB, keeping at most the latest 16.
 
-卸载 Argus 时，卸载钩子在其他助手之后运行 `argus.exe --argus-sensor-setup-remove`，按名称删除这些报告、安装锁和中断的安装留下的暂存目录，再删除空的 `setup` 与受保护目录。
+During uninstallation, the uninstall hook runs `vigie.exe --vigie-sensor-setup-remove` after the other helpers. It deletes these reports, the install lock, and leftover staging folders by name, then removes the `setup` and protected directories if empty.
 
-清理时未知文件保留；另一会话中的 PawnIO 安装仍持有安装锁时，不做改动；失败不阻止卸载。清理不创建安装锁，只打开锁文件本身，锁文件是重解析点或硬链接时同样不做改动。
+Cleanup preserves unknown files, makes no changes if a PawnIO installation in another session still holds the install lock, and never blocks uninstallation on failure. Cleanup never creates an install lock, opens the lock file directly as itself, and skips changes if the lock file is a reparse point or hard link.
 
-设置页和主程序仍只需提供常规诊断日志。诊断报告与操作结果分别处理，驱动和目录始终按相同规则校验。
+Settings and the main app still require only the regular diagnostic log. Diagnostic reports and operation outcomes are handled independently, and drivers and directories always undergo the same verification rules.

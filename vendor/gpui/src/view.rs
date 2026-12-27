@@ -18,9 +18,9 @@ use std::{
     ops::Range,
 };
 
-// Argus patch, in a file of its own.
-mod argus_splice;
-use argus_splice::{
+// Vigie patch, in a file of its own.
+mod vigie_splice;
+use vigie_splice::{
     SplicedView, rebase_nested_paint, rebase_nested_prepaint, splice_holes, splice_paint,
     splice_prepaint,
 };
@@ -282,10 +282,10 @@ pub struct ViewElement<V: View> {
     view: Option<V>,
     entity_id: Option<EntityId>,
     cached_style: Option<StyleRefinement>,
-    /// Argus patch: a cached view, to draw it again in place while the views
+    /// Vigie patch: a cached view, to draw it again in place while the views
     /// around it replay (`splice_holes`).
     weak_view: Option<AnyWeakView>,
-    /// Argus patch: a cached view that renders whenever the view around it
+    /// Vigie patch: a cached view that renders whenever the view around it
     /// does (`Self::following`).
     following: bool,
     #[cfg(feature = "profiler")]
@@ -346,14 +346,14 @@ impl<V: View> ViewElement<V> {
         self
     }
 
-    /// Argus patch: how to render this cached view without the view around
+    /// Vigie patch: how to render this cached view without the view around
     /// it, so that it can be drawn again in place while that one replays.
     fn splicing(mut self, view: AnyWeakView) -> Self {
         self.weak_view = Some(view);
         self
     }
 
-    /// Argus patch: this cached view renders whenever the view that holds
+    /// Vigie patch: this cached view renders whenever the view that holds
     /// its element renders, as a view that is not cached does. It shows
     /// state of the view around it, which changes without this one being
     /// notified: it cannot be told current from stale there. It is cached
@@ -382,14 +382,14 @@ struct ViewElementState {
     /// The entities the view accessed while it was last drawn, in any phase,
     /// restored when its prepaint is reused so the window stays subscribed.
     accessed_entities: FxHashSet<EntityId>,
-    /// Argus patch: the view.
+    /// Vigie patch: the view.
     view: EntityId,
-    /// Argus patch: how to draw the view again in place while the views
+    /// Vigie patch: how to draw the view again in place while the views
     /// around it replay (`splice_holes`), from when it last rendered.
     splice: Option<SpliceContext>,
 }
 
-/// Argus patch: what a cached view was rendered and painted inside, for
+/// Vigie patch: what a cached view was rendered and painted inside, for
 /// drawing it again without the views around it, which replay their last
 /// frame around it (`splice_holes`). The cache key holds the rest: bounds,
 /// content mask, text style and opacity at prepaint.
@@ -414,7 +414,7 @@ struct SplicePaint {
     groups: SmallVec<[(SharedString, HitboxId); 2]>,
 }
 
-/// Argus patch: what a cached view prepainted for its paint.
+/// Vigie patch: what a cached view prepainted for its paint.
 #[doc(hidden)]
 pub struct ViewPrepaint(Prepainted);
 
@@ -695,7 +695,7 @@ fn prepaint_view(
 
                         return (None, element_state);
                     }
-                    // Argus patch: drawn again only for isolated animations
+                    // Vigie patch: drawn again only for isolated animations
                     // inside it, it replays around the views that hold them.
                     if let Some(holes) = splice_holes(window, entity_id, &element_state, generation)
                     {
@@ -715,7 +715,7 @@ fn prepaint_view(
                 // a view inside it changed, replays those still current.
                 let refresh = window.refreshing || window.notified_views.contains(&entity_id);
                 let refreshing = mem::replace(&mut window.refreshing, refresh);
-                // Argus patch: what it renders inside, to draw it again in
+                // Vigie patch: what it renders inside, to draw it again in
                 // place later (`splice_holes`). Not under an image cache,
                 // which this does not keep.
                 let splice = weak_view
@@ -822,7 +822,7 @@ fn paint_view(
                             element_state.accessed_entities.extend(accessed_entities);
                             window.refreshing = refreshing;
                             element_state.cache_key.opacity = opacity;
-                            // Argus patch: what it was painted inside, to draw
+                            // Vigie patch: what it was painted inside, to draw
                             // it again in place (`splice_holes`).
                             if let Some(splice) = element_state.splice.as_mut() {
                                 splice.paint = Some(SplicePaint {

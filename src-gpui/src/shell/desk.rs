@@ -2,7 +2,7 @@
 //! a click, dragged by any point unless locked and never past its
 //! display's work area, or made wider or narrower by its left or right edge
 //! in the styles that can be; a double click showing
-//! Argus and a right click opening its menu; above other windows or among
+//! Vigie and a right click opening its menu; above other windows or among
 //! them, translucent or not, and passing clicks through when asked. The
 //! interface draws its content (`frontend::monitors`).
 //!
@@ -18,10 +18,10 @@ pub(crate) use hover::{Placed, Spot, hovered, set_spots, shown_rect, spot, spot_
 use super::{RUNTIME, show_main, wide};
 use crate::native_runtime::{DesktopMonitorEvent, Fixed, Stretch};
 use crate::settings::{DeskLayout, DesktopMonitor};
-use argus_core::tr;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
+use vigie_core::tr;
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::{
     ClientToScreen, GetMonitorInfoW, HMONITOR, MONITOR_DEFAULTTONEAREST, MONITOR_DEFAULTTONULL,
@@ -396,7 +396,7 @@ fn move_client(hwnd: HWND, x: i32, y: i32) {
     }
 }
 
-/// The monitor's menu at the pointer. Showing Argus happens here; the
+/// The monitor's menu at the pointer. Showing Vigie happens here; the
 /// interface changes the settings for the other items.
 fn menu(hwnd: HWND) {
     let Some(app) = RUNTIME.host.get() else {
@@ -487,7 +487,7 @@ fn menu(hwnd: HWND) {
         drop(idle);
         let _ = DestroyMenu(menu);
         use crate::native_runtime::DeskMenuAction;
-        use argus_app::settings::DeskStyle;
+        use vigie_app::settings::DeskStyle;
         let item = match selected {
             1 => {
                 show_main(app);

@@ -129,7 +129,7 @@ impl Desktop {
                 "{}%",
                 (sys.mem_used as f64 / (sys.mem_total as f64).max(1.) * 100.).round()
             ),
-            "npu" => argus_view_logic::monitor_projection::busiest_npu(&snapshot.hardware)
+            "npu" => vigie_view_logic::monitor_projection::busiest_npu(&snapshot.hardware)
                 .and_then(|n| n.util)
                 .map(|v| format!("{}%", v.round()))
                 .unwrap_or_else(|| label("format.missing")),
@@ -175,8 +175,8 @@ impl Desktop {
     /// The traffic of every process in the network unit the user picked.
     fn network_total(
         &self,
-        processes: &[argus_core::ProcessRow],
-        traffic: impl Fn(&argus_core::ProcessRow) -> u64,
+        processes: &[vigie_core::ProcessRow],
+        traffic: impl Fn(&vigie_core::ProcessRow) -> u64,
     ) -> String {
         let bits = self.prefs.get::<String>("netUnit", "bytes".into()) == "bits";
         let total = processes.iter().map(|p| traffic(p) as f64).sum::<f64>();

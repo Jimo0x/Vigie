@@ -69,7 +69,7 @@ pub(in crate::frontend::dialogs) fn hex_code(code: &Value) -> Option<String> {
     code.as_i64().filter(|code| *code != 0).map(|code| {
         let code = code as u32;
         let hresult = if code <= u32::from(u16::MAX) {
-            argus_core::os_message::win32_to_hresult(code)
+            vigie_core::os_message::win32_to_hresult(code)
         } else {
             code
         };
@@ -78,7 +78,7 @@ pub(in crate::frontend::dialogs) fn hex_code(code: &Value) -> Option<String> {
 }
 
 /// The executable name as the processes report it, else as given.
-pub(in crate::frontend::dialogs) fn name_of(same: &[&argus_core::ProcessRow]) -> Option<String> {
+pub(in crate::frontend::dialogs) fn name_of(same: &[&vigie_core::ProcessRow]) -> Option<String> {
     same.first().map(|p| p.name.to_string())
 }
 
@@ -190,7 +190,7 @@ impl Desktop {
             PendingCommand::Unit("set_tray") if meta.tray_hidden => {
                 self.notify_toast_for(ToastKind::Info, label("components.tray.hide.toast"), 4500)
             }
-            // Closing the window asked to keep Argus running: it closes now
+            // Closing the window asked to keep Vigie running: it closes now
             // as it would have with the setting on.
             PendingCommand::Unit("set_close_to_tray") if meta.keep_running => {
                 if let Some(main) = self.host.get_window("main") {
@@ -375,7 +375,7 @@ mod delete_tests {
         use serde_json::json;
         crate::catalog::register();
         let hresult = |bits: u32| {
-            Some(argus_core::tr!(
+            Some(vigie_core::tr!(
                 "tasks.code",
                 code = format!("0x{bits:08X}")
             ))

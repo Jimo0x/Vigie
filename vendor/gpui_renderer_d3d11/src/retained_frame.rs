@@ -274,7 +274,7 @@ impl D3D11Renderer {
                     self.upload_scene_buffers(scene)?;
                     self.prepare_batches(batches)?;
                     self.timing_mark(2);
-                    if argus_renderer::use_full_depth(scene, width, height) {
+                    if vigie_renderer::use_full_depth(scene, width, height) {
                         self.begin_full_depth(scene.quads.len())?;
                         let drawn = self.draw_batches(scene, batches, 0..batches.len());
                         self.end_full_depth();
@@ -334,7 +334,7 @@ impl D3D11Renderer {
         let prefix_key = (scene.paint_revision, animated_order, opaque);
         static COMPOSE: OnceLock<bool> = OnceLock::new();
         let compose_enabled = *COMPOSE
-            .get_or_init(|| std::env::var_os("ARGUS_GPUI_DISABLE_PREFIX_COMPOSITION").is_none());
+            .get_or_init(|| std::env::var_os("VIGIE_GPUI_DISABLE_PREFIX_COMPOSITION").is_none());
         let r = self.resources.as_mut().context("resources missing")?;
         r.compose_prefix = false;
         // The last frame compares with this one when it was also drawn over
@@ -1075,7 +1075,7 @@ impl D3D11Renderer {
         batches: usize,
     ) {
         static DIAGNOSTICS: OnceLock<bool> = OnceLock::new();
-        if !*DIAGNOSTICS.get_or_init(|| std::env::var_os("ARGUS_GPUI_DIAGNOSTICS").is_some()) {
+        if !*DIAGNOSTICS.get_or_init(|| std::env::var_os("VIGIE_GPUI_DIAGNOSTICS").is_some()) {
             return;
         }
         static FRAMES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);

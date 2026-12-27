@@ -513,10 +513,10 @@ impl LineWrapper {
 
     /// The byte offsets in `text` at which a line break is allowed.
     ///
-    /// Argus patch: the CSS `normal` rules for Chinese and Japanese content
+    /// Vigie patch: the CSS `normal` rules for Chinese and Japanese content
     /// instead of ICU's default `strict`, as Chromium applies them to
     /// `lang="zh-CN"` text with `line-break: auto`: small kana, `ー`, `〜` and
-    /// `゠` break like ideographs. Public, so Argus can test its interface
+    /// `゠` break like ideographs. Public, so Vigie can test its interface
     /// strings against it.
     pub fn break_indices(text: &str) -> impl Iterator<Item = usize> {
         use icu_segmenter::options::{LineBreakOptions, LineBreakStrictness};

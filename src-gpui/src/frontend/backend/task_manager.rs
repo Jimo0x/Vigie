@@ -5,7 +5,7 @@ use crate::{
     startup_timeline::{self, Step},
     task_manager_start,
 };
-use argus_service::taskmgr::ready;
+use vigie_service::taskmgr::ready;
 
 /// The preference that fades the window in for a Task Manager entry too
 /// (Settings, Motion); off by default, the window shows at once.

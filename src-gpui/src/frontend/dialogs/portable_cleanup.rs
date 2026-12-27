@@ -5,9 +5,9 @@ use super::Modal;
 use crate::frontend::layout::anchor_probe;
 use crate::frontend::pages::section_rail::SectionCard;
 use crate::portable_cleanup::{PortableCleanupReport, format_leftover_paths};
-use argus_service::ServiceState;
-use argus_service::taskmgr::TaskmgrState;
 use gpui_kit::component::dialog::Dialog;
+use vigie_service::ServiceState;
+use vigie_service::taskmgr::TaskmgrState;
 use widgets::{ButtonExt, Tone};
 
 /// Status of an individual system integration item in the cleanup checklist.
@@ -888,8 +888,8 @@ impl Desktop {
 #[cfg(test)]
 mod tests {
     use super::{ItemStatus, PortableIntegrationState};
-    use argus_service::ServiceState;
-    use argus_service::taskmgr::TaskmgrState;
+    use vigie_service::ServiceState;
+    use vigie_service::taskmgr::TaskmgrState;
 
     #[test]
     fn clean_portable_state_needs_no_cleanup() {

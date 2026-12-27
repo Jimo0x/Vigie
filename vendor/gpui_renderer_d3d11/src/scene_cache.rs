@@ -94,7 +94,7 @@ trait Ink: Copy + PartialEq {
 }
 
 /// The rows of the ordered dither a coverage image's ink is blended with
-/// (`dithered_ink` in argus_sprites.hlsl): its pixels repeat only this far
+/// (`dithered_ink` in vigie_sprites.hlsl): its pixels repeat only this far
 /// apart.
 const DITHER_ROWS: i32 = 256;
 
@@ -2180,7 +2180,7 @@ mod tests {
             CreateWindowExW(
                 WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
                 w!("STATIC"),
-                w!("Argus renderer test"),
+                w!("Vigie renderer test"),
                 WS_POPUP,
                 0,
                 0,
@@ -2564,7 +2564,7 @@ mod tests {
             CreateWindowExW(
                 WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
                 w!("STATIC"),
-                w!("Argus renderer test"),
+                w!("Vigie renderer test"),
                 WS_POPUP,
                 0,
                 0,

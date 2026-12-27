@@ -1,4 +1,4 @@
-// Shared terminology policy for application and website catalogs.
+// Shared terminology policy for the application catalogs.
 import { readFileSync } from "node:fs";
 
 export const terminology = JSON.parse(readFileSync(new URL("../../resources/terminology.json", import.meta.url), "utf8"));
@@ -33,10 +33,13 @@ export function terminologyErrors(source, text, { key = "" } = {}) {
       errors.push(`abbreviation changed or missing: ${name}`);
     }
   }
+  const localized = terminology.localizedPhrases[key] ?? [];
   for (const { name, pattern } of identifiers) {
+    if (localized.includes(name)) continue;
     if (pattern.test(original) && !pattern.test(translated)) errors.push(`technical term changed or missing: ${name}`);
   }
   for (const { name, pattern, quantity } of units) {
+    if (localized.includes(name)) continue;
     const inSource = name.length === 1 ? source.trim() === name || quantity.test(source) : pattern.test(original);
     const inText = name.length === 1 ? text.trim() === name || quantity.test(text) : pattern.test(translated);
     if (inSource && !inText) errors.push(`unit changed or missing: ${name}`);

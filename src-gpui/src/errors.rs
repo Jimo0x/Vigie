@@ -1,15 +1,15 @@
 //! Translates structured core and service errors into localized UI strings at
 //! the host/frontend boundary.
 
-use argus_app::plugins::PluginFailure;
-use argus_app::settings::transfer::{TransferError, TransferOp};
-use argus_core::actions::ActionError;
-use argus_core::filelock::RestartManagerError;
-use argus_core::handles::{HandleFailure, HandleScanIssue};
-use argus_core::{os_message, tr};
-use argus_plugin::PluginError;
-use argus_service::taskmgr::{self, Cause, ConflictDebugger, ConflictKind, TaskmgrDetail};
-use argus_service::{AdminError, DriverError, ForeignDriverReason, ServiceIssue, UnsafeReason};
+use vigie_app::plugins::PluginFailure;
+use vigie_app::settings::transfer::{TransferError, TransferOp};
+use vigie_core::actions::ActionError;
+use vigie_core::filelock::RestartManagerError;
+use vigie_core::handles::{HandleFailure, HandleScanIssue};
+use vigie_core::{os_message, tr};
+use vigie_plugin::PluginError;
+use vigie_service::taskmgr::{self, Cause, ConflictDebugger, ConflictKind, TaskmgrDetail};
+use vigie_service::{AdminError, DriverError, ForeignDriverReason, ServiceIssue, UnsafeReason};
 
 use crate::help::{Guided, Help};
 
@@ -61,7 +61,7 @@ pub(crate) fn plugin_failure(failure: &PluginFailure) -> String {
         PluginFailure::Missing => tr!("settings.plugins.error.missing"),
         PluginFailure::Full => tr!(
             "settings.plugins.error.full",
-            most = argus_app::plugins::MAX_PLUGINS
+            most = vigie_app::plugins::MAX_PLUGINS
         ),
         PluginFailure::Linked => tr!("settings.plugins.error.linked"),
         PluginFailure::Io(error) => os_message::io_error(error),
@@ -112,7 +112,7 @@ pub(crate) fn format_handle_failure(failure: &HandleFailure) -> String {
         HandleFailure::Busy => tr!("service.handles.busy"),
         HandleFailure::NoHelper => tr!("service.handles.noHelper"),
         HandleFailure::StartFailed { code, path } => {
-            let error = format_service_issue(&argus_service::issue_for_path(*code, path.clone()));
+            let error = format_service_issue(&vigie_service::issue_for_path(*code, path.clone()));
             tr!("service.handles.startFailed", error = error)
         }
         HandleFailure::TimeLimit => tr!("service.handles.timeLimit"),
@@ -146,7 +146,7 @@ pub(crate) fn format_handle_failure(failure: &HandleFailure) -> String {
             join_local(tr!("service.handles.serviceOutdated"), local.as_deref())
         }
         HandleFailure::ServiceUnavailable { code, path, local } => {
-            let error = format_service_issue(&argus_service::issue_for_path(*code, path.clone()));
+            let error = format_service_issue(&vigie_service::issue_for_path(*code, path.clone()));
             join_local(
                 tr!("service.handles.serviceUnavailable", error = error),
                 local.as_deref(),
@@ -183,7 +183,7 @@ pub(crate) fn format_transfer_error(op: TransferOp, error: &TransferError) -> St
     match (op, error) {
         (TransferOp::Export, _) => tr!("settings.transfer.error.export", error = io_text()),
         (_, TransferError::TooLarge) => tr!("settings.transfer.error.tooLarge"),
-        (_, TransferError::NotArgusConfig) => tr!("settings.transfer.error.notConfig"),
+        (_, TransferError::NotVigieConfig) => tr!("settings.transfer.error.notConfig"),
         (_, TransferError::NewerVersion { .. }) => tr!("settings.transfer.error.newerVersion"),
         (_, TransferError::Corrupt) => tr!("settings.transfer.error.corrupt"),
         (TransferOp::ImportRead, TransferError::Io { .. }) => {
@@ -276,10 +276,10 @@ pub(crate) fn format_service_issue(issue: &ServiceIssue) -> String {
             other_owner: false,
             ..
         } => match damage {
-            argus_service::Damage::Directory => tr!("service.damaged.directory"),
-            argus_service::Damage::Owner => tr!("service.damaged.owner"),
-            argus_service::Damage::Image => tr!("service.damaged.image"),
-            argus_service::Damage::OwnerAndImage => tr!("service.damaged.ownerAndImage"),
+            vigie_service::Damage::Directory => tr!("service.damaged.directory"),
+            vigie_service::Damage::Owner => tr!("service.damaged.owner"),
+            vigie_service::Damage::Image => tr!("service.damaged.image"),
+            vigie_service::Damage::OwnerAndImage => tr!("service.damaged.ownerAndImage"),
         },
         ServiceIssue::Damaged {
             other_owner: true,
@@ -299,7 +299,7 @@ pub(crate) fn format_service_issue(issue: &ServiceIssue) -> String {
 pub(crate) fn format_driver_error(error: &DriverError) -> String {
     match error {
         DriverError::Unsupported => {
-            argus_core::i18n::text("performance.cpu.sensorState.unsupported")
+            vigie_core::i18n::text("performance.cpu.sensorState.unsupported")
         }
         DriverError::ServiceRequired => tr!("sensorSetup.serviceRequired"),
         DriverError::Download => tr!("sensorSetup.download"),
@@ -703,7 +703,7 @@ pub(crate) fn taskmgr_error_help(error: &taskmgr::Error) -> Option<Help> {
 mod tests {
     use std::collections::HashSet;
 
-    use argus_service::{AdminError, DriverError, ServiceIssue, UnsafeReason};
+    use vigie_service::{AdminError, DriverError, ServiceIssue, UnsafeReason};
 
     use super::{admin_error_help, driver_error_help, format_driver_error, service_issue_help};
     use crate::help::Help;

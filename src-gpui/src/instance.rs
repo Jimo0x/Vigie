@@ -5,7 +5,7 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use crate::native_runtime::Host;
-use argus_service::instance::{self, MAX_MESSAGE, MESSAGE, REPLY_WAIT, RETIRING};
+use vigie_service::instance::{self, MAX_MESSAGE, MESSAGE, REPLY_WAIT, RETIRING};
 use windows::Win32::Foundation::{
     CloseHandle, ERROR_INVALID_DATA, ERROR_INVALID_PARAMETER, ERROR_TIMEOUT, HANDLE, HWND, LPARAM,
     LRESULT, WAIT_ABANDONED, WAIT_OBJECT_0, WAIT_TIMEOUT, WPARAM,
@@ -73,7 +73,7 @@ impl Failure {
         self.error.code()
     }
     pub fn report(&self) {
-        argus_service::taskmgr::ready::handover_failed(
+        vigie_service::taskmgr::ready::handover_failed(
             self.operation,
             self.error.code().0,
             self.sender_integrity,
@@ -180,8 +180,8 @@ fn acquire_with_timeout(
                     let _ = AllowSetForegroundWindow(pid);
                 }
             }
-            let switching = argus_core::privilege::is_elevated()
-                && std::env::current_exe().is_ok_and(|p| argus_service::admin::is_copy(&p, id))
+            let switching = vigie_core::privilege::is_elevated()
+                && std::env::current_exe().is_ok_and(|p| vigie_service::admin::is_copy(&p, id))
                 && unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) }
                     .map(Handle)
                     .is_ok_and(|p| integrity(p.0).is_some_and(|level| level < 0x3000));
@@ -189,7 +189,7 @@ fn acquire_with_timeout(
             let payload = if switching {
                 switch_payload = instance::payload(
                     &cwd.to_string_lossy(),
-                    &argus_service::admin::handoff_args(),
+                    &vigie_service::admin::handoff_args(),
                 );
                 &switch_payload
             } else {
@@ -404,7 +404,7 @@ mod tests {
     use windows::Win32::System::Threading::CreateMutexW;
     fn name() -> String {
         format!(
-            "argus-instance-test-{}-{:?}",
+            "vigie-instance-test-{}-{:?}",
             std::process::id(),
             std::time::SystemTime::now()
         )
@@ -461,8 +461,8 @@ mod tests {
     #[test]
     fn activation_payload_is_bounded_and_compatible_with_older_windows_clients() {
         assert_eq!(
-            decode(b"C:\\work|argus.exe|--hidden\0").unwrap(),
-            vec!["argus.exe", "--hidden"]
+            decode(b"C:\\work|vigie.exe|--hidden\0").unwrap(),
+            vec!["vigie.exe", "--hidden"]
         );
         for payload in [
             b"missing terminator".as_slice(),
@@ -519,7 +519,7 @@ mod tests {
             .map(|i| {
                 let id = id.clone();
                 std::thread::spawn(move || {
-                    acquire_with_timeout(&id, &[format!("argus-{i}")], HUNG, HUNG)
+                    acquire_with_timeout(&id, &[format!("vigie-{i}")], HUNG, HUNG)
                         .unwrap()
                         .is_none()
                 })
@@ -532,7 +532,7 @@ mod tests {
         primary.join().unwrap();
         let mut received: Vec<_> = messages.try_iter().map(|a| a[0].clone()).collect();
         received.sort();
-        assert_eq!(received, ["argus-0", "argus-1", "argus-2", "argus-3"]);
+        assert_eq!(received, ["vigie-0", "vigie-1", "vigie-2", "vigie-3"]);
         assert!(acquire(&id, &[]).unwrap().is_some());
     }
 }
@@ -542,7 +542,7 @@ mod fuzz {
     /// A message any program on the desktop can send, and arguments.
     #[test]
     fn fuzz_instance_messages() {
-        argus_fuzz::Fuzz::new(
+        vigie_fuzz::Fuzz::new(
             "host-instance-messages",
             [
                 &b"1|--hidden|--page|processes\0"[..],

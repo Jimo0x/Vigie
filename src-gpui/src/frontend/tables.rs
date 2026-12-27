@@ -20,7 +20,6 @@ pub(in crate::frontend) mod touch;
 use header::{HeaderDrag, HeaderPayload};
 mod widths;
 use super::units::ByteUnit;
-use argus_view_logic::name_marks;
 use gpui_kit::base::ElementExt;
 use gpui_kit::component::{
     ActiveTheme, Disableable, Sizable,
@@ -28,6 +27,7 @@ use gpui_kit::component::{
     table::{Column, ColumnFixed, ColumnSort, DataTable, TableDelegate, TableEvent, TableState},
 };
 use std::collections::BTreeMap;
+use vigie_view_logic::name_marks;
 mod delegate;
 mod display;
 mod filters;

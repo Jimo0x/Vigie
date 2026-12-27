@@ -92,9 +92,9 @@ impl Desktop {
             let _ = this.update(cx, |this, _| {
                 *opening(this) = false;
                 if let Err(error) = made {
-                    argus_core::diagnostics::warn(
+                    vigie_core::diagnostics::warn(
                         tool.creation,
-                        argus_core::diagnostics::error_chain(error.as_ref()),
+                        vigie_core::diagnostics::error_chain(error.as_ref()),
                     );
                 }
             });

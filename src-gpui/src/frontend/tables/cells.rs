@@ -148,7 +148,7 @@ struct StyleKey {
     small_font: Pixels,
     font_family: SharedString,
     mono_font: SharedString,
-    language: argus_core::i18n::Revision,
+    language: vigie_core::i18n::Revision,
     byte_unit: ByteUnit,
 }
 
@@ -164,7 +164,7 @@ impl StyleKey {
             small_font: theme::font(12.),
             font_family: theme.font_family.clone(),
             mono_font: theme::mono_font(),
-            language: argus_core::i18n::revision(),
+            language: vigie_core::i18n::revision(),
             byte_unit: ByteUnit::current(),
         }
     }
@@ -305,7 +305,7 @@ impl CellSpec {
                 if processes
                     && field.key == "handles"
                     && row.members().any(|m| {
-                        leaks.process_kind(m) == Some(argus_core::leaks::LeakKind::Handles)
+                        leaks.process_kind(m) == Some(vigie_core::leaks::LeakKind::Handles)
                     })
                 {
                     spec.color = Some(p.io);
@@ -658,8 +658,8 @@ impl Desktop {
     pub(in crate::frontend) fn retained_cells(
         &self,
         cx: &App,
-    ) -> [argus_core::diagnostics::memory::Estimate; 2] {
-        use argus_core::diagnostics::memory::Estimate;
+    ) -> [vigie_core::diagnostics::memory::Estimate; 2] {
+        use vigie_core::diagnostics::memory::Estimate;
         let mut cells = Estimate::default();
         let mut shapes = Estimate::default();
         for (table, _) in self.table_chrome.tables.values() {
@@ -1008,7 +1008,7 @@ fn invalid_hint(row: &Row, count: usize) -> String {
     }
     row.members()
         .filter_map(|process| process.signature.as_deref())
-        .find_map(|signature| argus_view_logic::signatures::reason(signature.state))
+        .find_map(|signature| vigie_view_logic::signatures::reason(signature.state))
         .map_or_else(
             || label("processes.marks.invalidHint"),
             |reason| tr!("processes.marks.invalidReason", reason = reason),
@@ -1071,7 +1071,7 @@ impl NativeTable {
         })
     }
 
-    /// The name cell of a row Argus draws (`body`), laid out on its own:
+    /// The name cell of a row Vigie draws (`body`), laid out on its own:
     /// the component's box around a cell (`render_cell`) and the cell's own
     /// box are the same size and clip alike, so they are one box here, the
     /// column's width across the row.
@@ -1222,10 +1222,10 @@ impl NativeTable {
                 let owner = self.owner.upgrade()?;
                 let app = owner.read(cx);
                 if row.members().any(|m| {
-                    app.process.leaks.process_kind(m) == Some(argus_core::leaks::LeakKind::Handles)
+                    app.process.leaks.process_kind(m) == Some(vigie_core::leaks::LeakKind::Handles)
                 }) {
                     app.row_leak(row)
-                        .filter(|leak| leak.kind == argus_core::leaks::LeakKind::Handles)
+                        .filter(|leak| leak.kind == vigie_core::leaks::LeakKind::Handles)
                         .map(crate::frontend::leaks::describe)
                 } else {
                     None
@@ -1243,7 +1243,7 @@ impl NativeTable {
                 let loopback = row
                     .metric(columns::ProcessColumn::NetLoopback)
                     .map(|total| {
-                        let rate = |of: fn(&argus_core::ProcessRow) -> Option<u64>| {
+                        let rate = |of: fn(&vigie_core::ProcessRow) -> Option<u64>| {
                             let sum = row.members().filter_map(of).map(|v| v as f64).sum();
                             charts::net_rate(sum, bits)
                         };
@@ -1887,15 +1887,15 @@ mod tests {
         CellKind, CellSpec, CellValues, Field, HintArea, NameFacts, Page, Row, Track, display_cell,
     };
     use crate::frontend::leaks::LeakAnnotations;
-    use argus_core::{
-        ProcessBirthMs, ProcessRow, Snapshot, WebViewInfo, services::ServiceInfo,
-        startup::StartupItem,
-    };
-    use argus_view_logic::name_marks::Shown;
     use gpui_kit::component::{Theme, ThemeMode};
     use gpui_kit::{px, rgb};
     use gpui_test::TestAppContext;
     use std::sync::Arc;
+    use vigie_core::{
+        ProcessBirthMs, ProcessRow, Snapshot, WebViewInfo, services::ServiceInfo,
+        startup::StartupItem,
+    };
+    use vigie_view_logic::name_marks::Shown;
 
     fn field(key: &'static str, kind: CellKind) -> Field {
         Field {
@@ -2178,7 +2178,7 @@ mod tests {
                 CellSpec::of(row, column, false, false, style, &leaks)
             };
             let conn = Row::connection(
-                Arc::new(argus_core::connections::Connection {
+                Arc::new(vigie_core::connections::Connection {
                     pid: 42,
                     local_address: "192.0.2.10".into(),
                     local_port: 50123,

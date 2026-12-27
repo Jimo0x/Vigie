@@ -15,18 +15,18 @@ fn main() {
     packed_text::file("LICENSE");
     packed_text::file("THIRD-PARTY-NOTICES.txt");
     let version = build_version::detect();
-    println!("cargo:rustc-env=ARGUS_VERSION={}", version.full);
-    println!("cargo:rustc-env=ARGUS_BUILD_NUMBER={}", version.build);
+    println!("cargo:rustc-env=VIGIE_VERSION={}", version.full);
+    println!("cargo:rustc-env=VIGIE_BUILD_NUMBER={}", version.build);
     app_resource::configure(&app_resource::Program {
-        bin: "argus",
+        bin: "vigie",
         description: None,
         icon: true,
         version: &version.full,
         build: version.build,
     });
     let out = std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap());
-    println!("cargo:rerun-if-env-changed=ARGUS_BUILD_ASSETS");
-    let assets = std::env::var_os("ARGUS_BUILD_ASSETS")
+    println!("cargo:rerun-if-env-changed=VIGIE_BUILD_ASSETS");
+    let assets = std::env::var_os("VIGIE_BUILD_ASSETS")
         .map(std::path::PathBuf::from)
         .or_else(|| {
             (std::env::var("PROFILE").as_deref() == Ok("release")).then(|| {
@@ -42,8 +42,8 @@ fn main() {
             })
         });
     let code = if let Some(path) = assets {
-        let launcher = path.join("argus-taskmgr-launcher.exe");
-        let recover = path.join("argus-taskmgr-recover.exe");
+        let launcher = path.join("vigie-taskmgr-launcher.exe");
+        let recover = path.join("vigie-taskmgr-recover.exe");
         assert!(
             launcher.is_file() && recover.is_file(),
             "task manager helpers must be built first"

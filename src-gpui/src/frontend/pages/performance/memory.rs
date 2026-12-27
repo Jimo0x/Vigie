@@ -6,7 +6,7 @@ use charts::{ChartHeight, Line, Look, MetricFormat, Scale};
 
 /// Memory parts that do not overlap; standby and the rest are unknown without the page lists.
 fn memory_composition(
-    sys: &argus_core::SystemStats,
+    sys: &vigie_core::SystemStats,
 ) -> (f64, Option<f64>, Option<f64>, Option<f64>) {
     let total = (sys.mem_total as f64).max(0.);
     let Some(lists) = sys.memory_lists.as_ref() else {
@@ -26,7 +26,7 @@ fn memory_composition(
 /// What the memory is, as its page's header and the device list name it:
 /// the installed capacity (what Windows can use, when the firmware does not
 /// say) and its type, e.g. "96 GB DDR5". Empty before the first sample.
-pub(super) fn memory_model(snapshot: &argus_core::Snapshot) -> String {
+pub(super) fn memory_model(snapshot: &vigie_core::Snapshot) -> String {
     let memory = &snapshot.hardware.memory;
     let installed = memory.installed as f64;
     let display_bytes = if installed > 0. {

@@ -1,8 +1,20 @@
 # Changelog
 
-[简体中文](zh-CN.md) · [繁體中文](zh-TW.md) · **English** · [Español](es-ES.md) · [Deutsch](de-DE.md) · [日本語](ja-JP.md) · [한국어](ko-KR.md) · [Français](fr-FR.md) · [Русский](ru-RU.md) · [Türkçe](tr-TR.md) · [Português (Brasil)](pt-BR.md) · [Italiano](it-IT.md) · [עברית](he-IL.md) · [Українська](uk-UA.md) · [العربية](ar-SA.md)
+**English** · [Français](fr-FR.md)
 
-User-visible changes in each Argus release. Versions follow [Semantic Versioning](https://semver.org/). This file is translated from the [Simplified Chinese changelog](zh-CN.md), entry for entry.
+## [1.0.0](https://github.com/Jimo0x/Vigie/releases/tag/v1.0.0) - 2026-12-27
+
+First release of Vigie, a fork of [Argus](https://github.com/Ray-lea/Argus) 0.9.2 by Ray-lea and its contributors. The entries below 1.0.0 are those of Argus.
+
+### Features
+
+- **French and English**: The first screen of the setup guide asks for the interface language. It can be changed later in “Settings → Language and appearance”.
+- **Linux edition**: A separate native application for Debian, Arch, Omarchy and other distributions, in the `linux/` folder.
+
+### Other
+
+- **Own identity**: The program, its service, its data folders and its registry keys are named Vigie, so it runs beside an installed Argus.
+- **Automatic updates off**: Vigie has no signing key yet and does not look for updates. New versions are on GitHub Releases.
 
 ## [0.9.2](https://github.com/Ray-lea/Argus/compare/v0.9.1...v0.9.2) - 2026-12-21
 

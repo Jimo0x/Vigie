@@ -18,9 +18,9 @@ pub(crate) fn install() {
     ui_activity::observe_stages(|stage| WORK.transition(stage));
     let ui = unsafe { GetCurrentThreadId() };
     let result = std::thread::Builder::new()
-        .name("argus-ui-stall".into())
+        .name("vigie-ui-stall".into())
         .spawn(move || {
-            argus_core::privilege::lower_current_thread_priority();
+            vigie_core::privilege::lower_current_thread_priority();
             let mut monitor = Monitor::new(ui);
             loop {
                 std::thread::sleep(Duration::from_secs(1));
@@ -28,7 +28,7 @@ pub(crate) fn install() {
             }
         });
     if let Err(error) = result {
-        argus_core::diagnostics::warn("UI stall monitor", argus_core::diagnostics::io(&error));
+        vigie_core::diagnostics::warn("UI stall monitor", vigie_core::diagnostics::io(&error));
     }
 }
 

@@ -4,7 +4,7 @@
 //! of commits up to it and its abbreviated hash. Build metadata takes no part
 //! in version precedence, so a test build still compares as the release it
 //! follows: comparisons (updates, the privileged service, the first start of
-//! a version) keep the package version. `ARGUS_BUILD_METADATA` sets the
+//! a version) keep the package version. `VIGIE_BUILD_METADATA` sets the
 //! metadata instead; empty leaves it out.
 use std::{
     env,
@@ -32,7 +32,7 @@ pub fn detect() -> BuildVersion {
             .filter(|output| output.status.success())
             .map(|output| String::from_utf8_lossy(&output.stdout).trim().to_owned())
     };
-    println!("cargo:rerun-if-env-changed=ARGUS_BUILD_METADATA");
+    println!("cargo:rerun-if-env-changed=VIGIE_BUILD_METADATA");
     // Again when HEAD moves or a tag is made. Only paths that exist: Cargo
     // runs a build script that watches a missing file on every build.
     let head = git(&["symbolic-ref", "-q", "HEAD"]);
@@ -48,7 +48,7 @@ pub fn detect() -> BuildVersion {
         }
     }
     let count = git(&["rev-list", "--count", "HEAD"]).and_then(|count| count.parse::<u32>().ok());
-    let metadata = match env::var("ARGUS_BUILD_METADATA") {
+    let metadata = match env::var("VIGIE_BUILD_METADATA") {
         Ok(metadata) => Some(metadata.trim().to_owned()).filter(|m| !m.is_empty()),
         Err(_) => {
             let release = git(&["tag", "--points-at", "HEAD"])

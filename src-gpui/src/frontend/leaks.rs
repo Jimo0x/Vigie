@@ -1,13 +1,13 @@
 //! Leak alerts on the process page. The sampler reports processes that appear
-//! to leak handles or processes (`argus_core::leaks`); here the interface
+//! to leak handles or processes (`vigie_core::leaks`); here the interface
 //! picks the findings to show, marks the processes they concern, lists them
 //! under the header's mark and explains each in the details pane.
 use super::layout::Side;
 use super::*;
-pub(in crate::frontend) use argus_core::leaks::LeakKind;
-use argus_core::leaks::{Leak, LeakEvidence};
-use argus_core::{ProcessBirthMs, ProcessRow, Snapshot};
 use std::collections::BTreeSet;
+pub(in crate::frontend) use vigie_core::leaks::LeakKind;
+use vigie_core::leaks::{Leak, LeakEvidence};
+use vigie_core::{ProcessBirthMs, ProcessRow, Snapshot};
 use widgets::{Handler, ToastKind, Tone};
 
 /// Whether leaks are pointed out; on by default.
@@ -501,8 +501,8 @@ impl Desktop {
 #[cfg(test)]
 mod tests {
     use super::{Filter, LeakAnnotations, program};
-    use argus_core::leaks::{Leak, LeakEvidence, LeakKind, LeakMember};
-    use argus_core::{ProcessBirthMs, ProcessRow, Snapshot};
+    use vigie_core::leaks::{Leak, LeakEvidence, LeakKind, LeakMember};
+    use vigie_core::{ProcessBirthMs, ProcessRow, Snapshot};
 
     fn sample() -> Snapshot {
         Snapshot {

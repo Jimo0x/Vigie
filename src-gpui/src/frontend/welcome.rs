@@ -63,7 +63,7 @@ pub(super) struct Release {
 /// The releases written into the app's changelog, newest first, in the
 /// interface language.
 pub(super) fn changelog() -> Vec<Release> {
-    let source = release_notes::source(argus_core::i18n::locale());
+    let source = release_notes::source(vigie_core::i18n::locale());
     let mut releases: Vec<Release> = vec![];
     for line in source.lines() {
         if let Some(rest) = line.strip_prefix("## [") {
@@ -115,7 +115,7 @@ fn between(releases: Vec<Release>, from: Option<&str>, to: &str) -> Vec<Release>
 
 /// The releases the update status carries, in the reader's language.
 fn offered_releases(status: &UpdateStatus) -> Vec<Release> {
-    let locale = argus_core::i18n::locale().tag();
+    let locale = vigie_core::i18n::locale().tag();
     status
         .releases
         .iter()
@@ -325,7 +325,7 @@ impl Desktop {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        use argus_view_logic::update_notice::{self, Notice, Offer, Shown};
+        use vigie_view_logic::update_notice::{self, Notice, Offer, Shown};
         let onboarding = self
             .overlay
             .modal
@@ -347,7 +347,7 @@ impl Desktop {
             self.overlay.offer_service = false;
             let app = env!("CARGO_PKG_VERSION");
             if let Some(service) = self.held.privilege.get()
-                && service.state == argus_service::ServiceState::Running
+                && service.state == vigie_service::ServiceState::Running
                 && service.authorized
                 && service.version.as_deref() != Some(app)
             {
@@ -361,7 +361,7 @@ impl Desktop {
                     label("updates.service.confirm"),
                     false,
                     |this, window, cx| {
-                        this.service_action(argus_service::ManageServiceAction::Update, window, cx)
+                        this.service_action(vigie_service::ManageServiceAction::Update, window, cx)
                     },
                     window,
                     cx,
@@ -420,7 +420,7 @@ impl Desktop {
             ("updates.readyToast", "updates.notification.ready")
         };
         crate::shell::notify_update(
-            &argus_core::i18n::format(title, &[("version", &version)]),
+            &vigie_core::i18n::format(title, &[("version", &version)]),
             &label(body),
         );
     }
@@ -433,7 +433,7 @@ impl Desktop {
             Rc::new(|this, window, cx| this.open_dialog("update", json!({}), window, cx));
         self.toast_with(
             ToastKind::Info,
-            argus_core::i18n::format(
+            vigie_core::i18n::format(
                 if state == UpdatePhase::Available {
                     "updates.availableToast"
                 } else {

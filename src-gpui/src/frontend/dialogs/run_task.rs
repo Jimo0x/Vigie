@@ -41,7 +41,7 @@ fn task_identity(key: &str) -> TaskIdentity {
 
 /// Deduplicated `DOMAIN\user` strings from the active logon sessions snapshot,
 /// ordered as reported by `WTSEnumerateSessionsExW`.
-pub(super) fn signed_in_accounts(sessions: &[argus_core::sessions::LogonSession]) -> Vec<String> {
+pub(super) fn signed_in_accounts(sessions: &[vigie_core::sessions::LogonSession]) -> Vec<String> {
     let mut out = Vec::new();
     for entry in sessions {
         let user = entry.user.trim();
@@ -1274,7 +1274,7 @@ mod tests {
 
     #[test]
     fn signed_in_accounts_formats_and_deduplicates_sessions_case_insensitively() {
-        let sessions: Vec<argus_core::sessions::LogonSession> = serde_json::from_value(json!([
+        let sessions: Vec<vigie_core::sessions::LogonSession> = serde_json::from_value(json!([
             {"id": 1, "user": "Alice", "domain": "CONTOSO"},
             {"id": 2, "user": "alice", "domain": "contoso"},
             {"id": 3, "user": "Operator", "domain": "WORKSTATION"},

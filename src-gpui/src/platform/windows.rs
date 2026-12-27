@@ -39,7 +39,7 @@ pub(crate) fn attach_window(host: &Host, options: &Options, window: &mut Window,
         {
             log::warn!(
                 "initial native size failed: {}",
-                argus_core::diagnostics::failure(&error.to_string())
+                vigie_core::diagnostics::failure(&error.to_string())
             );
         }
         if options.hidden {
@@ -60,7 +60,7 @@ pub(crate) fn attach_window(host: &Host, options: &Options, window: &mut Window,
                 let _stage = gpui_windows::ui_activity::enter(
                     gpui_windows::ui_activity::Stage::WindowRelaunch,
                 );
-                argus_service::admin::window_relaunch(&host.config().identifier, hwnd);
+                vigie_service::admin::window_relaunch(&host.config().identifier, hwnd);
             }
             crate::window_motion::install(hwnd, crate::shell::resync_visibility);
             crate::activation::install(hwnd);
@@ -90,15 +90,15 @@ pub(crate) fn attach_window(host: &Host, options: &Options, window: &mut Window,
     if let Err(error) = crate::instance::install(host, move |app, args| {
         let _work = gpui_windows::ui_activity::enter(gpui_windows::ui_activity::Stage::Dispatch);
         // An administrator start's verified handoff replaces this process.
-        if !argus_core::privilege::is_elevated()
-            && argus_service::admin::trusted_handoff(&app.config().identifier, &args)
+        if !vigie_core::privilege::is_elevated()
+            && vigie_service::admin::trusted_handoff(&app.config().identifier, &args)
         {
             log::info!("exiting: handed over to an administrator start");
             app.exit(0);
             return;
         }
-        argus_service::admin::acknowledge(&args);
-        if argus_service::taskmgr::ready::queue(&args) {
+        vigie_service::admin::acknowledge(&args);
+        if vigie_service::taskmgr::ready::queue(&args) {
             app.emit(HostEvent::TaskManagerReady);
         } else {
             // A sign-in launch also needs a persistent owner and indicators.
@@ -124,7 +124,7 @@ pub(crate) fn keep_on_top(host: &Host, on: bool) {
         .and_then(|native| native.hwnd().ok())
         && let Err(error) = crate::activation::keep_on_top(hwnd, on)
     {
-        argus_core::diagnostics::warn(
+        vigie_core::diagnostics::warn(
             "keep window on top",
             format!("on={on} code={:#010x}", error.code().0),
         );
@@ -185,12 +185,12 @@ pub(crate) fn system_motion() -> bool {
 }
 /// `pid`'s front-most taskbar window, its handle and placement, or `None`
 /// when none is available.
-pub(crate) fn process_window(pid: u32) -> Option<argus_core::app_windows::ProcessWindow> {
-    argus_core::app_windows::window(pid)
+pub(crate) fn process_window(pid: u32) -> Option<vigie_core::app_windows::ProcessWindow> {
+    vigie_core::app_windows::window(pid)
 }
 /// Placement of the taskbar window `handle`, or `None` once it has closed.
-pub(crate) fn window_state(handle: isize) -> Option<argus_core::app_windows::WindowState> {
-    argus_core::app_windows::window_state(handle)
+pub(crate) fn window_state(handle: isize) -> Option<vigie_core::app_windows::WindowState> {
+    vigie_core::app_windows::window_state(handle)
 }
 /// Starts the crosshair window picker session on the main window.
 pub(crate) fn start_window_picker(host: &Host) {
@@ -217,7 +217,7 @@ pub(crate) fn double_click_distance() -> (i32, i32) {
         )
     }
 }
-pub(crate) const KERNEL_SENSORS_SUPPORTED: bool = argus_service::driver::SUPPORTED;
+pub(crate) const KERNEL_SENSORS_SUPPORTED: bool = vigie_service::driver::SUPPORTED;
 pub(crate) const INSTALLER_ARCH: &str = if cfg!(target_arch = "aarch64") {
     "arm64"
 } else {
@@ -253,11 +253,11 @@ impl std::fmt::Display for NonInteractiveSession {
         match self.session_id {
             Some(id) => write!(
                 f,
-                "cannot start Argus in a non-interactive Windows session (session {id}); launch it from an interactive desktop session"
+                "cannot start Vigie in a non-interactive Windows session (session {id}); launch it from an interactive desktop session"
             ),
             None => write!(
                 f,
-                "cannot start Argus in a non-interactive Windows session; launch it from an interactive desktop session"
+                "cannot start Vigie in a non-interactive Windows session; launch it from an interactive desktop session"
             ),
         }
     }

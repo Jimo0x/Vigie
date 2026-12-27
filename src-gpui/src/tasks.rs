@@ -1,1 +1,1 @@
-pub use argus_app::tasks::*;
+pub use vigie_app::tasks::*;

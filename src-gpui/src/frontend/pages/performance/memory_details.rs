@@ -1,6 +1,6 @@
 //! The firmware's Memory Device records, compared in slot order.
 use super::*;
-use argus_core::hardware::{MemoryInfo, MemorySlot};
+use vigie_core::hardware::{MemoryInfo, MemorySlot};
 mod sensors;
 
 pub(super) fn speed_label(info: &MemoryInfo) -> String {

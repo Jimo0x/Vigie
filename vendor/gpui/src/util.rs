@@ -1,4 +1,4 @@
-pub mod argus_layout;
+pub mod vigie_layout;
 
 use crate::{BackgroundExecutor, Task};
 use std::{

@@ -1,8 +1,8 @@
-//! Argus patch: the rasterizing mode DirectWrite recommends, and variable
+//! Vigie patch: the rasterizing mode DirectWrite recommends, and variable
 //! fonts laid out at exactly the requested weight.
 use super::*;
 
-/// Argus patch: the rendering mode for a glyph run analysis, from the one
+/// Vigie patch: the rendering mode for a glyph run analysis, from the one
 /// DirectWrite recommends for the face, size and scale. The recommendation
 /// follows the font's `gasp` table: a hinted face that asks for horizontal
 /// smoothing only (Microsoft YaHei UI up to 21 pixels per em) is drawn in
@@ -19,7 +19,7 @@ pub(super) fn rasterizing_mode(recommended: DWRITE_RENDERING_MODE1) -> DWRITE_RE
     }
 }
 
-/// Argus patch: a variable font requested between its named instances is laid
+/// Vigie patch: a variable font requested between its named instances is laid
 /// out at exactly that weight, as browsers do, instead of at the nearest instance
 /// (Segoe UI Variable has none between Regular 400 and Semibold 600).
 pub(super) fn weight_axis(weight: f32) -> [DWRITE_FONT_AXIS_VALUE; 1] {

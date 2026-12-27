@@ -1,4 +1,4 @@
-use argus_app::commands as app_commands;
+use vigie_app::commands as app_commands;
 
 use super::HostShellPort;
 use super::settings::settings_view;
@@ -17,7 +17,7 @@ pub fn check_update(app: &Host) -> UpdateStatus {
     updater::status(app)
 }
 
-/// Runs the downloaded installer; Argus exits and the installer relaunches it.
+/// Runs the downloaded installer; Vigie exits and the installer relaunches it.
 pub fn install_update(app: &Host) -> Result<(), updater::InstallError> {
     updater::install(app)
 }
@@ -39,7 +39,7 @@ pub fn set_update_settings(
             s.update_route = route;
             s.update_proxy = proxy;
         })
-        .map_err(|e| argus_core::os_message::io_error(&e))?;
+        .map_err(|e| vigie_core::os_message::io_error(&e))?;
     // A downloaded update, and what a check under way finds, belong to the
     // old channel. Look at the new one now only where checks unasked for
     // may run (automatic checks on, onboarding behind); otherwise "Check
@@ -72,13 +72,12 @@ pub fn open_repository() -> Result<(), String> {
     app_commands::open_repository(&HostShellPort(None), updater::REPO)
 }
 
-/// Opens the website's download page in the interface language: where a
-/// portable copy is sent for the installer.
+/// Opens the latest release: where a portable copy is sent for the installer.
 pub fn open_download_page() -> Result<(), String> {
-    app_commands::open_download_page(&HostShellPort(None))
+    app_commands::open_download_page(&HostShellPort(None), updater::REPO)
 }
 
-/// Opens one of the project's pages named by `argus_app::commands::project_page`.
+/// Opens one of the project's pages named by `vigie_app::commands::project_page`.
 pub fn open_project_page(page: String) -> Result<(), String> {
     app_commands::open_project_page(&HostShellPort(None), updater::REPO, page)
 }
@@ -88,25 +87,13 @@ pub fn open_hardware_issue(title: &str, code: &str) -> Result<(), String> {
     app_commands::open_hardware_issue(&HostShellPort(None), updater::REPO, title, code)
 }
 
-/// Opens the guide's section on resolving an error, in the interface's
-/// language where the guide has it.
+/// Opens the guide's section on resolving an error.
 pub fn open_help(help: crate::help::Help) -> Result<(), String> {
-    use argus_app::ports::ShellPort as _;
-    HostShellPort(None).open_url(&help.url(app_commands::homepage(), argus_core::i18n::locale()))
+    use vigie_app::ports::ShellPort as _;
+    HostShellPort(None).open_url(&help.url(updater::REPO))
 }
 
 /// Opens the newest release on GitHub, with the installer among its files.
 pub fn open_latest_release() -> Result<(), String> {
     app_commands::open_latest_release(&HostShellPort(None), updater::REPO)
-}
-
-/// Opens the group invitation in the default browser, which hands it to QQ.
-pub fn open_community() -> Result<(), String> {
-    app_commands::open_community(&HostShellPort(None))
-}
-
-/// Opens the Telegram channel in the default browser, which offers to hand it
-/// to Telegram.
-pub fn open_channel() -> Result<(), String> {
-    app_commands::open_channel(&HostShellPort(None))
 }

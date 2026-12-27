@@ -1,7 +1,7 @@
 use std::sync::atomic::Ordering;
 use std::time::Instant;
 
-use argus_core::tr;
+use vigie_core::tr;
 use windows::{
     Win32::{
         Foundation::*,
@@ -260,7 +260,7 @@ fn corners(rect: RECT) -> [i32; 4] {
 
 /// What a pointer on the taskbar monitor asks for: a click shows or hides
 /// the window, as on the tray icon; a right click opens or closes the
-/// monitor's panel over it (`argus-taskbar-monitor`). A test instance's
+/// monitor's panel over it (`vigie-taskbar-monitor`). A test instance's
 /// monitor sits on a stand-in taskbar and never shows the window or the
 /// panel this way.
 fn taskbar_action(app: &Host, action: taskbar::Action) {
@@ -478,7 +478,7 @@ pub(super) unsafe extern "system" fn procedure(
                     hide_main(&window);
                 }
             } else if takes.any() {
-                // The monitors would go with Argus: the interface asks
+                // The monitors would go with Vigie: the interface asks
                 // whether to keep it running instead.
                 app.emit(HostEvent::CloseQuits(takes));
             } else {

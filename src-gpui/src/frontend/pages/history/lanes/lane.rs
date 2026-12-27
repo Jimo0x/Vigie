@@ -927,7 +927,7 @@ impl Desktop {
             }
             let hardware = &self.snapshot.as_ref()?.hardware;
             let sensors = hardware.cpu_sensors.as_ref()?;
-            if sensors.state != argus_core::hardware::SensorState::Ready {
+            if sensors.state != vigie_core::hardware::SensorState::Ready {
                 return None;
             }
             let available = match key.as_str() {

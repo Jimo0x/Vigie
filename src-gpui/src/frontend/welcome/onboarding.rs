@@ -6,9 +6,9 @@ use crate::settings::{
     DesktopMonitorPatch, TaskbarMonitorPatch, Theme, UpdateChannel, UpdateRoute,
 };
 use crate::updater::UpdatePhase;
-use argus_service::ServiceState;
-use argus_service::taskmgr::TaskmgrState;
 use gpui_kit::component::dialog::Dialog;
+use vigie_service::ServiceState;
+use vigie_service::taskmgr::TaskmgrState;
 use widgets::{ButtonExt, ToastKind, Tone};
 
 impl Desktop {
@@ -73,7 +73,7 @@ impl Desktop {
     }
 
     /// The onboarding was saved as done: it closes, then a deferred
-    /// administrator choice restarts Argus with those permissions.
+    /// administrator choice restarts Vigie with those permissions.
     pub(in crate::frontend) fn onboarding_saved(
         &mut self,
         window: &mut Window,
@@ -431,6 +431,39 @@ impl Desktop {
         let settings = &self.held.settings;
         let mut body = div().flex().flex_col().gap(px(12.));
         match section {
+            "language" => {
+                use crate::settings::Language;
+                use vigie_core::i18n::{Locale, locale};
+                let choices = [Locale::FrFr, Locale::EnUs].map(|choice| {
+                    let chosen = locale() == choice;
+                    self.btn(
+                        format!("onboarding-language-{}", choice.tag()),
+                        label(&format!(
+                            "common.languageName.{}",
+                            choice.tag().replace('-', "")
+                        )),
+                        None,
+                        if chosen { Tone::Accent } else { Tone::Plain },
+                    )
+                    .flex_1()
+                    .h(px(64.))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.drop_followed_plugin();
+                        this.request(
+                            crate::app_command::AppCommand::SetLanguage {
+                                language: Language::Locale(choice),
+                            },
+                            Some(Answer::Settings),
+                            crate::app_command::RequestMeta::default(),
+                            window,
+                            cx,
+                        );
+                    }))
+                });
+                body = body
+                    .child(self.onboarding_heading("GlobeIcon", "language"))
+                    .child(div().flex().gap(px(12.)).children(choices));
+            }
             "welcome" => {
                 let portable = self.portable().then(|| self.onboarding_portable());
                 // The hundred dots form the A, then chart the recent CPU loads.
@@ -829,9 +862,9 @@ impl Desktop {
                 };
                 let control = action.map(|action| {
                     let typed_action = if action == "install" {
-                        argus_service::ManageServiceAction::Install
+                        vigie_service::ManageServiceAction::Install
                     } else {
-                        argus_service::ManageServiceAction::Start
+                        vigie_service::ManageServiceAction::Start
                     };
                     self.btn(
                         format!("onboarding-service-{action}"),
@@ -1001,7 +1034,7 @@ impl Desktop {
                     .inert(busy || checking)
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.task_manager_action(
-                            argus_service::taskmgr::ManageTaskmgrAction::Enable,
+                            vigie_service::taskmgr::ManageTaskmgrAction::Enable,
                             window,
                             cx,
                         )

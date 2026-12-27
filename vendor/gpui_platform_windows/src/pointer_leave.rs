@@ -1,4 +1,4 @@
-//! Argus patch: the pointer leaving the window. Windows says only that its
+//! Vigie patch: the pointer leaving the window. Windows says only that its
 //! tracking ended (`WM_MOUSELEAVE`, `WM_NCMOUSELEAVE`), also when the pointer
 //! merely crosses between the client and non-client areas, and no move off
 //! the window follows when the pointer leaves it quickly. GPUI kept the last

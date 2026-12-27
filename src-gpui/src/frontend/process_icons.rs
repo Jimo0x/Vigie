@@ -1,7 +1,5 @@
 //! One icon owner for the displayed snapshot, shared by tables and details.
 use super::{Desktop, model};
-use argus_core::ProcessRow;
-use argus_view_logic::{process_icon::Source, views::ProcessView};
 use gpui_kit::gpui::{
     AnyWindowHandle, App, Image, ImageFormat, Subscription, Window, WindowVisibility,
 };
@@ -12,6 +10,8 @@ use std::{
     rc::Rc,
     sync::{Arc, Weak},
 };
+use vigie_core::ProcessRow;
+use vigie_view_logic::{process_icon::Source, views::ProcessView};
 
 /// Maximum decoded `Image` / GPU atlas entries retained while the main window
 /// is visible (~3–4 full viewports of unique icons during rapid scrolling).
@@ -360,8 +360,8 @@ impl ProcessIcons {
         self.inner.borrow().entries.len()
     }
 
-    pub(super) fn retained(&self) -> argus_core::diagnostics::memory::Estimate {
-        use argus_core::diagnostics::memory::Estimate;
+    pub(super) fn retained(&self) -> vigie_core::diagnostics::memory::Estimate {
+        use vigie_core::diagnostics::memory::Estimate;
         let inner = self.inner.borrow();
         let mut size = Estimate::map(&inner.entries);
         size.bytes +=
@@ -418,15 +418,15 @@ mod tests {
 
     #[test]
     fn task_glyphs_need_a_recognized_browser_and_an_unambiguous_role() {
-        let mut p = argus_core::ProcessRow {
+        let mut p = vigie_core::ProcessRow {
             name: "msedge.exe".into(),
             ..Default::default()
         };
         let set = |kinds: &[u32]| {
-            Some(Arc::new(argus_core::SubprocessInfo {
+            Some(Arc::new(vigie_core::SubprocessInfo {
                 work_units: kinds
                     .iter()
-                    .map(|&kind| argus_core::WorkUnit {
+                    .map(|&kind| vigie_core::WorkUnit {
                         kind,
                         title: Default::default(),
                     })

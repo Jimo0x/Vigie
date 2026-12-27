@@ -1,7 +1,7 @@
 //! Lifetime of the request that acquired the instance lock. Forwarded
 //! probes must never close an existing window or satisfy its watchdog.
-use argus_service::taskmgr::ready::Entry;
 use std::sync::Mutex;
+use vigie_service::taskmgr::ready::Entry;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum State {

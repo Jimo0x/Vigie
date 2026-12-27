@@ -103,8 +103,8 @@
 use crate::*;
 
 pub(crate) mod debug;
-#[path = "a11y/argus_table.rs"]
-mod argus_table;
+#[path = "a11y/vigie_table.rs"]
+mod vigie_table;
 
 use crate::{App, Bounds, FocusId, Pixels, SharedString, Window};
 use accesskit::{Action, NodeId, TreeUpdate};
@@ -120,7 +120,7 @@ use std::time::{Duration, Instant};
 /// The fixed AccessKit node ID used for the root of every window's a11y tree.
 pub(crate) const ROOT_NODE_ID: NodeId = NodeId(0);
 
-/// Argus patch: the least time between two complete frames drawn for
+/// Vigie patch: the least time between two complete frames drawn for
 /// assistive technology after frames that replayed cached views
 /// (`Window::refresh_for_a11y`).
 pub(crate) const REPLAY_REFRESH_INTERVAL: Duration = Duration::from_millis(250);
@@ -159,24 +159,24 @@ pub(crate) struct A11y {
     pub(crate) focus_ids: FxHashMap<NodeId, FocusId>,
     pub(crate) node_bounds: FxHashMap<NodeId, Bounds<Pixels>>,
     pub(crate) action_listeners: FxHashMap<NodeId, Vec<(Action, A11yActionListener)>>,
-    /// Argus patch: what answers action requests between frames. The three
+    /// Vigie patch: what answers action requests between frames. The three
     /// maps above are this frame's; [`Self::end_frame`] moves them here,
     /// replacing what a complete frame left and adding to it after a frame
     /// that replayed cached views.
     pub(crate) committed: A11yTargets,
-    /// Argus patch: whether a cached view replayed its last frame in this
+    /// Vigie patch: whether a cached view replayed its last frame in this
     /// one. A replay adds no nodes, so the tree built in such a frame lacks
     /// the replayed views and is not sent (see [`Self::end_frame`]).
     replayed: bool,
-    /// Argus patch: when the last complete tree was built.
+    /// Vigie patch: when the last complete tree was built.
     last_complete: Option<Instant>,
-    /// Argus patch: whether a refresh to build a complete tree is on its way.
+    /// Vigie patch: whether a refresh to build a complete tree is on its way.
     pub(crate) refresh_pending: bool,
-    /// Argus patch: how many boxes hidden by their style
+    /// Vigie patch: how many boxes hidden by their style
     /// (`visibility: hidden`) lie around the element being prepainted; text
     /// inside them is not reported.
     pub(crate) hidden_text: usize,
-    /// Argus patch: how many text nodes each element-id path has been given
+    /// Vigie patch: how many text nodes each element-id path has been given
     /// in this frame (see [`Self::report_text`]).
     text_ordinals: FxHashMap<u64, u32>,
     /// The window's title, used to label the root node so assistive
@@ -193,7 +193,7 @@ pub(crate) struct A11y {
     pub(crate) view_type_names: FxHashMap<EntityId, &'static str>,
 }
 
-/// Argus patch: the maps that answer action requests (see [`A11y::committed`]).
+/// Vigie patch: the maps that answer action requests (see [`A11y::committed`]).
 #[derive(Default)]
 pub(crate) struct A11yTargets {
     pub(crate) focus_ids: FxHashMap<NodeId, FocusId>,
@@ -261,7 +261,7 @@ impl A11y {
         !self.force_disabled
     }
 
-    /// Argus patch: as the platform adapter's activation callback does.
+    /// Vigie patch: as the platform adapter's activation callback does.
     #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn activate_for_test(&self) {
         self.active_flag.store(true, Ordering::SeqCst);
@@ -334,7 +334,7 @@ impl A11y {
 
     /// Finalize the tree and produce a [`TreeUpdate`] for the platform adapter.
     ///
-    /// Argus patch: `None` when a cached view replayed its last frame in this
+    /// Vigie patch: `None` when a cached view replayed its last frame in this
     /// one. The replay carries none of the view's nodes, and a tree without
     /// them would tell assistive technology that they are gone: upstream sent
     /// it, so after a frame drawn for a hover or an animation the window lost
@@ -369,7 +369,7 @@ impl A11y {
         Some(update)
     }
 
-    /// Argus patch: a cached view replays its last frame in the frame being
+    /// Vigie patch: a cached view replays its last frame in the frame being
     /// drawn (see [`Self::end_frame`]).
     pub(crate) fn note_replay(&mut self) {
         if self.active_this_frame {
@@ -377,7 +377,7 @@ impl A11y {
         }
     }
 
-    /// Argus patch: how long the complete frame that follows a replaying one
+    /// Vigie patch: how long the complete frame that follows a replaying one
     /// waits, so that complete frames come at most once per
     /// [`REPLAY_REFRESH_INTERVAL`]: none after a pause, which a key press or
     /// a click ends, and every interval while something animates.
@@ -387,7 +387,7 @@ impl A11y {
         })
     }
 
-    /// Argus patch: reports `text`, drawn in `bounds` by an element without
+    /// Vigie patch: reports `text`, drawn in `bounds` by an element without
     /// an element id, inside the element-id path whose hash is `scope`.
     ///
     /// Upstream reports only elements with both an id and a role, and plain
@@ -523,14 +523,14 @@ pub(crate) struct A11yNodeBuilder {
     /// pattern, which allows a focused container to act as if a descendant is
     /// focused.
     active_descendant: Option<NodeId>,
-    /// Argus patch: which properties of the nodes in this frame their text
+    /// Vigie patch: which properties of the nodes in this frame their text
     /// gave them (see [`Self::absorb_text`]), as opposed to their elements.
     from_text: FxHashMap<NodeId, FromText>,
     #[cfg(debug_assertions)]
     node_info: FxHashMap<NodeId, debug::NodeDebugInfo>,
 }
 
-/// Argus patch: properties of a node set from the text inside it.
+/// Vigie patch: properties of a node set from the text inside it.
 #[derive(Clone, Copy, Default, PartialEq)]
 struct FromText {
     label: bool,
@@ -538,7 +538,7 @@ struct FromText {
     description: bool,
 }
 
-/// Argus patch: where text drawn inside a node goes (see `A11y::report_text`).
+/// Vigie patch: where text drawn inside a node goes (see `A11y::report_text`).
 enum TextPlace {
     /// The node already holds its text: a label, or a text input.
     Inside,
@@ -570,7 +570,7 @@ impl TextPlace {
     }
 }
 
-/// Argus patch: `text` after what a property already holds.
+/// Vigie patch: `text` after what a property already holds.
 fn joined(existing: Option<&str>, text: &str) -> String {
     match existing {
         Some(existing) if !existing.is_empty() => format!("{existing} {text}"),
@@ -578,7 +578,7 @@ fn joined(existing: Option<&str>, text: &str) -> String {
     }
 }
 
-/// Argus patch: the id of the `ordinal`th text node in the element-id path
+/// Vigie patch: the id of the `ordinal`th text node in the element-id path
 /// whose hash is `scope`. It is hashed from other data than element ids are
 /// (`extend_path_hash` hashes an `ElementId`), so that it meets none of them.
 fn text_node_id(scope: u64, ordinal: u32) -> NodeId {
@@ -613,7 +613,7 @@ impl A11yNodeBuilder {
         }
     }
 
-    /// Argus patch: gives `text`, drawn without an element id inside the
+    /// Vigie patch: gives `text`, drawn without an element id inside the
     /// node on top of the stack, to that node where its role makes the text
     /// part of it (see `A11y::report_text`). Returns false if the text needs
     /// a node of its own.

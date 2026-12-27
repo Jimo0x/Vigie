@@ -1,4 +1,4 @@
-//! Argus patch: tests of the atlas changes (ink rows, chart page sizes and
+//! Vigie patch: tests of the atlas changes (ink rows, chart page sizes and
 //! spare pages), inside the atlas tests to share their helpers.
 use super::*;
 

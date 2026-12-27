@@ -1,14 +1,14 @@
-//! Hardware that Argus does not decode yet: what the pages say of it in
+//! Hardware that Vigie does not decode yet: what the pages say of it in
 //! place, and the way to its support report (`dialogs::support_report`).
 use super::*;
-use argus_core::hardware::DiskStats;
-use argus_core::hardware::disk_details::DiskDetails;
-use argus_core::hardware::{
-    SmuSampleState, SupportGap, UnsupportedCpu, UnsupportedSmuTable, disk_gap, support_gaps,
-};
-use argus_view_logic::hardware_report::{self, Report};
 use layout::anchor_probe;
 use pages::section_rail::SectionCard;
+use vigie_core::hardware::DiskStats;
+use vigie_core::hardware::disk_details::DiskDetails;
+use vigie_core::hardware::{
+    SmuSampleState, SupportGap, UnsupportedCpu, UnsupportedSmuTable, disk_gap, support_gaps,
+};
+use vigie_view_logic::hardware_report::{self, Report};
 use widgets::Tone;
 
 /// What is missing for `gap`, in the interface's language.
@@ -108,14 +108,14 @@ impl SupportScope {
 /// by what is not installed yet.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::frontend) enum UpdateFirst {
-    Argus,
+    Vigie,
     Service,
 }
 
 impl UpdateFirst {
     pub(in crate::frontend) const fn text(self) -> &'static str {
         match self {
-            Self::Argus => "settings.hardwareSupport.updateArgus",
+            Self::Vigie => "settings.hardwareSupport.updateVigie",
             Self::Service => "settings.hardwareSupport.updateService",
         }
     }
@@ -129,7 +129,7 @@ fn update_first(
     sampled: Option<SmuSampleState>,
 ) -> Option<UpdateFirst> {
     if newer {
-        Some(UpdateFirst::Argus)
+        Some(UpdateFirst::Vigie)
     } else if service.is_some_and(|version| version != app)
         || sampled == Some(SmuSampleState::ServiceOutdated)
     {
@@ -243,7 +243,7 @@ impl Desktop {
         self.held
             .privilege
             .get()
-            .filter(|service| service.state == argus_service::ServiceState::Running)
+            .filter(|service| service.state == vigie_service::ServiceState::Running)
             .and_then(|service| service.version.as_deref())
     }
 
@@ -301,7 +301,7 @@ impl Desktop {
             return old.clone();
         }
         let info = &self.held.info;
-        let argus = if info.build.trim().is_empty() {
+        let vigie = if info.build.trim().is_empty() {
             &info.version
         } else {
             &info.build
@@ -310,7 +310,7 @@ impl Desktop {
         let issue = hardware.and_then(|hw| hardware_report::issue(hw, &gaps));
         let text = if let Some(hardware) = hardware.filter(|_| !gaps.is_empty()) {
             Report {
-                argus,
+                vigie,
                 service,
                 windows: info.windows.as_deref(),
                 board: &info.board,
@@ -393,7 +393,7 @@ impl Desktop {
                 .snapshot
                 .as_deref()
                 .and_then(|snapshot| snapshot.hardware.cpu_sensors.as_ref())
-                .is_some_and(|sensors| sensors.state == argus_core::hardware::SensorState::Ready);
+                .is_some_and(|sensors| sensors.state == vigie_core::hardware::SensorState::Ready);
         let desc = if !gaps.is_empty() {
             // "Not supported yet" is for what a report can change; the rest
             // says why instead.
@@ -452,13 +452,13 @@ impl Desktop {
 #[cfg(test)]
 mod tests {
     use super::{SupportScope, UpdateFirst, same_disk, update_first};
-    use argus_core::hardware::SmuSampleState;
     use serde_json::json;
+    use vigie_core::hardware::SmuSampleState;
 
     #[test]
     fn removed_or_replaced_drives_lose_their_details() {
         let disk = |model| {
-            serde_json::from_value::<argus_core::hardware::DiskStats>(
+            serde_json::from_value::<vigie_core::hardware::DiskStats>(
                 json!({"info":{"index":1,"model":model}}),
             )
             .unwrap()
@@ -491,8 +491,8 @@ mod tests {
         assert_eq!(check(Some("1.0.0"), false, None), None);
         // Not told yet: no reason to hold a report back.
         assert_eq!(check(None, false, None), None);
-        assert_eq!(check(Some("1.0.0"), true, None), Some(UpdateFirst::Argus));
-        assert_eq!(check(Some("0.9.0"), true, None), Some(UpdateFirst::Argus));
+        assert_eq!(check(Some("1.0.0"), true, None), Some(UpdateFirst::Vigie));
+        assert_eq!(check(Some("0.9.0"), true, None), Some(UpdateFirst::Vigie));
         assert_eq!(
             check(Some("0.9.0"), false, None),
             Some(UpdateFirst::Service)

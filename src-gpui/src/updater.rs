@@ -2,7 +2,7 @@
 //!
 //! A background thread checks a minute after start and then daily. An update
 //! is downloaded right away but installed only when the user asks, because
-//! installing exits Argus. Each channel has a manifest attached to the latest
+//! installing exits Vigie. Each channel has a manifest attached to the latest
 //! stable release (`latest.json`, `beta.json`, written by the release
 //! workflow), fetched from GitHub, the official mirror, or a GitHub proxy. The
 //! installer must carry a signature from the key in resources/app.json that also
@@ -19,7 +19,7 @@
 //!
 //! A downloaded installer is kept in the app's local data folder together
 //! with what the dialog shows about it, so it survives a restart. It is
-//! checked again when Argus starts and right before it runs, and removed once
+//! checked again when Vigie starts and right before it runs, and removed once
 //! its version is installed.
 //!
 //! The sources of a release are in `updater/sources.rs`, its signed notes in
@@ -42,9 +42,9 @@ use crate::update_signature::{Signatures, TrustedKeys, verify_update};
 use crate::update_state::{Inner, Ready};
 pub use crate::update_state::{InstallError, ReleaseEntry, UpdatePhase, UpdateStatus, Updates};
 use crate::update_transport::Update;
-use argus_core::tr;
-use argus_update_signature::{Arch, Artifact};
 use serde::{Deserialize, Serialize};
+use vigie_core::tr;
+use vigie_update_signature::{Arch, Artifact};
 
 use crate::settings::UpdateChannel;
 use held::Held;
@@ -131,31 +131,31 @@ fn now_ms() -> i64 {
 const INSTALLER: Artifact = Artifact::Installer(Arch::current());
 
 /// Whether this image is a portable download rather than the installation:
-/// the installed argus.exe, or a copy made from it (an administrator start's,
+/// the installed vigie.exe, or a copy made from it (an administrator start's,
 /// or the Task Manager replacement's), neither of which has the uninstaller
 /// beside it. A portable download stays portable wherever it runs, even beside
 /// another installation's uninstaller, and so does the Task Manager copy of
-/// one when Argus is not installed.
+/// one when Vigie is not installed.
 fn is_portable(id: &str) -> bool {
     let Ok(exe) = std::env::current_exe() else {
         return true;
     };
-    let installed = crate::autostart::installed(argus_app::config::product_name());
-    let admin_source = argus_service::admin::is_copy(&exe, id)
-        .then(|| argus_service::admin::source(id))
+    let installed = crate::autostart::installed(vigie_app::config::product_name());
+    let admin_source = vigie_service::admin::is_copy(&exe, id)
+        .then(|| vigie_service::admin::source(id))
         .flatten();
     !installed_image(
         &exe,
         installed.as_deref(),
         admin_source.as_deref(),
-        argus_service::taskmgr::is_interface_copy(&exe),
+        vigie_service::taskmgr::is_interface_copy(&exe),
     )
 }
 
 /// `exe` is the installed image, an administrator copy of it, or a Task
-/// Manager interface copy while Argus is installed. A portable download sets
+/// Manager interface copy while Vigie is installed. A portable download sets
 /// the replacement up too: with no installation, the copy is the portable
-/// download's, and its installer would put a second Argus in Program Files
+/// download's, and its installer would put a second Vigie in Program Files
 /// while the portable download stays as it was.
 fn installed_image(
     exe: &Path,
@@ -181,10 +181,10 @@ fn installed_image(
 pub fn run_mode() -> Option<i32> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     args.first()
-        .is_some_and(|a| a == "--argus-updater-check")
+        .is_some_and(|a| a == "--vigie-updater-check")
         .then(|| {
             if args.len() == 1 {
-                i32::from(is_portable(argus_app::config::identifier()))
+                i32::from(is_portable(vigie_app::config::identifier()))
             } else {
                 87
             }
@@ -196,7 +196,7 @@ pub fn run_mode() -> Option<i32> {
 /// (`SettingsStore::unread`).
 pub fn init_updates(identifier: &str, settings_unread: bool) -> (Updates, bool) {
     let portable = is_portable(identifier);
-    let key_empty = argus_app::config::manifest()["updater"]["pubkey"]
+    let key_empty = vigie_app::config::manifest()["updater"]["pubkey"]
         .as_str()
         .unwrap_or_default()
         .is_empty();
@@ -241,7 +241,7 @@ pub fn start(app: &Host) {
     let portable = app.updates().0.lock().unwrap().status.portable;
     let host = app.clone();
     spawn_worker(
-        std::thread::Builder::new().name("argus-updates".into()),
+        std::thread::Builder::new().name("vigie-updates".into()),
         app.updates(),
         move || {
             let app = host;
@@ -343,7 +343,7 @@ pub fn reset(app: &Host) {
 /// those pass, and keeps them when they do not.
 pub fn language_changed(app: &Host) {
     let offered = status(app).version;
-    let interface = argus_core::i18n::locale().tag();
+    let interface = vigie_core::i18n::locale().tag();
     let wanted = notes_to_relocalize(
         SPLIT_NOTES.lock().unwrap().as_ref(),
         offered.as_deref(),
@@ -364,7 +364,7 @@ async fn relocalize(app: &Host, version: String, listed: Vec<String>) {
         return;
     };
     // Switched again meanwhile: that switch asks for its own language.
-    if pick_locale(&listed, argus_core::i18n::locale().tag()).as_deref() != Some(&locale) {
+    if pick_locale(&listed, vigie_core::i18n::locale().tag()).as_deref() != Some(&locale) {
         return;
     }
     let mut kept = false;
@@ -658,7 +658,7 @@ async fn check_once(app: &Host, generation: u64) {
                     source: Some(host.clone()),
                     // Notes from a language's file: the manifest carries none.
                     notes_locales: listed_locales(&update.raw_json)
-                        .filter(|_| releases.is_some() && update.raw_json.get("argus").is_none()),
+                        .filter(|_| releases.is_some() && update.raw_json.get("vigie").is_none()),
                 };
                 match keep(app, pending, &bytes) {
                     Ok(ready) => {
@@ -683,7 +683,7 @@ async fn check_once(app: &Host, generation: u64) {
                     Err(e) => {
                         // An io error keeps its code in any language.
                         causes.push(
-                            format!("not kept: {}", argus_core::diagnostics::failure(&e)).into(),
+                            format!("not kept: {}", vigie_core::diagnostics::failure(&e)).into(),
                         );
                         failures.push(tr!("updater.saveFailed", error = e));
                         break;
@@ -799,8 +799,8 @@ fn keep(app: &Host, mut pending: Pending, bytes: &[u8]) -> Result<Ready, String>
     let name = file_name(&pending.version).ok_or_else(|| tr!("updater.invalidVersion"))?;
     let _folder = updates_folder();
     fs::create_dir_all(&dir).map_err(|e| {
-        argus_core::diagnostics::file_failure("update cache directory creation", &dir, &e);
-        argus_core::os_message::io_error(&e)
+        vigie_core::diagnostics::file_failure("update cache directory creation", &dir, &e);
+        vigie_core::os_message::io_error(&e)
     })?;
     let path = dir.join(&name);
     write_new(&path, bytes)?;
@@ -834,17 +834,17 @@ fn write_new(path: &Path, bytes: &[u8]) -> Result<(), String> {
             fs::rename(&partial, path)
         })
         .map_err(|e| {
-            argus_core::diagnostics::warn(
+            vigie_core::diagnostics::warn(
                 stage,
                 format!(
                     "{}; temporary_path={}; destination_path={}",
-                    argus_core::diagnostics::io(&e),
-                    argus_core::diagnostics::path(&partial),
-                    argus_core::diagnostics::path(path)
+                    vigie_core::diagnostics::io(&e),
+                    vigie_core::diagnostics::path(&partial),
+                    vigie_core::diagnostics::path(path)
                 ),
             );
             let _ = fs::remove_file(&partial);
-            argus_core::os_message::io_error(&e)
+            vigie_core::os_message::io_error(&e)
         })
 }
 
@@ -856,7 +856,7 @@ fn discard(app: &Host) {
         && let Err(error) = fs::remove_dir_all(&dir)
         && error.kind() != std::io::ErrorKind::NotFound
     {
-        argus_core::diagnostics::file_failure("update cache cleanup", &dir, &error);
+        vigie_core::diagnostics::file_failure("update cache cleanup", &dir, &error);
     }
 }
 
@@ -920,8 +920,8 @@ fn restore(app: &Host) {
     };
     let size = match fs::read(&path)
         .map_err(|e| {
-            argus_core::diagnostics::file_failure("kept update read", &path, &e);
-            Cow::Owned(argus_core::diagnostics::io(&e))
+            vigie_core::diagnostics::file_failure("kept update read", &path, &e);
+            Cow::Owned(vigie_core::diagnostics::io(&e))
         })
         .and_then(|bytes| {
             verify_update(&bytes, signatures, &keys, INSTALLER, &pending.version)
@@ -979,7 +979,7 @@ fn restore(app: &Host) {
     });
 }
 
-/// Starts the downloaded installer, which exits Argus and relaunches it.
+/// Starts the downloaded installer, which exits Vigie and relaunches it.
 /// Returns only when it did not start. Must not run on the main thread.
 pub fn install(app: &Host) -> Result<(), InstallError> {
     let ready = app
@@ -1058,8 +1058,8 @@ impl Failure {
     /// it; what it logs keeps only the code.
     fn io(e: &std::io::Error) -> Self {
         Self::Other {
-            logged: argus_core::diagnostics::failure(&e.to_string()),
-            shown: argus_core::os_message::io_error(e),
+            logged: vigie_core::diagnostics::failure(&e.to_string()),
+            shown: vigie_core::os_message::io_error(e),
         }
     }
 
@@ -1067,14 +1067,14 @@ impl Failure {
     fn system(e: &windows::core::Error) -> Self {
         let code = e.code().0 as u32;
         Self::Other {
-            shown: argus_core::os_message::hresult_text(code),
-            logged: argus_core::diagnostics::failure(&format!("{:#010x}", e.code().0 as u32)),
+            shown: vigie_core::os_message::hresult_text(code),
+            logged: vigie_core::diagnostics::failure(&format!("{:#010x}", e.code().0 as u32)),
         }
     }
 }
 
 /// Checks the kept installer once more and runs it as earlier releases did:
-/// passive, in update mode, relaunching Argus as the user with our own
+/// passive, in update mode, relaunching Vigie as the user with our own
 /// arguments (the current ones may carry a one-time task manager handshake).
 /// Exits the process when the installer started.
 fn launch(app: &Host, ready: &Ready) -> Failure {
@@ -1098,13 +1098,13 @@ fn launch(app: &Host, ready: &Ready) -> Failure {
         Ok(file) => file,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Failure::Changed,
         Err(e) => {
-            argus_core::diagnostics::file_failure("update installer open", &ready.path, &e);
+            vigie_core::diagnostics::file_failure("update installer open", &ready.path, &e);
             return Failure::io(&e);
         }
     };
     let mut bytes = Vec::new();
     if let Err(e) = file.read_to_end(&mut bytes) {
-        argus_core::diagnostics::file_failure("update installer read", &ready.path, &e);
+        vigie_core::diagnostics::file_failure("update installer read", &ready.path, &e);
         return Failure::io(&e);
     }
     let signatures = Signatures {
@@ -1119,7 +1119,7 @@ fn launch(app: &Host, ready: &Ready) -> Failure {
     let held = match Held::new(file, &ready.path) {
         Ok(held) => held,
         Err(e) => {
-            argus_core::diagnostics::file_failure("update installer path", &ready.path, &e);
+            vigie_core::diagnostics::file_failure("update installer path", &ready.path, &e);
             return Failure::io(&e);
         }
     };
@@ -1139,14 +1139,14 @@ fn launch(app: &Host, ready: &Ready) -> Failure {
         return if e.code() == ERROR_CANCELLED.to_hresult() {
             Failure::Cancelled
         } else {
-            argus_core::diagnostics::warn(
+            vigie_core::diagnostics::warn(
                 "update installer ShellExecuteExW",
                 format!(
                     "{}; path={}",
-                    argus_core::diagnostics::code(e.code().0 as u32),
+                    vigie_core::diagnostics::code(e.code().0 as u32),
                     // The cache path, which the filter redacts; the real
                     // one may hold an account name it does not know.
-                    argus_core::diagnostics::path(&ready.path)
+                    vigie_core::diagnostics::path(&ready.path)
                 ),
             );
             Failure::system(&e)
@@ -1215,12 +1215,12 @@ mod tests {
 
     #[test]
     fn copies_of_the_installation_update_through_the_installer() {
-        let installed = Path::new(r"C:Program FilesArgusargus.exe");
-        let portable = Path::new(r"C:Downloadsargus.exe");
-        let copy = Path::new(r"C:UsersaAppDataLocaladminargus-admin-1.exe");
+        let installed = Path::new(r"C:Program FilesVigievigie.exe");
+        let portable = Path::new(r"C:Downloadsvigie.exe");
+        let copy = Path::new(r"C:UsersaAppDataLocaladminvigie-admin-1.exe");
         assert!(installed_image(installed, Some(installed), None, false));
         assert!(installed_image(
-            Path::new(r"c:program filesargusARGUS.EXE"),
+            Path::new(r"c:program filesvigieVIGIE.EXE"),
             Some(installed),
             None,
             false
@@ -1239,16 +1239,16 @@ mod tests {
             Some(portable),
             false
         ));
-        let interface = Path::new(r"C:\Program Files\Argus Privileged\argus-taskmgr-ui.exe");
+        let interface = Path::new(r"C:\Program Files\Vigie Privileged\vigie-taskmgr-ui.exe");
         assert!(installed_image(interface, Some(installed), None, true));
     }
 
     /// A portable download sets the Task Manager replacement up as well. With
     /// no installation, its copy is told to download the new version rather
-    /// than run an installer that would put another Argus in Program Files.
+    /// than run an installer that would put another Vigie in Program Files.
     #[test]
     fn the_task_manager_copy_of_a_portable_download_stays_portable() {
-        let interface = Path::new(r"C:\Program Files\Argus Privileged\argus-taskmgr-ui.exe");
+        let interface = Path::new(r"C:\Program Files\Vigie Privileged\vigie-taskmgr-ui.exe");
         assert!(!installed_image(interface, None, None, true));
     }
 
@@ -1281,7 +1281,7 @@ mod tests {
     fn signatures_cover_the_data_and_the_version() {
         assert!(verify_signed(DATA, DATA_SIG, TEST_KEY, "1.2.3").is_ok());
         assert!(verify_signed(DATA, DATA_SIG, TEST_KEY, "v1.2.3").is_ok());
-        assert!(verify_signed(b"argus signed datA", DATA_SIG, TEST_KEY, "1.2.3").is_err());
+        assert!(verify_signed(b"vigie signed datA", DATA_SIG, TEST_KEY, "1.2.3").is_err());
         // Another version's signature cannot vouch for this one.
         assert!(verify_signed(DATA, DATA_SIG, TEST_KEY, "1.2.4").is_err());
         assert!(verify_signed(DATA, DATA_SIG_UNVERSIONED, TEST_KEY, "1.2.3").is_err());
@@ -1300,7 +1300,7 @@ mod tests {
     fn kept_installer_records_keep_their_signatures() {
         // Written by a release before post-quantum signatures: still read.
         let old: Pending = serde_json::from_str(
-            r#"{"version":"1.2.3","channel":"stable","file":"Argus_1.2.3_x64-setup.exe","signature":"s","date":null,"signedNotes":null,"source":null}"#,
+            r#"{"version":"1.2.3","channel":"stable","file":"Vigie_1.2.3_x64-setup.exe","signature":"s","date":null,"signedNotes":null,"source":null}"#,
         )
         .unwrap();
         assert_eq!(old.pq_signature, None);
@@ -1711,7 +1711,7 @@ mod tests {
 
     impl Scratch {
         pub(super) fn new(test: &str) -> Self {
-            let root = std::env::temp_dir().join(format!("argus-{test}-{}", std::process::id()));
+            let root = std::env::temp_dir().join(format!("vigie-{test}-{}", std::process::id()));
             let _ = fs::remove_dir_all(&root);
             fs::create_dir_all(&root).unwrap();
             Self(root)

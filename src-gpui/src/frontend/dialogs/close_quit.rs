@@ -1,5 +1,5 @@
-//! Asks before closing the window exits Argus while a monitor is on screen
-//! (`HostEvent::CloseQuits`, `ModalKind::CloseQuit`): keep Argus running in
+//! Asks before closing the window exits Vigie while a monitor is on screen
+//! (`HostEvent::CloseQuits`, `ModalKind::CloseQuit`): keep Vigie running in
 //! the background, which turns that setting on, or exit all the same.
 use super::super::*;
 use super::{Modal, ModalKind};
@@ -27,10 +27,10 @@ pub(super) fn body_key(args: &Value) -> &'static str {
 }
 
 impl Desktop {
-    /// The window was closed while that exits Argus and takes `monitors`
+    /// The window was closed while that exits Vigie and takes `monitors`
     /// with it: asks first, over whatever dialog is open, in the window
     /// brought back if it was minimized or hidden. Asked already, closing
-    /// again changes nothing; told not to ask, Argus exits.
+    /// again changes nothing; told not to ask, Vigie exits.
     pub(in crate::frontend) fn close_quits(
         &mut self,
         monitors: ShownMonitors,
@@ -90,7 +90,7 @@ impl Desktop {
         self.request(AppCommand::Quit, None, RequestMeta::default(), window, cx);
     }
 
-    /// The window was closed while that exits Argus with a monitor on
+    /// The window was closed while that exits Vigie with a monitor on
     /// screen: keep it running, exit, or go back.
     pub(super) fn close_quit_dialog(
         &self,

@@ -36,7 +36,6 @@ use crate::{
 };
 
 use crate::tray_anchor;
-pub(crate) use argus_view_logic::taskbar_layout::Target as TaskbarTarget;
 pub use foreground::{
     dismiss_on_foreground, follow_visibility, hide_main, open_url, resync_visibility, show_main,
     show_main_at_page, started_hidden, toggle_main, window_state,
@@ -49,6 +48,7 @@ pub(crate) use taskbar::{Adjust as TaskbarAdjust, Adjusted as TaskbarAdjusted};
 pub(crate) use taskbar_draw::default_family as taskbar_default_family;
 pub(crate) use taskbar_draw::text_image;
 pub(crate) use tray_anchor::Anchor;
+pub(crate) use vigie_view_logic::taskbar_layout::Target as TaskbarTarget;
 
 use foreground::unhook_foreground;
 use gdi_icon::NativeTray;
@@ -198,7 +198,7 @@ pub(crate) fn test_tray_delay() -> Option<Duration> {
         if !isolated_test() {
             return None;
         }
-        let millis = std::env::var("ARGUS_TEST_TRAY_DELAY_MS")
+        let millis = std::env::var("VIGIE_TEST_TRAY_DELAY_MS")
             .ok()?
             .parse::<u64>()
             .ok()?;
@@ -241,11 +241,11 @@ pub(super) fn wide(s: &str) -> Vec<u16> {
 }
 
 pub fn app_title() -> String {
-    argus_app::config::app_title()
+    vigie_app::config::app_title()
 }
 
 /// Windows' animation effects. An isolated development test instance may
-/// stand in for them (`ARGUS_TEST_SYSTEM_ANIMATIONS`): hosted CI runners
+/// stand in for them (`VIGIE_TEST_SYSTEM_ANIMATIONS`): hosted CI runners
 /// turn them off, which steps that watch a transition cannot do without.
 pub fn animations_enabled() -> bool {
     if let Some(enabled) = *RUNTIME.test_animations.get_or_init(test_animations) {
@@ -263,13 +263,13 @@ pub fn animations_enabled() -> bool {
     enabled.as_bool()
 }
 
-/// `ARGUS_TEST_SYSTEM_ANIMATIONS` in an isolated development test instance:
+/// `VIGIE_TEST_SYSTEM_ANIMATIONS` in an isolated development test instance:
 /// `1` as if Windows' animation effects were on, `0` off.
 fn test_animations() -> Option<bool> {
     if !cfg!(debug_assertions) || !isolated_test() {
         return None;
     }
-    match std::env::var("ARGUS_TEST_SYSTEM_ANIMATIONS").ok()?.as_str() {
+    match std::env::var("VIGIE_TEST_SYSTEM_ANIMATIONS").ok()?.as_str() {
         "1" => Some(true),
         "0" => Some(false),
         _ => None,
@@ -277,13 +277,13 @@ fn test_animations() -> Option<bool> {
 }
 
 /// Whether this is an explicitly isolated test instance (`--test` with a
-/// `dev.argus.taskmanager.test.*` identifier): the only one test overrides
+/// `dev.vigie.taskmanager.test.*` identifier): the only one test overrides
 /// reach.
 fn isolated_test() -> bool {
     let args: Vec<_> = std::env::args().collect();
     args.iter().any(|arg| arg == "--test")
         && args.windows(2).any(|pair| {
-            pair[0] == "--identifier" && pair[1].starts_with("dev.argus.taskmanager.test.")
+            pair[0] == "--identifier" && pair[1].starts_with("dev.vigie.taskmanager.test.")
         })
 }
 
@@ -303,7 +303,7 @@ fn detect_mica() -> bool {
     let test_build = if cfg!(debug_assertions) {
         isolated_test()
             .then(|| {
-                std::env::var("ARGUS_TEST_BACKDROP_BUILD")
+                std::env::var("VIGIE_TEST_BACKDROP_BUILD")
                     .ok()?
                     .parse()
                     .ok()
@@ -440,9 +440,9 @@ pub fn build_tray(app: &Host) -> anyhow::Result<()> {
     };
     let worker =
         tray::Worker::spawn(initial, move |update| native.write(update)).inspect_err(|error| {
-            argus_core::diagnostics::warn(
+            vigie_core::diagnostics::warn(
                 "tray worker creation",
-                argus_core::diagnostics::io(error),
+                vigie_core::diagnostics::io(error),
             )
         })?;
     worker.thresholds(&settings.thresholds);
@@ -507,9 +507,9 @@ pub fn apply_taskbar_monitor(app: &Host, monitor: &TaskbarMonitor) {
         test,
     ) {
         Ok(started) => *running = Some(started),
-        Err(error) => argus_core::diagnostics::warn(
+        Err(error) => vigie_core::diagnostics::warn(
             "taskbar monitor creation",
-            argus_core::diagnostics::io(&error),
+            vigie_core::diagnostics::io(&error),
         ),
     }
 }
@@ -789,7 +789,7 @@ pub fn apply_thresholds(thresholds: &Thresholds) {
 }
 
 /// A new sample for the tray icon and the CPU/memory tooltip.
-pub fn set_tray_reading(snapshot: &argus_core::Snapshot) {
+pub fn set_tray_reading(snapshot: &vigie_core::Snapshot) {
     if let Some(worker) = RUNTIME.tray.lock().unwrap().clone() {
         let sample = tray::Sample::from(snapshot);
         worker.reading(&sample.title(), sample);

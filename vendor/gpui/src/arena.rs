@@ -7,10 +7,10 @@ use std::{
     rc::Rc,
 };
 
-#[path = "argus_arena_reclaim.rs"]
-mod argus_arena_reclaim;
-#[path = "argus_event_arena.rs"]
-mod argus_event_arena;
+#[path = "vigie_arena_reclaim.rs"]
+mod vigie_arena_reclaim;
+#[path = "vigie_event_arena.rs"]
+mod vigie_event_arena;
 
 struct ArenaElement {
     value: *mut u8,
@@ -90,7 +90,7 @@ pub struct Arena {
     current_chunk_index: usize,
     chunk_size: NonZeroUsize,
     scope_depth: usize,
-    reclaim: argus_arena_reclaim::IdleChunks,
+    reclaim: vigie_arena_reclaim::IdleChunks,
 }
 
 impl Drop for Arena {

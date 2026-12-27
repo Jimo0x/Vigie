@@ -135,8 +135,8 @@ impl ShapePool {
 pub(super) struct ShapePoolHandle(Rc<RefCell<ShapePool>>);
 
 impl ShapePoolHandle {
-    pub(super) fn retained(&self) -> argus_core::diagnostics::memory::Estimate {
-        use argus_core::diagnostics::memory::Estimate;
+    pub(super) fn retained(&self) -> vigie_core::diagnostics::memory::Estimate {
+        use vigie_core::diagnostics::memory::Estimate;
         let pool = self.0.borrow();
         let mut total = Estimate::default();
         for map in [&pool.active, &pool.warm] {

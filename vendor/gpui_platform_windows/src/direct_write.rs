@@ -677,7 +677,7 @@ impl DirectWriteState {
                 layout
             };
 
-            // Argus patch: the line's ascent and descent come from the fonts
+            // Vigie patch: the line's ascent and descent come from the fonts
             // the runs ask for, as the strut of a CSS line box does, not from
             // the fallback fonts DirectWrite substitutes. Its line metrics took Microsoft
             // YaHei UI's for a line of Chinese alone, which centred it 0.4 to
@@ -732,7 +732,7 @@ impl DirectWriteState {
 
                 break_ligatures = !break_ligatures;
             }
-            // Argus patch: see `gpui::is_right_to_left_paragraph`.
+            // Vigie patch: see `gpui::is_right_to_left_paragraph`.
             let paragraph_right_to_left = is_right_to_left_paragraph(text);
             if paragraph_right_to_left {
                 make_right_to_left(&text_layout)?;
@@ -857,7 +857,7 @@ impl DirectWriteState {
         params: &RenderGlyphParams,
     ) -> Result<(IDWriteGlyphRunAnalysis, DWRITE_TEXTURE_TYPE)> {
         let (rendering_mode, grid_fit_mode) = self.rendering_mode(params)?;
-        // Argus patch: an aliased rendering mode has one sample for a pixel,
+        // Vigie patch: an aliased rendering mode has one sample for a pixel,
         // also where the glyph is blended by colour channel.
         let (antialias_mode, texture_type) =
             if params.subpixel_rendering && rendering_mode != DWRITE_RENDERING_MODE1_ALIASED {
@@ -1371,7 +1371,7 @@ struct RendererContext<'t, 'a, 'b> {
 }
 
 impl RendererContext<'_, '_, '_> {
-    // Argus patch: where each run went, for `finish_runs`.
+    // Vigie patch: where each run went, for `finish_runs`.
     fn push_run(&mut self, run: ShapedRun, left: f32, width: f32, native_left: f32) {
         self.runs.push(run);
         self.run_lefts.push(left);
@@ -1379,7 +1379,7 @@ impl RendererContext<'_, '_, '_> {
         self.native_lefts.push(native_left);
     }
 
-    // Argus patch: DirectWrite draws a line's runs in logical order. Once
+    // Vigie patch: DirectWrite draws a line's runs in logical order. Once
     // bidirectional text has moved some of them, put them back in visual
     // order, the order GPUI paints, wraps and hit-tests glyphs in.
     fn finish_runs(self) -> Vec<ShapedRun> {
@@ -1512,7 +1512,7 @@ impl IDWriteTextRenderer_Impl for TextRenderer_Impl {
             // Tabs have layout advances but no glyph advances. Keep invisible
             // glyphs so LineLayout can map their byte indices to caret positions.
             let mut glyphs = ShapedGlyphs::default();
-            // Argus patch: tabs follow the runs before them, as other glyphs
+            // Vigie patch: tabs follow the runs before them, as other glyphs
             // at level zero do (`finish_runs`).
             let left = context.width;
             for (offset, &character) in text.iter().enumerate() {
@@ -1587,7 +1587,7 @@ impl IDWriteTextRenderer_Impl for TextRenderer_Impl {
                 )?
             };
 
-            // Argus patch: runs at a nonzero bidi level go where DirectWrite
+            // Vigie patch: runs at a nonzero bidi level go where DirectWrite
             // puts them. A right-to-left run starts at its right edge, so its
             // first glyph, the first character, is the rightmost. A run at
             // level zero keeps the position the runs before it add up to: in a
@@ -1619,7 +1619,7 @@ impl IDWriteTextRenderer_Impl for TextRenderer_Impl {
                 &mut context.text_system.glyph_utf16_starts_scratch,
             );
             let mut glyphs = Vec::with_capacity(glyph_count);
-            // Argus patch: digits stay Latin in Arabic text (see `latin_digit`).
+            // Vigie patch: digits stay Latin in Arabic text (see `latin_digit`).
             let run_string = if glyphrun.bidiLevel != 0 && !right_to_left {
                 unsafe {
                     slice_from_nullable(
@@ -2539,7 +2539,7 @@ mod tests {
         assert_eq!(base.id, base_id);
         assert_ne!(mark.id, base_id);
         let offset = mark.position.x - base.position.x;
-        // Argus patch: marks sit where DirectWrite places them (see
+        // Vigie patch: marks sit where DirectWrite places them (see
         // direct_write_rtl.rs): 1.0625 DIPs, the offset ComputeGlyphOrigins
         // reports, instead of upstream's 4.375.
         assert!(
@@ -2566,7 +2566,7 @@ mod tests {
             ("abc", vec![0, 1, 2]),
             ("שלום", vec![3, 2, 1, 0]),
             ("ab שלום cd", vec![0, 1, 2, 6, 5, 4, 3, 7, 8, 9]),
-            // Argus patch: a line whose first strong character is
+            // Vigie patch: a line whose first strong character is
             // right-to-left is a right-to-left paragraph (direct_write_rtl.rs).
             ("שלום abc", vec![5, 6, 7, 4, 3, 2, 1, 0]),
             ("aאבb", vec![0, 2, 1, 3]),
@@ -2666,7 +2666,7 @@ mod tests {
     }
 }
 
-/// Argus patch: regressions for the rasterization and metrics changes above.
+/// Vigie patch: regressions for the rasterization and metrics changes above.
 #[cfg(test)]
 #[path = "direct_write_tests.rs"]
-mod argus_tests;
+mod vigie_tests;

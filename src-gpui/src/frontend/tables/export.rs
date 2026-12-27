@@ -61,7 +61,7 @@ impl CsvTable {
 
 /// Text a spreadsheet opens as text: one that would start a formula there gets
 /// a leading apostrophe. For the headers too, which are interface text and
-/// need not come from Argus's own catalogs.
+/// need not come from Vigie's own catalogs.
 fn inert(mut text: String) -> String {
     if text.starts_with(['\t', '\r', '\n']) || text.trim_start().starts_with(['=', '+', '-', '@']) {
         text.insert(0, '\'');
@@ -94,9 +94,9 @@ fn suggested_name(page: Page, view: &str, rows: usize, now: OffsetDateTime) -> S
         name.push_str(&label(&format!("shell.viewMode.{view}.label")));
     }
     let name = file_name_part(&name);
-    let count = file_name_part(&argus_core::tr!("shell.more.csvRows", count = rows));
+    let count = file_name_part(&vigie_core::tr!("shell.more.csvRows", count = rows));
     format!(
-        "Argus-{name}-{}_{:02}-{:02}-{:02}-{count}.csv",
+        "Vigie-{name}-{}_{:02}-{:02}-{:02}-{count}.csv",
         now.date(),
         now.hour(),
         now.minute(),
@@ -176,13 +176,13 @@ impl Desktop {
 mod tests {
     use super::{CellKind, CsvTable, Field, Page, Row, suggested_name};
     use crate::frontend::tables::Track;
-    use argus_core::{connections::Connection, startup::StartupItem};
     use std::sync::Arc;
+    use vigie_core::{connections::Connection, startup::StartupItem};
 
     #[test]
     fn resource_units_follow_the_exported_column_even_after_the_table_changes() {
         use crate::frontend::columns::ResourceScale;
-        use argus_core::{ProcessRow, Snapshot};
+        use vigie_core::{ProcessRow, Snapshot};
         let snapshot = Arc::new(Snapshot {
             processes: vec![ProcessRow {
                 private_ws: 256,
@@ -375,7 +375,7 @@ mod fuzz {
     /// none breaks the table apart or becomes a formula.
     #[test]
     fn fuzz_csv_records() {
-        argus_fuzz::Fuzz::new(
+        vigie_fuzz::Fuzz::new(
             "host-csv-records",
             [
                 "a\x1fb,\"c\"\r\nd\x1f=1+1",

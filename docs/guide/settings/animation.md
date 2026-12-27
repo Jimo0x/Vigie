@@ -1,55 +1,53 @@
-# 动画
+# Animations
 
-本页说明设置页**动画**分组的设置项：窗口过渡动画、任务管理器入口淡入、界面动画、曲线动画、硬件加速与渲染 GPU 的默认值和作用。
+This page describes the settings in the **Animations** section on the Settings page: defaults and effects of window transitions, fading in from Task Manager shortcuts, interface animations, chart animations, hardware acceleration, and rendering GPU.
 
-本分组的设置项如下：
+This section contains the following settings:
 
-| 设置项 | 默认值 | 作用 |
+| Setting | Default | Effect |
 | --- | --- | --- |
-| 窗口过渡动画 | 跟随 Windows 的**动画效果**设置 | 窗口显示、隐藏、最小化与还原时的淡入淡出 |
-| 任务管理器入口淡入 | 关闭 | 从 Ctrl+Shift+Esc 等任务管理器入口打开 Argus 时，窗口是否淡入 |
-| 界面动画 | 跟随 Windows 的**动画效果**设置 | 页面与对话框过渡、选中标记滑动、滚动滑行、点阵动画与图标动效 |
-| 曲线动画 | 流畅；Windows 关闭了动画效果时为关闭 | 曲线的动画档位：流畅、均衡、省电、关闭 |
-| 硬件加速 | 开启 | 由 GPU 绘制界面，关闭后改由 CPU 绘制 |
-| 渲染 GPU | 自动 | 指定硬件加速使用的 GPU |
+| Window transitions | Follows Windows **Animation effects** | Fade when showing, hiding, minimizing, or restoring the window |
+| Fade in from Task Manager shortcuts | Off | Whether the window fades in when a Task Manager shortcut such as Ctrl+Shift+Esc opens Vigie |
+| Interface animations | Follows Windows **Animation effects** | Page and dialog transitions, sliding selection marker, scroll glide, dot-matrix animations, and icon motion |
+| Chart animations | Smooth; Off when Windows Animation effects are off | Chart animation preset: Smooth, Balanced, Power saving, or Off |
+| Hardware acceleration | On | Draws the interface on the GPU; when off, falls back to CPU rendering |
+| Rendering GPU | Automatic | Chooses which GPU draws the interface when hardware acceleration is on |
 
-窗口过渡动画、界面动画与曲线动画互相独立，修改后立即生效并保存；**任务管理器入口淡入**从属于窗口过渡动画。**硬件加速**与**渲染 GPU** 不改变动画设置。
+Window transitions, interface animations, and chart animations are independent, take effect immediately, and save automatically; **Fade in from Task Manager shortcuts** depends on window transitions. **Hardware acceleration** and **Rendering GPU** do not alter the animation settings.
 
-## 窗口过渡动画与界面动画
+## Window transitions and interface animations
 
-**窗口过渡动画**关闭后，由 Windows 或其他窗口管理软件处理窗口过渡；最大化与从最大化还原始终使用 Windows 的窗口动画。使用第三方窗口动画软件时，可单独关闭此项，保留界面与曲线动画。
+When **Window transitions** is turned off, Windows or third-party window managers handle window transitions; maximizing and restoring from maximized always use Windows' own window animation. If you use a third-party window animation tool, turn off this setting alone while keeping interface and chart animations enabled.
 
-**界面动画**另控制设置项随开关展开与收起，以及工具栏与按钮图标的微动效。
+**Interface animations** also controls expanding and collapsing dependent settings alongside their toggles, as well as micro-motions on toolbar and button icons.
 
-**界面动画**也决定滚动的手感。开启时，滚轮每格立即平稳起步、缓缓停下，约 170 ms 停稳；连续转动时速度均匀，停转后很快停下。在触控板上滑过列表或设置页的两端时，内容被拉出一段后弹回。关闭时，滚轮与 PageUp、PageDown、Home、End 等按键直接滚到位，不再滑行，也不再弹回。
+**Interface animations** also determines how scrolling feels. When on, each wheel notch starts smoothly right away and eases to a stop, settling in about 170 ms; continuous turning keeps an even speed and stops soon after the wheel stops. Swiping past either end of a list or the Settings page on a touchpad pulls the content out a little before it springs back. When off, the wheel and keys such as PageUp, PageDown, Home, and End scroll straight to position, with no glide and no spring-back.
 
-## 任务管理器入口淡入
+## Fade in from Task Manager shortcuts
 
-开启[替换系统任务管理器](task-manager.md)后，按 Ctrl+Shift+Esc 或从任务栏右键菜单选择“任务管理器”都会打开 Argus。此项决定这时窗口是否淡入。
+After [Replace Task Manager](task-manager.md) is turned on, pressing Ctrl+Shift+Esc or choosing "Task Manager" from the taskbar's context menu opens Vigie. This setting decides whether the window fades in at that point.
 
-默认关闭：窗口直接完全显示，系统卡顿时也能尽快看到。开启后窗口与其他方式打开时一样淡入；系统繁忙使淡入在 0.5 秒内未能完成时，窗口立即完全显示。
+Off by default: the window appears fully at once, so it shows up quickly even when the system is slow. When on, the window fades in as it does when opened in other ways; if a busy system keeps the fade from finishing within 0.5 seconds, the window is shown fully at once.
 
-此项仅在**窗口过渡动画**开启时生效。关闭**窗口过渡动画**时此项收起，所选值保留，重新开启后恢复。全局快捷键、托盘图标与任务栏监控打开窗口时，始终按**窗口过渡动画**淡入，不受此项影响。
+This setting applies only while **Window transitions** is on. Turning off **Window transitions** collapses this setting while keeping the chosen value, which returns when it is turned back on. The global shortcut, tray icon, and taskbar monitor always fade the window in according to **Window transitions**, regardless of this setting.
 
-## 曲线动画
+## Chart animations
 
-**曲线动画**分为流畅、均衡、省电、关闭四档，也控制图表量程上限和内存组成条的过渡。各档的区别与开销见[曲线动画](../../design/charts.md)。
+**Chart animations** offers four presets—Smooth, Balanced, Power saving, and Off—and also governs scale-ceiling transitions on charts. For differences and overhead across presets, see [Chart animations](../../design/charts.md).
 
-## 硬件加速
+## Hardware acceleration
 
-**硬件加速**开启时由 GPU 绘制界面；关闭后改由 Windows 软件渲染器 WARP 使用 CPU 绘制，包括托盘悬停卡片与快捷面板。切换立即生效，无需重启。未检测到可用 GPU 的电脑始终由 CPU 绘制。
+When **Hardware acceleration** is on, the GPU draws the interface; when off, Windows' WARP software renderer draws the interface on the CPU, including the tray hover card and quick panel. Switching takes effect immediately without restarting. Computers without an available GPU always render on the CPU.
 
-GPU 满载导致界面卡顿，或需为游戏、渲染、训练等任务减少 GPU 占用时，可关闭硬件加速，并按需调低**曲线动画**。软件渲染期间 Windows 仍参与窗口合成，因此仍可能看到少量 GPU 占用。两种模式下，主窗口最小化或隐藏到托盘后都会停止绘制，已开启的桌面监控和任务栏监控继续更新。
+Turn off hardware acceleration (and lower **Chart animations** if needed) if full GPU load causes UI stutter or you want to reduce GPU usage during gaming, rendering, or training workloads. During software rendering, Windows still composites the window to the screen, so small amounts of system GPU activity may remain. In both modes, main-window rendering stops while minimized or hidden in the tray, while active Desktop and Taskbar monitors continue updating.
 
-若驱动为 Argus 启用了 NVIDIA Smooth Motion，Argus 会先在独立进程中测试所选显卡；测试通过时以实色背景继续由该显卡绘制，失败、超时或上次启动在绘制期间异常中断时，临时回退至其他显卡或 CPU 绘制，不改动已保存的设置。
+When the graphics driver enables NVIDIA Smooth Motion for Vigie, Vigie first tests the selected GPU in an isolated child process: if the test passes, that GPU renders with a solid window background; if the test fails, times out, or the previous startup was interrupted abnormally during rendering, Vigie temporarily falls back to another GPU or CPU rendering for that session without altering saved settings.
 
-## 渲染 GPU
+## Rendering GPU
 
-多显卡电脑可通过**渲染 GPU** 指定绘制界面的显卡，切换立即生效。进入设置页或展开列表时会重新枚举当前可用显卡。
+On multi-GPU computers, **Rendering GPU** selects which GPU draws the interface, taking effect immediately. Available GPUs are re-enumerated whenever you enter Settings or expand the dropdown:
 
-各选项的行为如下：
+- **Automatic**: Follows Windows' adapter order and system graphics settings.
+- **Specific GPU**: Pins rendering to the chosen GPU regardless of adapter order changes after sleep/wake or connecting and disconnecting external displays.
 
-- **自动**：跟随 Windows 的适配器顺序与系统图形设置。
-- **指定显卡**：固定使用所选显卡，不受休眠唤醒或外接显示器插拔导致的默认顺序变化影响。
-
-混合显卡笔记本指定集成显卡可避免占用独立显卡；所选显卡已断开或不可用时，列表标注“不可用”并自动换用其他可用显卡。关闭**硬件加速**时此项收起，所选显卡保留，重新开启后恢复。
+On hybrid-graphics laptops, picking the integrated GPU keeps interface rendering off the discrete GPU; if the selected GPU is disconnected or unavailable, the list labels it "(unavailable)" and automatically falls back to another available GPU. While **Hardware acceleration** is off, this setting collapses while preserving the chosen GPU so it resumes once hardware acceleration turns back on.

@@ -66,7 +66,7 @@ fn sender(id: &str) -> Child {
     }
     lowered.unwrap();
 
-    let key = "ARGUS_INSTANCE_TEST_ID";
+    let key = "VIGIE_INSTANCE_TEST_ID";
     let mut variables: Vec<_> = std::env::vars_os()
         .filter(|(name, _)| !name.eq_ignore_ascii_case(key))
         .chain(Some((key.into(), id.into())))
@@ -113,7 +113,7 @@ fn sender(id: &str) -> Child {
 #[test]
 #[ignore = "low-integrity subprocess for lower_integrity_launch_can_forward_to_existing_owner"]
 fn lower_integrity_sender() {
-    let id = std::env::var("ARGUS_INSTANCE_TEST_ID").unwrap();
+    let id = std::env::var("VIGIE_INSTANCE_TEST_ID").unwrap();
     let result = acquire_with_timeout(
         &id,
         &["--hidden".into()],
@@ -138,7 +138,7 @@ fn lower_integrity_launch_can_forward_to_existing_owner() {
         }
     }
     let id = format!(
-        "argus-instance-integrity-{}-{:?}",
+        "vigie-instance-integrity-{}-{:?}",
         std::process::id(),
         std::time::SystemTime::now()
     );

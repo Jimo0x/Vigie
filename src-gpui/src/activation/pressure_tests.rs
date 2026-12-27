@@ -26,7 +26,7 @@ impl Desktop {
         static DESKTOP: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
         let raw = *DESKTOP.get_or_init(|| {
             let name = wide(&format!(
-                "ArgusPressure-{}-{}",
+                "VigiePressure-{}-{}",
                 std::process::id(),
                 unsafe { GetCurrentThreadId() }
             ));
@@ -173,7 +173,7 @@ fn is_above(upper: HWND, lower: HWND) -> bool {
 
 fn window(topmost: bool) -> Window {
     window_of_class(
-        w!("ArgusPressureTestWindow"),
+        w!("VigiePressureTestWindow"),
         if topmost {
             WS_EX_TOPMOST | WS_EX_NOACTIVATE
         } else {
@@ -296,7 +296,7 @@ fn normal_and_previously_pinned_windows_keep_their_placement_policy() {
 
 #[test]
 #[ignore = "creates windows on an inactive desktop"]
-fn deactivation_keeps_the_newly_active_normal_window_above_argus() {
+fn deactivation_keeps_the_newly_active_normal_window_above_vigie() {
     on_desktop(|_| {
         let target = window(false);
         activation::install(target.0);
@@ -343,12 +343,12 @@ fn deactivation_keeps_the_newly_active_normal_window_above_argus() {
 
 #[test]
 #[ignore = "creates windows on an inactive desktop"]
-fn deactivation_to_desktop_hosts_keeps_argus_above_the_desktop() {
+fn deactivation_to_desktop_hosts_keeps_vigie_above_the_desktop() {
     on_desktop(|_| {
         let target = window(false);
         activation::install(target.0);
         let overlay = window_of_class(
-            w!("ArgusPressureTestWindow"),
+            w!("VigiePressureTestWindow"),
             WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_LAYERED | WS_EX_TRANSPARENT,
             HWND_TOPMOST,
         );
@@ -394,15 +394,15 @@ fn deactivation_to_desktop_hosts_keeps_argus_above_the_desktop() {
             assert!(!unsafe { IsIconic(target.0).as_bool() });
             assert!(
                 is_above(target.0, host),
-                "deactivation placed Argus behind the desktop host"
+                "deactivation placed Vigie behind the desktop host"
             );
             assert!(
                 is_above(target.0, other.0),
-                "desktop deactivation dropped Argus below another normal window"
+                "desktop deactivation dropped Vigie below another normal window"
             );
         }
 
-        // Switching to a real normal window still places that window above Argus (#35).
+        // Switching to a real normal window still places that window above Vigie (#35).
         activation::focus(target.0);
         assert!(topmost());
         unsafe {
@@ -523,7 +523,7 @@ fn keeping_on_top_outlasts_deactivation_and_ends_when_turned_off() {
 
 #[test]
 #[ignore = "creates windows on an inactive desktop"]
-fn only_an_ordinary_window_above_covers_argus() {
+fn only_an_ordinary_window_above_covers_vigie() {
     on_desktop(|_| {
         let target = window(false);
         let other = window(false);
@@ -544,7 +544,7 @@ fn only_an_ordinary_window_above_covers_argus() {
             place(other.0, HWND_TOP, 80, SWP_FRAMECHANGED);
         };
         assert!(!activation::cloaked(target.0));
-        // A window opened over Argus, over its middle.
+        // A window opened over Vigie, over its middle.
         place(other.0, HWND_TOP, 80, SET_WINDOW_POS_FLAGS(0));
         assert!(activation::covered(target.0));
         // Beside it, off its middle.

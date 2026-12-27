@@ -6,7 +6,7 @@ $url = "https://downloads.sourceforge.net/project/nsis/NSIS%203/3.13/nsis-3.13-s
 
 function Find-Makensis {
   foreach ($candidate in @(
-    $env:ARGUS_NSIS,
+    $env:VIGIE_NSIS,
     (Join-Path ${env:ProgramFiles(x86)} "NSIS\makensis.exe"),
     (Join-Path $env:ProgramFiles "NSIS\makensis.exe")
   )) {

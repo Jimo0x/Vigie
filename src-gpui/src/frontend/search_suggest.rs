@@ -1,7 +1,7 @@
 //! GitHub-style field and value autocomplete popover anchored beneath the
 //! titlebar search box (`toolbar-search`).
 
-use argus_view_logic::search_filter::{
+use vigie_view_logic::search_filter::{
     CompletionItem, CompletionKind, CompletionSet, SearchScope, apply_completion, completions,
 };
 

@@ -1,115 +1,114 @@
-# 安装与更新
+# Installation and updates
 
-本页说明 Argus 的系统要求、安装版与免安装版的区别，以及下载、安装、更新与卸载的方法和数据的保存位置。
+This page covers system requirements for Vigie, the differences between the installed and portable versions, how to download, install, update, and uninstall Vigie, and where data is stored.
 
-## 系统要求
+## System requirements
 
-Argus 对系统与硬件的要求如下：
+Vigie requires the following system and hardware environment:
 
-- 操作系统：Windows 10 22H2（内部版本 19045）及以上版本，包括 Windows 11；支持 x64 与 ARM64 架构。
-- 图形：支持 DirectX 11 的图形设备与驱动。
+- Operating system: Windows 10 22H2 (build 19045) or later, including Windows 11; supports both x64 and ARM64 architectures.
+- Graphics: DirectX 11–capable graphics device and driver.
 
-各系统版本的功能差异与权限要求见[系统兼容范围](../guide/hardware-data.md#系统兼容范围)。
+See [System compatibility](../guide/hardware-data.md#system-compatibility) for feature differences and permission requirements across Windows versions.
 
-## 选择版本
+## Choosing a version
 
-每个版本提供安装版与免安装版，各有 x64 与 ARM64 两种架构：
+Each release provides an installed version and a portable version, both available for x64 and ARM64:
 
-| 版本 | 文件 | 特点 |
+| Edition | Files | Highlights |
 | --- | --- | --- |
-| 安装版（推荐） | `Argus_<版本>_x64-setup.exe`、`Argus_<版本>_arm64-setup.exe` | 为所有用户安装到 Program Files，支持应用内更新 |
-| 免安装版 | `Argus_<版本>_x64.exe`、`Argus_<版本>_arm64.exe` | 单个程序文件，直接运行 |
+| Installed (recommended) | `Vigie_<version>_x64-setup.exe`, `Vigie_<version>_arm64-setup.exe` | Installs to Program Files for all users and supports in-app updates |
+| Portable | `Vigie_<version>_x64.exe`, `Vigie_<version>_arm64.exe` | Single executable that runs directly |
 
-两种版本共用设置与历史数据，从免安装版改用安装版后无需重新配置。与安装版相比，免安装版缺少以下功能：
+Both editions share the same settings and history data, so switching from the portable version to the installed version requires no reconfiguration. Compared with the installed version, the portable version lacks:
 
-- 应用内更新
-- 开始菜单快捷方式与卸载入口
-- 特权服务与任务管理器替换随版本自动更新
+- In-app updates
+- Start menu shortcut and uninstall entry
+- Automatic updates for the privileged service and Task Manager replacement alongside new releases
 
 > [!WARNING]
-> 免安装版放在标准用户可写的文件夹中时，安装特权服务存在被替换提权的风险。需要特权服务时使用安装版，原因见[免安装版的风险](../guide/settings/permissions.md#免安装版的风险)。
+> Installing the privileged service when the portable executable is placed in a folder writable by standard users introduces a privilege-escalation risk via binary replacement. Use the installed version when you need the privileged service; see [Risks of the portable version](../guide/settings/permissions.md#risks-of-the-portable-version).
 
-## 下载与校验
+## Download and verification
 
-最新稳定版在[官网下载页](https://argustask.com/download/)下载，全部版本在 [GitHub Releases](https://github.com/Ray-lea/Argus/releases) 下载。每个版本附带 `SHA256SUMS.txt`，列出各发布文件的 SHA-256 校验值。
+Download the latest stable release from [GitHub Releases](https://github.com/Jimo0x/Vigie/releases). Every release includes a `SHA256SUMS.txt` file listing the SHA-256 checksums for all published files.
 
-按下载的是 x64 还是 ARM64 安装程序，在 PowerShell 中运行对应的命令计算 SHA-256，再与 `SHA256SUMS.txt` 中的值比较：
+Depending on whether you downloaded the x64 or ARM64 installer, run the corresponding command in PowerShell to compute its SHA-256 hash and compare it with `SHA256SUMS.txt`:
 
 ```powershell tab="x64"
-Get-FileHash .\Argus_<版本>_x64-setup.exe -Algorithm SHA256
+Get-FileHash .\Vigie_<version>_x64-setup.exe -Algorithm SHA256
 ```
 
 ```powershell tab="ARM64"
-Get-FileHash .\Argus_<版本>_arm64-setup.exe -Algorithm SHA256
+Get-FileHash .\Vigie_<version>_arm64-setup.exe -Algorithm SHA256
 ```
 
-## 安装
+## Installing
 
-安装与升级需要管理员授权。按以下步骤安装：
+Installing and upgrading require administrator approval. Follow these steps to install:
 
-1. 运行安装程序，在 Windows 的管理员授权提示中允许。
-2. 在安装页确认安装位置，单击**立即安装**。
-3. 安装完成后，单击**启动 Argus**，或稍后从开始菜单打开。
+1. Run the installer and approve the Windows administrator prompt.
+2. Confirm the install location on the setup page and click **Install**.
+3. Once installation completes, click **Launch Vigie**, or open Vigie later from the Start menu.
 
-已安装旧版本时，安装页显示将从哪个版本升级到哪个版本，按钮为**立即升级**，覆盖安装而不先卸载。已安装更新的版本时无法直接安装较旧的版本，需要先卸载。
+When an older version is already installed, the setup page shows the version upgrade path and changes the button to **Upgrade**, updating in place without uninstalling first. Installing an older version over a newer one is not supported directly; uninstall the newer version first.
 
-新安装时，若所选位置不在本机固定磁盘上，或所在文件夹的权限不安全，安装程序会说明原因，并提供仍然安装或更改位置两种选择。判定规则见[安装位置的权限](../development/release.md#安装位置的权限)。
+During a fresh install, if the chosen location is not on a local fixed drive or the folder permissions are unsafe, Setup explains why and lets you either install anyway or choose another folder. See Install location permissions for the validation rules.
 
-## 更新
+## Updating
 
-安装版通过应用内更新升级到新版本：
+The installed version upgrades through in-app updates:
 
-- 自动检查在启动约 1 分钟后进行一次，此后每天一次，也可在**设置 → 更新**中手动检查。
-- 更新通道分为稳定版与测试版。下载线路为**自动**时，依次尝试 GitHub、Argus 官方镜像与加速代理。
-- 安装包与更新说明分别校验两种签名。安装包必须同时通过 Minisign 和 ML-DSA-65 校验才能安装。
+- Automatic checks run about 1 minute after startup and once per day thereafter; you can also check manually in **Settings → Updates**.
+- Two update channels are available: Stable and Beta. When the download source is set to **Automatic**, Vigie tries GitHub, the official Vigie mirror, and an acceleration proxy in order.
+- Both installers and release metadata are verified by cryptographic signature; packages that fail verification are not installed.
 
-更新的设置与下载线路见[更新](../guide/settings/updates.md)，从旧版本升级时的数据处理见[旧版升级与数据](../guide/settings/updates.md#旧版升级与数据)。
+See [Updates](../guide/settings/updates.md) for update settings and download sources. [Upgrading from older versions and data](../guide/settings/updates.md#upgrading-from-older-versions-and-data) explains which versions support direct upgrades and what data is preserved.
 
-免安装版不能应用内更新，需要从官网或 GitHub 下载新版本，替换原来的程序文件。本机未安装 Argus 时，经任务管理器替换入口打开的是免安装版的副本，同样只提供下载入口。免安装版开启过任务管理器替换时，替换程序文件后直接运行一次新版本并更新特权服务，替换入口才改为打开新版本，见[任务管理器替换的更新与卸载](../guide/settings/task-manager.md#更新与卸载)。
+The portable version does not support in-app updates; download the new version from the website or GitHub and replace the existing executable. When Vigie is not installed on the computer, the Task Manager replacement entry point opens a copy of the portable version, which likewise offers only a download link. If Task Manager replacement was turned on in the portable version, after replacing the executable, run the new version directly once and update the privileged service so the replacement entry point opens the new version; see [Task Manager replacement: Updates and uninstallation](../guide/settings/task-manager.md#updates-and-uninstallation).
 
-## 卸载
+## Uninstalling
 
-安装版通过 Windows 的应用列表卸载。卸载程序的确认页可以选择同时删除应用数据。免安装版没有系统卸载入口，先在 Argus 中清理系统组件，再删除程序文件。
+Uninstall the installed version through the Windows apps list. The uninstaller's confirmation page offers an option to also delete application data. The portable version has no Windows uninstall entry: clean up system components in Vigie first, then delete the executable.
 
 > [!CAUTION]
-> 删除应用数据后无法恢复。需要保留历史记录时，先备份历史文件夹。
+> Deleted application data cannot be recovered. Back up the history folder first if you want to keep your usage history.
 
-关闭内核传感器或卸载 Argus 均不会卸载共享的 PawnIO 驱动；如无其他软件使用，可在 Windows 的应用列表中单独卸载。本机装有 PawnIO 驱动时，安装版的卸载完成页也会说明这一点。未选择自动删除的数据文件夹仍保留在下文所列的位置，可手动删除。
+Turning off kernel sensors or uninstalling Vigie does not uninstall the shared PawnIO driver; if no other software uses it, uninstall it separately from the Windows apps list. When the PawnIO driver is installed on the computer, the installed version's uninstaller completion page also notes this. Data folders not chosen for automatic deletion remain in the locations listed below and can be deleted manually.
 
-### 卸载安装版
+### Uninstalling the installed version
 
-按以下步骤卸载：
+Follow these steps to uninstall:
 
-1. 在 Windows 11 的**设置 → 应用 → 已安装的应用**中，或 Windows 10 的**设置 → 应用 → 应用和功能**中，找到 Argus 并卸载。
-2. 在卸载程序的确认页选择是否同时删除应用数据，然后确认卸载。
+1. Open **Settings → Apps → Installed apps** on Windows 11 (or **Settings → Apps → Apps & features** on Windows 10), find Vigie, and select Uninstall.
+2. On the uninstaller's confirmation page, choose whether to also delete application data, then confirm.
 
-安装了特权服务时，卸载程序还会询问是否一并卸载特权服务；一并卸载时，先恢复系统任务管理器。
+If the privileged service is installed, the uninstaller also asks whether to remove it; removing the service restores Windows Task Manager first.
 
-### 移除免安装版
+### Removing the portable version
 
-免安装版的处理方式取决于开启过的系统组件：
+How to remove the portable version depends on which system components were turned on:
 
-- 未开启特权服务、管理员运行、任务管理器替换与开机自启时，退出后直接删除程序文件即可。
-- 已开启上述任意一项时，请勿直接删除程序文件或 `C:\Program Files\Argus Privileged`。先在免安装版的**设置 → 权限**或**关于**页单击**清理系统组件**，按提示一次完成任务管理器恢复、特权服务卸载、管理员运行计划任务与开机自启的清理（可按需勾选同时删除应用数据；删除后，退出前所做的设置更改不再保存），再退出并删除程序文件。
-- 已误删程序文件且此前开启过任务管理器替换时，可运行 `C:\Program Files\Argus Privileged\argus-taskmgr-recover.exe` 恢复 Windows 任务管理器，或重新下载免安装版在设置中完成清理。
+- If the privileged service, running as administrator, Task Manager replacement, and starting at sign-in are all off, exit Vigie and delete the executable.
+- If any of them is on, do not delete the executable or `C:\Program Files\Vigie Privileged` directly. First click **Clean up system components** under **Settings → Permissions** or on the **About** page of the portable version and follow the prompts to restore Task Manager, uninstall the privileged service, and remove the administrator scheduled task and sign-in startup in one go (optionally also deleting application data), then exit and delete the executable.
+- If you already deleted the executable after turning on Task Manager replacement, run `C:\Program Files\Vigie Privileged\vigie-taskmgr-recover.exe` to restore Windows Task Manager, or download the portable version again and clean up from Settings.
 
-**清理系统组件**的范围如下：
+**Clean up system components** covers the following:
 
-- 任务管理器替换与特权服务作用于整台电脑，由其他账户或安装版启用的也会一并移除。
-- 管理员运行与开机自启只清理当前账户的，其他账户的管理员运行保持不变。
-- 勾选删除应用数据时，删除当前账户的设置、诊断日志与历史记录。历史记录保存在其他位置时，只删除 Argus 在该文件夹中写入的文件；文件夹中还有其他文件时，这些文件与文件夹本身保留。
-- 各项状态检查完成前，向导不提示可直接删除程序文件；有状态无法读取时，开始清理会重新检查并移除仍启用的项。
+- Task Manager replacement and the privileged service apply to the whole computer, so they are removed even if another account or the installed version turned them on.
+- Running as administrator and starting at sign-in are cleaned up only for the current account; other accounts' running as administrator stays unchanged.
+- When you choose to delete application data, the current account's settings, diagnostic logs, and history are deleted. If history is stored in another location, only the files Vigie wrote to that folder are deleted; any other files in the folder, and the folder itself, are kept.
+- Until every item's status has been checked, the wizard does not say the executable can be deleted directly; if some status cannot be read, starting the cleanup checks again and removes the items still turned on.
 
-## 数据的位置
+## Data locations
 
-安装版与免安装版的数据保存在同一组文件夹中：
+Both the installed and portable versions store their data in the same folders:
 
-| 内容 | 位置 |
+| Data | Location |
 | --- | --- |
-| 设置与界面偏好 | `%APPDATA%\dev.argus.taskmanager` |
-| 历史记录 | `%LOCALAPPDATA%\dev.argus.taskmanager\history`，可在设置中更改 |
-| 语言插件 | `%LOCALAPPDATA%\dev.argus.taskmanager\plugins\language` |
-| 数字签名的校验结果 | `%LOCALAPPDATA%\dev.argus.taskmanager\signatures.json` |
-| 诊断日志 | `%LOCALAPPDATA%\dev.argus.taskmanager\logs\diagnostics` |
+| Settings and UI preferences | `%APPDATA%\dev.vigie.taskmanager` |
+| History records | `%LOCALAPPDATA%\dev.vigie.taskmanager\history` (changeable in Settings) |
+| Digital signature verification results | `%LOCALAPPDATA%\dev.vigie.taskmanager\signatures.json` |
+| Diagnostic logs | `%LOCALAPPDATA%\dev.vigie.taskmanager\logs\diagnostics` |
 
-诊断日志可在**关于**页打开所在的文件夹，报告问题时附上相关的日志。
+You can open the diagnostic logs folder from the **About** page and attach the relevant logs when reporting an issue.

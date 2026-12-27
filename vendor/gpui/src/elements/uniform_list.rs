@@ -15,8 +15,8 @@ use std::{cell::RefCell, cmp, ops::Range, rc::Rc};
 
 use super::ListHorizontalSizingBehavior;
 
-#[path = "uniform_list/argus_mirror.rs"]
-mod argus_mirror;
+#[path = "uniform_list/vigie_mirror.rs"]
+mod vigie_mirror;
 
 /// uniform_list provides lazy rendering for a set of items that are of uniform height.
 /// When rendered into a container with overflow-y: hidden and a fixed (or max) height,
@@ -75,7 +75,7 @@ pub struct UniformList {
 pub struct UniformListFrameState {
     items: SmallVec<[AnyElement; 32]>,
     decorations: SmallVec<[AnyElement; 2]>,
-    // Argus patch: whether the list is mirrored as a box (`prepaint`).
+    // Vigie patch: whether the list is mirrored as a box (`prepaint`).
     layout_id: LayoutId,
 }
 
@@ -351,8 +351,8 @@ impl Element for UniformList {
         let mut padding = style
             .padding
             .to_pixels(bounds.size.into(), window.rem_size());
-        // Argus patch: see `argus_mirror`.
-        argus_mirror::mirror_insets(window, frame_state.layout_id, &mut border, &mut padding);
+        // Vigie patch: see `vigie_mirror`.
+        vigie_mirror::mirror_insets(window, frame_state.layout_id, &mut border, &mut padding);
 
         let padded_bounds = Bounds::from_corners(
             bounds.origin + point(border.left + padding.left, border.top + padding.top),
@@ -495,7 +495,7 @@ impl Element for UniformList {
                     };
 
                     let content_mask = ContentMask { bounds };
-                    // Argus patch: the list scrolls (see argus_text_audit).
+                    // Vigie patch: the list scrolls (see vigie_text_audit).
                     let scrolls = point(can_scroll_horizontally, true);
                     window.with_scroll_mask(Some(content_mask), scrolls, |window| {
                         for (mut item, ix) in items.into_iter().zip(visible_range.clone()) {

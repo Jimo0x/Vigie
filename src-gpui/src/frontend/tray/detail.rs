@@ -9,10 +9,10 @@
 //! pointer can go over to it.
 
 use super::*;
-use argus_core::monitors::Reading;
-use argus_view_logic::monitor_projection::{history_of, pair_history};
-use argus_view_logic::reading_card::{self, Device, figure_parts};
-use argus_view_logic::sensor_gap::SensorGap;
+use vigie_core::monitors::Reading;
+use vigie_view_logic::monitor_projection::{history_of, pair_history};
+use vigie_view_logic::reading_card::{self, Device, figure_parts};
+use vigie_view_logic::sensor_gap::SensorGap;
 
 /// How many applications a card lists.
 const LISTED: usize = 5;

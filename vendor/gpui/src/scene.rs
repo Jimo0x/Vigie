@@ -14,16 +14,16 @@ use std::{
     collections::VecDeque, fmt::Debug, iter::Peekable, ops::Range, rc::Rc, slice, time::Duration,
 };
 
-// Argus patches, in files of their own.
-mod argus_hover;
-mod argus_primitives;
-mod argus_transform;
-pub(crate) use argus_hover::{HoverQuad, HoverQuadLink};
-pub use argus_primitives::{OverlayFade, ScrollRegion};
-pub use argus_transform::{LiveTransform, LiveTransformValue, OpacityBand, VisualTransform};
+// Vigie patches, in files of their own.
+mod vigie_hover;
+mod vigie_primitives;
+mod vigie_transform;
+pub(crate) use vigie_hover::{HoverQuad, HoverQuadLink};
+pub use vigie_primitives::{OverlayFade, ScrollRegion};
+pub use vigie_transform::{LiveTransform, LiveTransformValue, OpacityBand, VisualTransform};
 
-mod argus_layers;
-use argus_layers::next_revision;
+mod vigie_layers;
+use vigie_layers::next_revision;
 
 #[expect(missing_docs)]
 pub type DrawOrder = u32;
@@ -1282,7 +1282,7 @@ impl From<SubpixelSprite> for Primitive {
 #[expect(missing_docs)]
 pub struct PolychromeSprite {
     pub order: DrawOrder,
-    /// Argus: an area-filter mode or 0 (the field keeps its name and layout,
+    /// Vigie: an area-filter mode or 0 (the field keeps its name and layout,
     /// so renderers that ignore it treat it as padding).
     pub pad: u32,
     pub tile: AtlasTile,

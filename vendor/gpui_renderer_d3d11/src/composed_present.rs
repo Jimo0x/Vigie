@@ -1,5 +1,5 @@
-//! Argus patch: when a presentation filter modifies retained pixels or
-//! `ARGUS_GPUI_COMPOSED_PRESENT` is set, frames reach the screen
+//! Vigie patch: when a presentation filter modifies retained pixels or
+//! `VIGIE_GPUI_COMPOSED_PRESENT` is set, frames reach the screen
 //! through a DirectComposition bitmap instead of a flip of the swap chain.
 use super::*;
 
@@ -11,13 +11,13 @@ pub(super) struct FlatBitmap {
 }
 
 /// Whether frames reach the screen through a DirectComposition bitmap rather
-/// than by flipping the swap chain (`ARGUS_GPUI_COMPOSED_PRESENT`). The
+/// than by flipping the swap chain (`VIGIE_GPUI_COMPOSED_PRESENT`). The
 /// compositor always draws a bitmap itself; a flip chain it may hand to a
 /// hardware overlay plane, whose blending with what lies behind a translucent
 /// window is the display driver's.
 pub(super) fn composed_present_requested() -> bool {
     static REQUESTED: OnceLock<bool> = OnceLock::new();
-    *REQUESTED.get_or_init(|| std::env::var_os("ARGUS_GPUI_COMPOSED_PRESENT").is_some())
+    *REQUESTED.get_or_init(|| std::env::var_os("VIGIE_GPUI_COMPOSED_PRESENT").is_some())
 }
 
 impl D3D11Renderer {
@@ -48,7 +48,7 @@ impl D3D11Renderer {
         comp.flat = None;
         r.flip_check = FlipCheck::Restore;
         r.present_dirty = None;
-        log::warn!(target: "argus::graphics", "Composed presentation unavailable; restoring each flip buffer");
+        log::warn!(target: "vigie::graphics", "Composed presentation unavailable; restoring each flip buffer");
         Ok(())
     }
 

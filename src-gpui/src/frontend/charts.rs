@@ -15,7 +15,7 @@ pub(in crate::frontend) use rate::{
     RateScale, ceiling as rate_ceiling, label as rate_ceiling_label,
 };
 pub(in crate::frontend) use sprites::release_sparklines;
-pub(super) fn retained(cx: &App) -> [argus_core::diagnostics::memory::Estimate; 2] {
+pub(super) fn retained(cx: &App) -> [vigie_core::diagnostics::memory::Estimate; 2] {
     [sprites::retained_sparks(), raster::retained_rasters(cx)]
 }
 
@@ -1216,7 +1216,7 @@ struct ChartRevision {
     lines: Vec<Line>,
     scale: Option<Scale>,
     interval: u64,
-    language: argus_core::i18n::Revision,
+    language: vigie_core::i18n::Revision,
     mode: motion::Mode,
     paused: bool,
     interactive: bool,
@@ -1906,7 +1906,7 @@ impl Desktop {
             lines: lines.to_vec(),
             scale,
             interval: self.interval,
-            language: argus_core::i18n::revision(),
+            language: vigie_core::i18n::revision(),
             mode: self.charts.clock.borrow().mode,
             paused: self.paused || self.control_paused,
             interactive: look.tooltip,
@@ -2419,7 +2419,7 @@ pub(super) fn series_format(key: &str) -> MetricFormat {
         MetricFormat::Count
     }
 }
-fn series_name(snapshot: Option<&argus_core::Snapshot>, key: &str) -> String {
+fn series_name(snapshot: Option<&vigie_core::Snapshot>, key: &str) -> String {
     let field = key.rsplit('.').next().unwrap_or(key);
     let name = match field {
         "packageCelsius" => "common.resource.temperature",

@@ -20,7 +20,7 @@
 //! too, which then reaches the taskbar's end: there the task buttons and the
 //! tray are each told apart by their classes, all the group's children read
 //! in one call (`Automation::split`). Reading crosses into Explorer, which may be busy,
-//! so it runs on a thread of its own (`argus-taskbar-parts`), only while the
+//! so it runs on a thread of its own (`vigie-taskbar-parts`), only while the
 //! monitor sits on such a taskbar: when asked, then every `EVERY`. A reading
 //! that changed wakes the monitor's thread to lay itself out again. Nothing
 //! is read of a task button: its name and id tell its window and program.
@@ -145,13 +145,13 @@ impl Reader {
         if content != 0 && !self.started && !self.failed {
             let inner = self.inner.clone();
             match std::thread::Builder::new()
-                .name("argus-taskbar-parts".into())
+                .name("vigie-taskbar-parts".into())
                 .spawn(move || run(&inner))
             {
                 Ok(_) => self.started = true,
                 Err(_) => {
                     self.failed = true;
-                    argus_core::diagnostics::warn("taskbar parts", "thread could not start");
+                    vigie_core::diagnostics::warn("taskbar parts", "thread could not start");
                 }
             }
         }
@@ -189,7 +189,7 @@ fn run(inner: &Inner) {
     let initialized = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }.is_ok();
     let automation = Automation::new();
     if automation.is_none() {
-        argus_core::diagnostics::warn("taskbar parts", "UI Automation unavailable");
+        vigie_core::diagnostics::warn("taskbar parts", "UI Automation unavailable");
     }
     let mut found = None;
     let mut ask = inner.ask.lock().unwrap();
@@ -199,7 +199,7 @@ fn run(inner: &Inner) {
         }
         let Some(automation) = automation
             .as_ref()
-            .filter(|_| ask.content != 0 && argus_core::standby::active().is_some())
+            .filter(|_| ask.content != 0 && vigie_core::standby::active().is_some())
         else {
             found = None;
             *inner.read.lock().unwrap() = None;
@@ -758,7 +758,7 @@ mod tests {
         assert_eq!(at_start(bar, [2560, 700, 2608, 748]), None);
     }
 
-    /// Reads this desktop's taskbars (`ARGUS_TASKBAR_PARTS=<readings>`):
+    /// Reads this desktop's taskbars (`VIGIE_TASKBAR_PARTS=<readings>`):
     /// how long a search and a reading take and what they found, for a
     /// look at a taskbar the tests cannot stand in for. Only reads.
     #[test]
@@ -770,7 +770,7 @@ mod tests {
         use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
         use windows::Win32::UI::WindowsAndMessaging::{FindWindowExW, GetWindowRect};
         use windows::core::{PCWSTR, w};
-        let Some(count) = std::env::var("ARGUS_TASKBAR_PARTS")
+        let Some(count) = std::env::var("VIGIE_TASKBAR_PARTS")
             .ok()
             .and_then(|count| count.parse::<u32>().ok())
         else {

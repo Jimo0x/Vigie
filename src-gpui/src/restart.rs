@@ -155,13 +155,13 @@ fn wait_for_exit(previous: Predecessor, timeout: Duration) -> bool {
     }
 }
 
-/// Spawns the replacement Argus process with the current privilege level and
+/// Spawns the replacement Vigie process with the current privilege level and
 /// requests a clean shutdown (`app.exit(0)`) once the child starts.
 pub fn relaunch(app: &Host) -> std::io::Result<()> {
     let exe = std::env::current_exe().inspect_err(|error| {
-        argus_core::diagnostics::warn(
+        vigie_core::diagnostics::warn(
             "resolve executable for restart",
-            argus_core::diagnostics::io(error),
+            vigie_core::diagnostics::io(error),
         );
     })?;
     let (test, identifier) = match LAUNCH_IDENTITY.get() {
@@ -186,9 +186,9 @@ pub fn relaunch(app: &Host) -> std::io::Result<()> {
         .spawn()
         .map(|_| ())
         .inspect_err(|error| {
-            argus_core::diagnostics::warn(
+            vigie_core::diagnostics::warn(
                 "spawn restarted process",
-                argus_core::diagnostics::io(error),
+                vigie_core::diagnostics::io(error),
             );
         })?;
     app.exit(0);
@@ -212,8 +212,8 @@ mod tests {
         assert_eq!(
             restart_args(
                 false,
-                "dev.argus.taskmanager",
-                "dev.argus.taskmanager",
+                "dev.vigie.taskmanager",
+                "dev.vigie.taskmanager",
                 false,
                 pid(4242)
             ),
@@ -222,8 +222,8 @@ mod tests {
         assert_eq!(
             restart_args(
                 false,
-                "dev.argus.taskmanager.custom",
-                "dev.argus.taskmanager",
+                "dev.vigie.taskmanager.custom",
+                "dev.vigie.taskmanager",
                 true,
                 Predecessor {
                     pid: 99,
@@ -232,7 +232,7 @@ mod tests {
             ),
             vec![
                 "--identifier",
-                "dev.argus.taskmanager.custom",
+                "dev.vigie.taskmanager.custom",
                 "--hidden",
                 AFTER_EXIT_ARG,
                 "99",
@@ -242,15 +242,15 @@ mod tests {
         assert_eq!(
             restart_args(
                 true,
-                "dev.argus.taskmanager.test.transfer",
-                "dev.argus.taskmanager",
+                "dev.vigie.taskmanager.test.transfer",
+                "dev.vigie.taskmanager",
                 false,
                 pid(1234)
             ),
             vec![
                 "--test",
                 "--identifier",
-                "dev.argus.taskmanager.test.transfer",
+                "dev.vigie.taskmanager.test.transfer",
                 AFTER_EXIT_ARG,
                 "1234"
             ]
@@ -261,11 +261,11 @@ mod tests {
     fn parse_after_exit_reads_valid_pid_and_ignores_missing_or_malformed_values() {
         let vec_str = |items: &[&str]| items.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>();
         assert_eq!(
-            parse_after_exit(&vec_str(&["argus.exe", "--after-exit", "7890"])),
+            parse_after_exit(&vec_str(&["vigie.exe", "--after-exit", "7890"])),
             Some(pid(7890)),
             "a version before the creation time was passed"
         );
-        let both = ["argus.exe", "--after-exit", "7890", "133000000000000000"];
+        let both = ["vigie.exe", "--after-exit", "7890", "133000000000000000"];
         assert_eq!(
             parse_after_exit(&vec_str(&both)),
             Some(Predecessor {
@@ -274,19 +274,19 @@ mod tests {
             })
         );
         assert_eq!(
-            parse_after_exit(&vec_str(&["argus.exe", "--after-exit", "7890", "--hidden"])),
+            parse_after_exit(&vec_str(&["vigie.exe", "--after-exit", "7890", "--hidden"])),
             Some(pid(7890))
         );
         assert!(has_after_exit(&vec_str(&[
-            "argus.exe",
+            "vigie.exe",
             "--after-exit",
             "7890"
         ])));
         for invalid in [
-            &["argus.exe"][..],
-            &["argus.exe", "--after-exit"][..],
-            &["argus.exe", "--after-exit", "0"][..],
-            &["argus.exe", "--after-exit", "abc"][..],
+            &["vigie.exe"][..],
+            &["vigie.exe", "--after-exit"][..],
+            &["vigie.exe", "--after-exit", "0"][..],
+            &["vigie.exe", "--after-exit", "abc"][..],
         ] {
             assert_eq!(parse_after_exit(&vec_str(invalid)), None);
         }

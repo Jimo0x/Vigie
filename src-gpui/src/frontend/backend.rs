@@ -71,7 +71,7 @@ pub(in crate::frontend) fn polled(command: &str) -> bool {
 }
 
 impl Desktop {
-    /// Argus acts with administrator rights: elevated itself, or through a
+    /// Vigie acts with administrator rights: elevated itself, or through a
     /// running privileged service authorized for this account.
     pub(in crate::frontend) fn privileged(&self) -> bool {
         let service = self.held.privilege.get();
@@ -247,7 +247,7 @@ impl Desktop {
             Quit::Leave => {
                 // Monitor changes wait on their own, merged.
                 let monitors = self.monitor_changes_waiting();
-                argus_core::diagnostics::warn(
+                vigie_core::diagnostics::warn(
                     "quit before settings were saved",
                     format!(
                         "in_flight={in_flight}; waiting={waiting}; monitor_changes_waiting={monitors}"
@@ -329,7 +329,7 @@ impl Desktop {
         }
         match result {
             Ok(AppReply::Services(list)) => {
-                let list: Vec<Arc<argus_core::services::ServiceInfo>> =
+                let list: Vec<Arc<vigie_core::services::ServiceInfo>> =
                     list.into_iter().map(Arc::new).collect();
                 if !self.set_services(list) {
                     return;
@@ -337,7 +337,7 @@ impl Desktop {
                 self.rebuild_rows(self.holds_order(), cx);
             }
             Ok(AppReply::Startup(list)) => {
-                let list: Vec<Arc<argus_core::startup::StartupItem>> =
+                let list: Vec<Arc<vigie_core::startup::StartupItem>> =
                     list.into_iter().map(Arc::new).collect();
                 if !self.set_startup(list) {
                     return;
@@ -347,7 +347,7 @@ impl Desktop {
             Ok(AppReply::Connections(list)) => {
                 // The rows are built off the UI thread from the shared list
                 // and installed when ready; an identical read changes nothing.
-                let list: Vec<Arc<argus_core::connections::Connection>> =
+                let list: Vec<Arc<vigie_core::connections::Connection>> =
                     list.into_iter().map(Arc::new).collect();
                 if self.set_connections(list) {
                     self.refresh_connections(cx);
@@ -575,7 +575,7 @@ impl Desktop {
             {
                 self.snapshot_pending = true;
                 let epoch = self.process.rows_epoch;
-                let language = argus_core::i18n::revision();
+                let language = vigie_core::i18n::revision();
                 let processes =
                     self.nav.page == Page::Processes && !self.defer_process_rows(window);
                 // The list the column widths measure, now and then.
@@ -645,7 +645,7 @@ impl Desktop {
                         this.snapshot_pending = false;
                         this.work.background_group_us += group_us;
                         let (rows, open) = if epoch == this.process.rows_epoch
-                            && language == argus_core::i18n::revision()
+                            && language == vigie_core::i18n::revision()
                         {
                             (rows, open)
                         } else {
@@ -702,7 +702,7 @@ impl Desktop {
     }
     pub(in crate::frontend) fn accept_snapshot(
         &mut self,
-        snapshot: Arc<argus_core::Snapshot>,
+        snapshot: Arc<vigie_core::Snapshot>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -768,7 +768,7 @@ impl Desktop {
     }
     fn accept_snapshot_prepared(
         &mut self,
-        snapshot: Arc<argus_core::Snapshot>,
+        snapshot: Arc<vigie_core::Snapshot>,
         leaks: super::leaks::LeakAnnotations,
         rows: Option<model::ProcessListing>,
         open: Option<tables::WidthRows>,
@@ -1065,7 +1065,7 @@ impl Desktop {
             return notice;
         }
         match failure_texts::process_failure(command) {
-            Some(key) if failure_texts::names_what_failed(error) => argus_core::i18n::format(
+            Some(key) if failure_texts::names_what_failed(error) => vigie_core::i18n::format(
                 key,
                 &[
                     ("name", &self.process_name(pid, meta)),
@@ -1099,7 +1099,7 @@ impl Desktop {
 
     /// Why a request failed, for the notices that say what failed themselves
     /// (`actions.<action>.failed` and the like): Windows's or the host's
-    /// words, or a text of Argus's own for the cause.
+    /// words, or a text of Vigie's own for the cause.
     pub(in crate::frontend) fn action_cause(
         &self,
         command: &str,
@@ -1108,7 +1108,7 @@ impl Desktop {
         error: &HostActionError,
     ) -> String {
         // A deletion says what it could not delete and why, in Windows's own
-        // words where no text of Argus's tells the cause.
+        // words where no text of Vigie's tells the cause.
         let deleting = match command {
             "delete_service" => Some("services.delete"),
             "delete_startup_item" => Some("startup.delete"),
@@ -1123,7 +1123,7 @@ impl Desktop {
                 kind
             };
             let key = format!("{texts}.error.{told}");
-            let message = argus_core::i18n::format(&key, &[("name", &name)]);
+            let message = vigie_core::i18n::format(&key, &[("name", &name)]);
             if message != key {
                 return message;
             }
@@ -1132,7 +1132,7 @@ impl Desktop {
                 .unwrap_or(std::borrow::Cow::Borrowed(kind))
                 .trim()
                 .to_owned();
-            return argus_core::i18n::format(
+            return vigie_core::i18n::format(
                 &format!("{texts}.error.generic"),
                 &[("name", &name), ("error", &reason)],
             );
@@ -1146,7 +1146,7 @@ impl Desktop {
             // The cause in Windows's or the host's words.
             if let Some(key) = service_failure {
                 let message = message.trim();
-                return argus_core::i18n::format(
+                return vigie_core::i18n::format(
                     key,
                     &[("name", &service_name(meta)), ("error", &message)],
                 );
@@ -1154,11 +1154,11 @@ impl Desktop {
             return message.into_owned();
         }
         let kind = error.kind();
-        // A cause of Argus's own, worded not to repeat the operation.
+        // A cause of Vigie's own, worded not to repeat the operation.
         if let Some(key) = service_failure
             && let Some(text) = failure_texts::service_cause(kind)
         {
-            return argus_core::i18n::format(
+            return vigie_core::i18n::format(
                 key,
                 &[("name", &service_name(meta)), ("error", &text)],
             );
@@ -1169,12 +1169,12 @@ impl Desktop {
             let value = serde_json::to_value(err).unwrap_or(Value::Null);
             let shortcut = text(&value, "shortcut");
             let issue = text(&value, "issue");
-            let reason = argus_core::i18n::format(
+            let reason = vigie_core::i18n::format(
                 &format!("settings.hotkey.issue.{issue}"),
                 &[("shortcut", &shortcut), ("key", &shortcut)],
             );
             let key = format!("settings.hotkey.error.{kind}");
-            let message = argus_core::i18n::format(
+            let message = vigie_core::i18n::format(
                 &key,
                 &[
                     ("shortcut", &shortcut),
@@ -1215,16 +1215,16 @@ impl Desktop {
                 kind
             };
             let key = format!("{group}.{told}");
-            let result = argus_core::i18n::format(&key, &[("name", &name)]);
+            let result = vigie_core::i18n::format(&key, &[("name", &name)]);
             if result != key {
                 return result;
             }
         }
-        // No text of Argus's tells this cause (a failure Windows gave no
+        // No text of Vigie's tells this cause (a failure Windows gave no
         // code for, say): what failed, where the notice names it.
         let unexplained = tr!("app.unexplained");
         if let Some(key) = service_failure {
-            return argus_core::i18n::format(key, &[("name", &name), ("error", &unexplained)]);
+            return vigie_core::i18n::format(key, &[("name", &name), ("error", &unexplained)]);
         }
         // `action_error` names what failed before it.
         if failure_texts::process_failure(command)
@@ -1236,7 +1236,7 @@ impl Desktop {
         match failure_texts::own_error_texts(command) {
             // Shown alone (`single_error` without a cause in other words).
             Some(group @ ("dump" | "debug")) => {
-                return argus_core::i18n::format(
+                return vigie_core::i18n::format(
                     &format!("actions.{group}.failed"),
                     &[("name", &name), ("error", &unexplained)],
                 );
@@ -1273,7 +1273,7 @@ impl Desktop {
             cx.background_executor()
                 .spawn(async move {
                     if let Some(cutoff) = index_cutoff {
-                        argus_core::history::release_indexes_before(cutoff);
+                        vigie_core::history::release_indexes_before(cutoff);
                     }
                     crate::memory_pressure::decommit_unused_heaps();
                 })
@@ -2008,7 +2008,7 @@ impl Desktop {
                 .map(|row| {
                     row.section
                         .is_none()
-                        .then(|| argus_view_logic::type_ahead::initial(&row.title))
+                        .then(|| vigie_view_logic::type_ahead::initial(&row.title))
                         .flatten()
                 })
                 .collect::<Vec<_>>();
@@ -2018,7 +2018,7 @@ impl Desktop {
                 .get(&self.nav.page)
                 .and_then(|key| self.process.rows.iter().position(|r| &r.key == key));
             if let Some(index) =
-                argus_view_logic::type_ahead::next_match(&initials, selected, typed)
+                vigie_view_logic::type_ahead::next_match(&initials, selected, typed)
             {
                 let key = self.process.rows[index].key.clone();
                 self.act(FrontendAction::Select(key.clone()), window, cx);
@@ -2136,7 +2136,7 @@ impl Desktop {
     /// Ctrl+F and `/`: focuses the active page's search box (switching to the
     /// process page when the active page does not draw one) and selects its text.
     fn focus_page_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        use argus_view_logic::page::SearchTarget;
+        use vigie_view_logic::page::SearchTarget;
         match self.nav.page.search_target(self.history_has_search()) {
             SearchTarget::TitleBar => {
                 Self::focus_search_input(&self.process.search.clone(), window, cx);
@@ -2171,7 +2171,7 @@ impl Desktop {
                     pid: owner.pid,
                     create_time: owner.create_time.0,
                     window: shown.handle,
-                    action: argus_core::app_windows::WindowAction::BringToFront,
+                    action: vigie_core::app_windows::WindowAction::BringToFront,
                     name: Some(row.title.clone()),
                 };
                 self.act(FrontendAction::Invoke(command), window, cx);
@@ -2269,7 +2269,7 @@ impl Desktop {
         &self,
         pid: u64,
         create_time: Option<i64>,
-    ) -> Option<argus_core::ProcessRow> {
+    ) -> Option<vigie_core::ProcessRow> {
         let pid = u32::try_from(pid).ok()?;
         self.snapshot
             .as_deref()?
@@ -2336,7 +2336,7 @@ impl Desktop {
 /// The text a startup entry's `kind` of failure is told with. Task Scheduler
 /// refuses a scheduled task by the task's own security settings, not a file's
 /// or a registry key's. Those may refuse administrators too, so the text
-/// suggests running as administrator only while Argus does not
+/// suggests running as administrator only while Vigie does not
 /// (`scheduled_task`: the request's ID named a task).
 fn startup_failure_kind(scheduled_task: bool, elevated: bool, kind: &'static str) -> &'static str {
     match kind {
@@ -2362,11 +2362,11 @@ mod navigation_tests {
 mod startup_failure_tests {
     use super::startup_failure_kind;
     use crate::app_command::RequestMeta;
-    use argus_core::i18n::{Locale, text_in};
+    use vigie_core::i18n::{Locale, text_in};
 
     #[test]
     fn a_scheduled_task_refused_is_told_by_its_own_permissions() {
-        // Not elevated, Argus may suggest running as administrator; elevated,
+        // Not elevated, Vigie may suggest running as administrator; elevated,
         // the refusal stands whatever the rights.
         assert_eq!(
             startup_failure_kind(true, false, "accessDenied"),

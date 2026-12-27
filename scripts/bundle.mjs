@@ -25,11 +25,11 @@ export function validateBuildInfo(info, version) {
   return info;
 }
 function readBuildInfo(binary, version) {
-  const identifier = `dev.argus.taskmanager.test.bundle-info-${process.pid}`;
+  const identifier = `dev.vigie.taskmanager.test.bundle-info-${process.pid}`;
   try {
     // An older executable that does not recognize the query stays hidden in
     // an isolated profile until the timeout; it cannot activate the installed app.
-    const result = spawnSync(binary, ["--argus-build-info", "--hidden", "--test", "--identifier", identifier], { encoding: "utf8", windowsHide: true, timeout: 10000 });
+    const result = spawnSync(binary, ["--vigie-build-info", "--hidden", "--test", "--identifier", identifier], { encoding: "utf8", windowsHide: true, timeout: 10000 });
     if (result.error) throw result.error;
     if (result.status !== 0) throw Error(`Executable build information failed (${result.status})`);
     return validateBuildInfo(JSON.parse(result.stdout), version);
@@ -39,13 +39,13 @@ function readBuildInfo(binary, version) {
 }
 export function findNsis() {
   const candidates = [
-    process.env.ARGUS_NSIS,
+    process.env.VIGIE_NSIS,
     process.env.NSISDIR && join(process.env.NSISDIR, "makensis.exe"),
     join(process.env["ProgramFiles(x86)"] ?? "C:/Program Files (x86)", "NSIS/makensis.exe"),
     join(process.env.ProgramFiles ?? "C:/Program Files", "NSIS/makensis.exe"),
   ].filter(Boolean);
   const compiler = candidates.find(existsSync);
-  if (!compiler) throw Error("NSIS 3.13 is required; install NSIS or set ARGUS_NSIS to makensis.exe.");
+  if (!compiler) throw Error("NSIS 3.13 is required; install NSIS or set VIGIE_NSIS to makensis.exe.");
   return compiler;
 }
 const escape = (value) =>
@@ -67,7 +67,7 @@ export function renderInstaller(metadata, paths) {
     sidebar_image: "",
     header_image: "",
     uninstaller_header_image: "",
-    main_binary_name: "argus",
+    main_binary_name: "vigie",
     main_binary_path: paths.binary,
     bundle_id: metadata.identifier,
     copyright: metadata.copyright,
@@ -125,7 +125,7 @@ export function bundle(argv = process.argv.slice(2)) {
   const version = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version;
   if (version !== metadata.version) throw Error("Application version metadata differs");
   const profileDir = target.cross ? join(root, "target", target.rustTarget, "release") : join(root, "target/release");
-  const binary = join(profileDir, "argus.exe");
+  const binary = join(profileDir, "vigie.exe");
   const image = readFileSync(binary);
   verifyPeArchitecture(image, target.arch);
   verifyReleaseLinker(image);

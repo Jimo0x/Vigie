@@ -13,7 +13,7 @@ pub(in crate::frontend) struct NativeTable {
     pub(super) font_size: Pixels,
     /// The families in use when the widths were measured (`theme::font_epoch`).
     pub(super) font_epoch: u32,
-    pub(super) language: argus_core::i18n::Revision,
+    pub(super) language: vigie_core::i18n::Revision,
     pub(super) byte_unit: ByteUnit,
     pub(super) bits: bool,
     pub(super) scope: (String, String),
@@ -55,9 +55,9 @@ pub(in crate::frontend) struct NativeTable {
     /// How many rows the list was last laid out with: a page key glides by
     /// that layout's rows (`paging`).
     pub(super) laid_rows: usize,
-    /// The view that draws the rows Argus draws (`body::TableBody`).
+    /// The view that draws the rows Vigie draws (`body::TableBody`).
     pub(super) body: Option<Entity<body::TableBody>>,
-    /// Whether Argus draws this frame's rows (`body`), settled by the frame
+    /// Whether Vigie draws this frame's rows (`body`), settled by the frame
     /// before the table renders; the component's table then has none.
     pub(super) own_rows: bool,
     /// The row the table selected last, which the keys go on from (`body`).
@@ -137,7 +137,7 @@ impl NativeTable {
             process_columns: columns::Preferences::default(),
             font_size: px(0.),
             font_epoch: 0,
-            language: argus_core::i18n::revision(),
+            language: vigie_core::i18n::revision(),
             byte_unit: ByteUnit::current(),
             bits: false,
             scope: (String::new(), String::new()),
@@ -227,7 +227,7 @@ impl TableDelegate for NativeTable {
     fn columns_count(&self, _cx: &App) -> usize {
         self.columns.len()
     }
-    /// None while Argus draws the rows: the component then shows the body
+    /// None while Vigie draws the rows: the component then shows the body
     /// in their place (`render_empty`).
     fn rows_count(&self, _cx: &App) -> usize {
         if self.own_rows { 0 } else { self.rows.len() }
@@ -293,7 +293,7 @@ impl TableDelegate for NativeTable {
     ) -> Stateful<Div> {
         // The rows render after the header, laid out where the list scrolled
         // to this frame: the first one settles which reports its hints. The
-        // rows Argus draws do this themselves, in frames of their own too
+        // rows Vigie draws do this themselves, in frames of their own too
         // (`body`).
         let own_body = self.own_rows && !self.rows.is_empty();
         if !own_body {
@@ -425,7 +425,7 @@ impl TableDelegate for NativeTable {
         _window: &mut Window,
         cx: &mut Context<TableState<Self>>,
     ) -> impl IntoElement {
-        // The rows Argus draws, where the component has none of its own.
+        // The rows Vigie draws, where the component has none of its own.
         if self.own_rows
             && !self.rows.is_empty()
             && let Some(body) = &self.body
@@ -493,7 +493,7 @@ impl TableDelegate for NativeTable {
                                                 // "Show all and clear filters".
                                                 if this.nav.page == Page::Processes {
                                                     this.prefs.set(
-                                                        argus_view_logic::featured::ONLY,
+                                                        vigie_view_logic::featured::ONLY,
                                                         false,
                                                     );
                                                 }
@@ -780,7 +780,7 @@ impl TableDelegate for NativeTable {
     ) -> impl IntoElement {
         let content = self.td_content(row_index, column, window, cx);
         let key = self.fields.get(column).map(|field| field.key);
-        // The row menu offers to copy the cell under the pointer. Rows Argus
+        // The row menu offers to copy the cell under the pointer. Rows Vigie
         // draws note it themselves (`body`); here the cell does, before the
         // row's own right press opens the menu.
         div()
@@ -832,7 +832,7 @@ impl TableDelegate for NativeTable {
             })
             .unwrap_or_default();
         // Rows picked together show selected as the selected one does. Rows
-        // Argus draws take the fill with the selection (`body::row`); the
+        // Vigie draws take the fill with the selection (`body::row`); the
         // component's own rows only fill the row it has selected.
         let picked = self.picked.contains(&index);
         let selected = selected || picked;

@@ -32,9 +32,9 @@ pub(super) enum TipList {
 #[derive(Clone)]
 pub(super) enum TipAnswer {
     /// The frame of a moment.
-    Frame(Rc<argus_core::history::HistoryFrame>),
+    Frame(Rc<vigie_core::history::HistoryFrame>),
     /// The range table over a bucket.
-    Table(Rc<argus_core::history::HistoryTable>),
+    Table(Rc<vigie_core::history::HistoryTable>),
     /// No frame is recorded there.
     Nothing,
 }
@@ -573,8 +573,8 @@ mod tests {
     use super::super::readings::{Channel, catalogue, watch_catalogue};
     use super::{TipAnswer, TipList, cadence_ms, table};
     use crate::frontend::theme::Palette;
-    use argus_core::history::{FrameProcess, HistoryFrame, HistoryTable, TableProcess};
     use std::rc::Rc;
+    use vigie_core::history::{FrameProcess, HistoryFrame, HistoryTable, TableProcess};
 
     #[test]
     fn only_matching_process_metrics_get_a_tooltip_list() {

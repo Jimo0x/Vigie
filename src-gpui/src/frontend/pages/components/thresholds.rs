@@ -10,9 +10,9 @@ use crate::frontend::monitors::{
 use crate::frontend::pages::settings::BODY_INDENT;
 use crate::frontend::widgets::ButtonExt;
 use crate::settings::{LIMIT_HOLDS, Limit, ThresholdsPatch};
-use argus_view_logic::heat::{GPU_HOT, HIGH, LOW_BATTERY};
-use argus_view_logic::units::{ByteUnit, MEGA};
 use gpui_kit::base::ElementExt;
+use vigie_view_logic::heat::{GPU_HOT, HIGH, LOW_BATTERY};
+use vigie_view_logic::units::{ByteUnit, MEGA};
 
 /// The columns' widths beside the reading's name, a limit's box and what
 /// comes before it (a check box, a "≤").
@@ -388,7 +388,7 @@ impl Desktop {
         let snap = self.snapshot.as_deref()?;
         match metric {
             Metric::CpuPower => {
-                use argus_core::hardware::CpuMetricKind;
+                use vigie_core::hardware::CpuMetricKind;
                 let sensors = snap.hardware.cpu_sensors.as_ref()?;
                 sensors
                     .metrics
@@ -403,7 +403,7 @@ impl Desktop {
                     .map(|m| f64::from(m.value))
                     .filter(|w| w.is_finite() && *w > 0.)
             }
-            Metric::GpuPower => argus_view_logic::monitor_projection::main_gpu(&snap.hardware)
+            Metric::GpuPower => vigie_view_logic::monitor_projection::main_gpu(&snap.hardware)
                 .and_then(|g| g.board_power_limit)
                 .map(f64::from)
                 .filter(|w| w.is_finite() && *w > 0.),
@@ -922,7 +922,7 @@ impl Desktop {
             .map(|seconds| match seconds {
                 0 => label("components.thresholds.atOnce"),
                 seconds => {
-                    argus_core::tr!("components.thresholds.seconds", seconds = *seconds).to_string()
+                    vigie_core::tr!("components.thresholds.seconds", seconds = *seconds).to_string()
                 }
             })
             .collect::<Vec<_>>();

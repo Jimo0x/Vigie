@@ -1,5 +1,5 @@
 [package]
-name = "argus-window-probe"
+name = "vigie-window-probe"
 version.workspace = true
 edition.workspace = true
 publish = false

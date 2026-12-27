@@ -1,7 +1,5 @@
 //! Main-window notifications. Report power transitions even without diagnostics.
 use super::{Event, notify};
-use argus_app::sampler::WindowState;
-use argus_view_logic::page::Page;
 use std::{
     cell::Cell,
     sync::{
@@ -9,6 +7,8 @@ use std::{
         atomic::{AtomicBool, AtomicU8, AtomicUsize, Ordering::Relaxed},
     },
 };
+use vigie_app::sampler::WindowState;
+use vigie_view_logic::page::Page;
 use windows::{
     Win32::{
         Foundation::{HANDLE, HWND, LPARAM, WPARAM},
@@ -65,12 +65,12 @@ fn desktop_unseen(lock: u8, display: u8, session: u8) -> bool {
 fn sync() -> Option<bool> {
     let display = DISPLAY.load(Relaxed);
     let session = match SESSION.load(Relaxed) {
-        // No event has come since Argus started in this session. Ask Windows
+        // No event has come since Vigie started in this session. Ask Windows
         // only when it matters, which spares most starts the query.
         0 if display == DISPLAY_OFF => query_session().1,
         known => known,
     };
-    // Whoever tests Argus looks through the probe, not at the display: a test
+    // Whoever tests Vigie looks through the probe, not at the display: a test
     // instance leaves this state out as it does the system's pointer.
     if !gpui_kit::gpui::windows_system_pointer_ignored() {
         gpui_windows::set_desktop_unseen(desktop_unseen(LOCK.load(Relaxed), display, session));
@@ -92,7 +92,7 @@ fn sync_sampling(display: u8, session: u8) -> Option<bool> {
         unsafe { GetPwrCapabilities(&mut caps) != 0 && caps.AoAc != 0 }
     });
     let paused = pause_sampling(POWER.load(Relaxed) != 0, display, modern, session);
-    argus_core::standby::set_paused(paused).then_some(paused)
+    vigie_core::standby::set_paused(paused).then_some(paused)
 }
 
 thread_local! {
@@ -143,10 +143,10 @@ fn register_display(hwnd: HWND) -> windows::core::Result<HPOWERNOTIFY> {
 fn registration_failure(event: &'static str, error: &windows::core::Error) {
     use windows::Win32::Foundation::WIN32_ERROR;
     let code = WIN32_ERROR::from_error(error).map_or(error.code().0 as u32, |code| code.0);
-    argus_core::diagnostics::warn(event, argus_core::diagnostics::code(code));
+    vigie_core::diagnostics::warn(event, vigie_core::diagnostics::code(code));
 }
 
-/// Registers while the window may still be hidden: Argus often starts in the
+/// Registers while the window may still be hidden: Vigie often starts in the
 /// tray, and the screen can be locked long before the window is first shown.
 /// Both registrations together cost about 0.4 ms once, at window setup.
 pub(crate) fn follow(hwnd: HWND, state: WindowState) {
@@ -266,7 +266,7 @@ pub(crate) fn message(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> Option<bool
             DISPLAY.store(0, Relaxed);
             POWER.store(0, Relaxed);
             gpui_windows::set_desktop_unseen(false);
-            return argus_core::standby::set_paused(false).then_some(false);
+            return vigie_core::standby::set_paused(false).then_some(false);
         }
         _ => return None,
     };
@@ -429,7 +429,7 @@ mod tests {
         use std::os::windows::process::CommandExt;
         use windows::Win32::System::Threading::CREATE_NO_WINDOW;
 
-        const CHILD: &str = "ARGUS_TEST_SESSION_STATE_CHILD";
+        const CHILD: &str = "VIGIE_TEST_SESSION_STATE_CHILD";
         if std::env::var_os(CHILD).is_some() {
             return true;
         }
@@ -532,7 +532,7 @@ mod tests {
             LPARAM(0),
         );
         assert!(!unseen());
-        assert!(argus_core::standby::active().is_some());
+        assert!(vigie_core::standby::active().is_some());
 
         // A test instance follows its own control instead.
         gpui_kit::gpui::set_windows_system_pointer_ignored(true);
@@ -549,7 +549,7 @@ mod tests {
         }
         super::MODERN.set(true).unwrap();
 
-        // Before any session event, Windows says where Argus started.
+        // Before any session event, Windows says where Vigie started.
         let started = super::query_session().1;
         assert_eq!(display(0), (started != super::REMOTE).then_some(true));
         display(1);
@@ -571,7 +571,7 @@ mod tests {
         assert_eq!(session(WTS_REMOTE_CONNECT), Some(false));
         assert_eq!(session(WTS_REMOTE_DISCONNECT), Some(true));
         assert_eq!(display(1), Some(false));
-        assert!(argus_core::standby::active().is_some());
+        assert!(vigie_core::standby::active().is_some());
     }
 
     #[test]

@@ -10,7 +10,7 @@ use super::blocks::{
 };
 use super::*;
 use crate::settings::DeskColumns;
-use argus_view_logic::desk_blocks::{Block, Cell as Value};
+use vigie_view_logic::desk_blocks::{Block, Cell as Value};
 
 /// A line's height, and around the lines.
 const LINE: f32 = 22.;

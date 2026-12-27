@@ -27,14 +27,14 @@ use super::Desktop;
 use super::answers::Answer;
 use super::held::{GivenPoints, GivenTable};
 use crate::app_command::AppReply;
-use argus_app::commands::{AppInfo, HistoryUsageView};
-use argus_app::config::{BuildKind, build_kind};
-use argus_core::connections::Connection;
-use argus_core::history::{
+use vigie_app::commands::{AppInfo, HistoryUsageView};
+use vigie_app::config::{BuildKind, build_kind};
+use vigie_core::connections::Connection;
+use vigie_core::history::{
     HistoryChannel, HistoryEvents, HistoryFrame, HistorySeries, HistoryTable,
 };
-use argus_core::services::ServiceInfo;
-use argus_core::startup::StartupItem;
+use vigie_core::services::ServiceInfo;
+use vigie_core::startup::StartupItem;
 
 /// Why an entry was not taken.
 #[derive(Debug, PartialEq)]
@@ -170,7 +170,7 @@ struct GivenInfo {
     portable: bool,
     kernel_sensors_supported: Option<bool>,
     #[serde(default)]
-    board: argus_core::hardware::BoardIdentity,
+    board: vigie_core::hardware::BoardIdentity,
 }
 
 impl From<GivenInfo> for AppInfo {
@@ -232,11 +232,11 @@ const ASKED_ONLY: &str = "the history page keeps this answer with what it asked:
 
 /// What a fixture gives for `answer`, as the interface keeps it.
 fn answer(answer: Answer, given: &Value) -> Result<Entry, Refused> {
-    use argus_core::details::ProcessDetails;
-    use argus_core::filelock::LockReport;
-    use argus_core::hardware::disk_details::DiskDetails;
-    use argus_core::rules::RuleStats;
-    use argus_core::watch::WatchView;
+    use vigie_core::details::ProcessDetails;
+    use vigie_core::filelock::LockReport;
+    use vigie_core::hardware::disk_details::DiskDetails;
+    use vigie_core::rules::RuleStats;
+    use vigie_core::watch::WatchView;
     match answer {
         Answer::Services => read(given).map(|(list, _)| Entry::Services(list)),
         Answer::Startup => read(given).map(|(list, _)| Entry::Startup(list)),
@@ -260,16 +260,16 @@ fn answer(answer: Answer, given: &Value) -> Result<Entry, Refused> {
         Answer::HistoryUsage => answered::<HistoryUsageView>(answer, given, AppReply::HistoryUsage),
         Answer::Details(_) => answered::<ProcessDetails>(answer, given, AppReply::ProcessDetails),
         Answer::Signature(_) => {
-            answered::<argus_core::Signature>(answer, given, AppReply::Signature)
+            answered::<vigie_core::Signature>(answer, given, AppReply::Signature)
         }
         Answer::Inspector => {
-            answered::<argus_core::inspector::Report>(answer, given, AppReply::Inspection)
+            answered::<vigie_core::inspector::Report>(answer, given, AppReply::Inspection)
         }
         Answer::DiskDetails(_) => answered::<DiskDetails>(answer, given, |details| {
             AppReply::DiskDetails(Box::new(details))
         }),
         Answer::SmuSample => {
-            answered::<argus_core::hardware::SmuTableSample>(answer, given, |sample| {
+            answered::<vigie_core::hardware::SmuTableSample>(answer, given, |sample| {
                 AppReply::SmuTableSample(Box::new(sample))
             })
         }
@@ -667,7 +667,7 @@ mod tests {
         let mut checked = 0;
         for (path, fixture) in &fixtures {
             // The interaction benchmark supplies this file to Windows Task
-            // Manager. Its settings are not replies to the Argus interface.
+            // Manager. Its settings are not replies to the Vigie interface.
             if path.ends_with("taskmgr-settings.json") {
                 assert!(fixture["ListSettings"]["Lists"].is_array());
                 continue;

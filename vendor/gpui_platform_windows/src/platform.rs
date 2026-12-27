@@ -133,7 +133,7 @@ pub(crate) struct WindowsPlatformState {
     refresh_interval_dirty: Arc<AtomicBool>,
     directx_devices: RefCell<Option<DirectXDevices>>,
     low_power_mode_enabled: Cell<bool>,
-    /// Argus patch: windows GPUI dropped whose deferred `DestroyWindow` has
+    /// Vigie patch: windows GPUI dropped whose deferred `DestroyWindow` has
     /// not run yet (see `window_shutdown.rs`).
     closing_windows: RefCell<Vec<HWND>>,
 }
@@ -357,7 +357,7 @@ impl WindowsPlatform {
     }
 
     fn generate_creation_info(&self) -> Result<WindowCreationInfo> {
-        // Argus patch: the platform keeps its devices (`handle_gpu_device_lost`).
+        // Vigie patch: the platform keeps its devices (`handle_gpu_device_lost`).
         let directx_devices = self
             .inner
             .state
@@ -642,7 +642,7 @@ impl WindowsPlatform {
                                     last_recovery_error =
                                         Some((code, std::time::Instant::now()));
                                     log::error!(
-                                        target: "argus::graphics",
+                                        target: "vigie::graphics",
                                         "DirectX device recovery failed; code={}; backoff_s={}; scheduling retry",
                                         code.map_or_else(|| "none".into(), |c| format!("0x{c:08X}")),
                                         delay.as_secs(),
@@ -1595,7 +1595,7 @@ impl WindowsPlatformInner {
         if let Some(windows) = self.raw_window_handles.upgrade() {
             let mut windows = windows.write();
             windows.retain(|window| window.as_raw() != hwnd);
-            // Argus patch: memory diagnostics count the open windows.
+            // Vigie patch: memory diagnostics count the open windows.
             crate::memory_stats::windows(windows.len());
         }
     }
@@ -2042,7 +2042,7 @@ fn check_device_lost(device: &ID3D11Device) -> bool {
         Ok(_) => false,
         Err(err) => {
             // Recovery replaces this device before the next status check.
-            log::warn!(target: "argus::graphics", "DirectX device lost; code=0x{:08X}", err.code().0 as u32);
+            log::warn!(target: "vigie::graphics", "DirectX device lost; code=0x{:08X}", err.code().0 as u32);
             true
         }
     }
@@ -2118,7 +2118,7 @@ fn handle_gpu_device_lost(
     let started = std::time::Instant::now();
     if lost {
         if verbose_log {
-            log::info!(target: "argus::graphics", "DirectX device recovery started");
+            log::info!(target: "vigie::graphics", "DirectX device recovery started");
         }
         // Here we wait a bit to ensure the system has time to recover from the device lost state.
         // If we don't wait, the final drawing result will be blank.
@@ -2164,7 +2164,7 @@ fn handle_gpu_device_lost(
             }
         };
         if verbose_log {
-            log::info!(target: "argus::graphics", "DirectX replacement device created");
+            log::info!(target: "vigie::graphics", "DirectX replacement device created");
         }
 
         let candidate_lparam = LPARAM(&replacement as *const _ as _);
@@ -2235,7 +2235,7 @@ fn handle_gpu_device_lost(
             });
         }
         log::info!(
-            target: "argus::graphics",
+            target: "vigie::graphics",
             "DirectX window recovery completed; elapsed_ms={}",
             started.elapsed().as_millis()
         );

@@ -1,4 +1,4 @@
-//! Asks before hiding the tray icon when only relaunching Argus can reopen
+//! Asks before hiding the tray icon when only relaunching Vigie can reopen
 //! the window (`ModalKind::HideTray`).
 use super::super::*;
 use super::Modal;
@@ -7,7 +7,7 @@ use gpui_kit::component::dialog::Dialog;
 use widgets::Tone;
 
 /// What opens the window while the tray icon is hidden, besides starting
-/// Argus again, as the settings say.
+/// Vigie again, as the settings say.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(in crate::frontend) struct Reopen {
     /// The global shortcut, while it is registered.
@@ -33,7 +33,7 @@ impl Reopen {
         }
     }
 
-    /// Only starting Argus again shows the window once it is closed.
+    /// Only starting Vigie again shows the window once it is closed.
     pub(in crate::frontend) fn only_relaunch(&self) -> bool {
         self.hotkey.is_none() && !self.taskbar && !self.desktop
     }
@@ -41,7 +41,7 @@ impl Reopen {
 
 impl Desktop {
     /// The tray's settings page note while the icon is hidden: a warning
-    /// when only starting Argus again opens the window.
+    /// when only starting Vigie again opens the window.
     pub(in crate::frontend) fn tray_hidden_note(&self) -> Option<AnyElement> {
         Reopen::of(&self.held.settings).only_relaunch().then(|| {
             self.setting_note(

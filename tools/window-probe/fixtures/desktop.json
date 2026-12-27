@@ -4446,9 +4446,9 @@
         "pid": 16071,
         "ppid": 8844,
         "createTime": 1792249563495,
-        "name": "argus.exe",
-        "path": "C:\\Program Files\\App\\argus.exe",
-        "description": "Argus",
+        "name": "vigie.exe",
+        "path": "C:\\Program Files\\App\\vigie.exe",
+        "description": "Vigie",
         "company": null,
         "icon": null,
         "cpu": 0.2865435123706998,
@@ -4916,7 +4916,7 @@
       { "pid": 14332, "handle": 459012, "title": "QQ" },
       { "pid": 14869, "handle": 524550, "title": "微信" },
       { "pid": 15612, "handle": 590086, "title": "Steam" },
-      { "pid": 16071, "handle": 655622, "title": "Argus" },
+      { "pid": 16071, "handle": 655622, "title": "Vigie" },
       { "pid": 17962, "handle": 721158, "title": "Spotify", "hungSince": 1792731823090 }
     ]
   },
@@ -11557,7 +11557,7 @@
     "state": "disabled",
     "canEnable": true,
     "canRestore": false,
-    "recoveryPath": "C:\\Program Files\\Argus Privileged\\argus-taskmgr-recover.exe",
+    "recoveryPath": "C:\\Program Files\\Vigie Privileged\\vigie-taskmgr-recover.exe",
     "detail": "当前使用 Windows 任务管理器。"
   },
   "administrator": {
@@ -11584,7 +11584,7 @@
   "aiAccess": {
     "listening": false,
     "failure": null,
-    "program": "C:\\Program Files\\Argus\\argus.exe",
+    "program": "C:\\Program Files\\Vigie\\vigie.exe",
     "args": [
       "--mcp"
     ],

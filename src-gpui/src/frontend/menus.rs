@@ -1699,7 +1699,7 @@ impl Desktop {
         if let Some((shown, owner)) = row.window() {
             return self.window_row_menu(row, shown, owner);
         }
-        let members: Vec<&argus_core::ProcessRow> = row.members().collect();
+        let members: Vec<&vigie_core::ProcessRow> = row.members().collect();
         let Some(&primary) = members.first() else {
             return Vec::new();
         };
@@ -1806,7 +1806,7 @@ impl Desktop {
             )
             .icon("DumpIcon")
             .disabled(!identity_ready || kernel);
-            advanced.push(if argus_core::dump::holds_credentials(&primary.name) {
+            advanced.push(if vigie_core::dump::holds_credentials(&primary.name) {
                 dump.disabled(true)
                     .detail(label("processes.menu.dumpCredentials"))
             } else {
@@ -1952,10 +1952,10 @@ impl Desktop {
     fn window_row_menu(
         &self,
         row: &Row,
-        shown: &argus_core::app_windows::TaskbarWindow,
-        owner: &argus_core::ProcessRow,
+        shown: &vigie_core::app_windows::TaskbarWindow,
+        owner: &vigie_core::ProcessRow,
     ) -> Vec<MenuItem> {
-        use argus_core::app_windows::{ProcessWindow, WindowState};
+        use vigie_core::app_windows::{ProcessWindow, WindowState};
 
         let state = if self.options.fixture.is_some() {
             // A mock window has no placement: it shows as a normal one.
@@ -1995,7 +1995,7 @@ impl Desktop {
     /// no controllable taskbar window is available (background processes,
     /// multi-window groups, or unresolved process identities).
     fn process_window_menu(&self, row: &Row) -> Option<MenuItem> {
-        use argus_core::app_windows::{ProcessWindow, WindowState};
+        use vigie_core::app_windows::{ProcessWindow, WindowState};
 
         let target = window_target(row)?;
         let pid = target.pid;
@@ -2023,10 +2023,10 @@ impl Desktop {
     /// Each item's dialog takes `base` (the members and how to name them)
     /// with its own choice.
     pub(super) fn batch_items(
-        members: &[&argus_core::ProcessRow],
+        members: &[&vigie_core::ProcessRow],
         base: &Value,
         identity_ready: bool,
-        cores: Option<&Rc<argus_view_logic::cores::Layout>>,
+        cores: Option<&Rc<vigie_view_logic::cores::Layout>>,
     ) -> Vec<MenuItem> {
         let with = |field: &str, value: Value| {
             let mut args = base.clone();
@@ -2128,7 +2128,7 @@ impl Desktop {
         items
     }
     fn service_menu(&self, row: &Row) -> Vec<MenuItem> {
-        use argus_core::services::{ServiceAction, StartType};
+        use vigie_core::services::{ServiceAction, StartType};
         let Some(service) = row.service_info() else {
             return Vec::new();
         };
@@ -2177,7 +2177,7 @@ impl Desktop {
             items.push(
                 MenuItem::new(
                     // `type` is a keyword, so the placeholder is passed by name.
-                    argus_core::i18n::format(
+                    vigie_core::i18n::format(
                         "services.menu.startType",
                         &[(
                             "type",
@@ -2218,7 +2218,7 @@ impl Desktop {
             )
             .icon("CopyIcon"),
             MenuItem::separator(),
-            // Asks first. Argus's own service goes with its uninstall.
+            // Asks first. Vigie's own service goes with its uninstall.
             MenuItem::new(
                 label("common.delete"),
                 FrontendAction::Dialog(
@@ -2233,7 +2233,7 @@ impl Desktop {
             )
             .icon("TrashIcon")
             .danger()
-            .disabled(argus_service::is_own_service(name)),
+            .disabled(vigie_service::is_own_service(name)),
             MenuItem::separator(),
         ]);
         items
@@ -2383,8 +2383,8 @@ const MEMORY_PRIORITIES: [&str; 5] = ["veryLow", "low", "medium", "belowNormal",
 
 /// The text value `value_of` gives that every member shares; None when they differ or one lacks it.
 fn shared_text(
-    members: &[&argus_core::ProcessRow],
-    value_of: fn(&argus_core::ProcessRow) -> Option<&'static str>,
+    members: &[&vigie_core::ProcessRow],
+    value_of: fn(&vigie_core::ProcessRow) -> Option<&'static str>,
 ) -> Option<&'static str> {
     let first = value_of(members.first()?)?;
     members
@@ -2398,9 +2398,9 @@ fn shared_text(
 /// a restart the new shell is usually the latest of the Explorer processes
 /// (a folder window may run in a process of its own).
 fn desktop_shell_member<'a>(
-    members: &[&'a argus_core::ProcessRow],
+    members: &[&'a vigie_core::ProcessRow],
     shell: Option<&crate::explorer::Identity>,
-) -> Option<&'a argus_core::ProcessRow> {
+) -> Option<&'a vigie_core::ProcessRow> {
     let shell = shell?;
     members
         .iter()
@@ -2412,7 +2412,7 @@ fn desktop_shell_member<'a>(
 /// control: the sole member of a single-process row, or the one member of an
 /// app group that owns a taskbar window (e.g. a Chromium/Electron host process
 /// grouped with its windowless helpers).
-fn window_target(row: &Row) -> Option<&argus_core::ProcessRow> {
+fn window_target(row: &Row) -> Option<&vigie_core::ProcessRow> {
     let count = row.member_count();
     let target = if count == 1 {
         row.primary_process()?
@@ -2439,7 +2439,7 @@ fn window_submenu(
     pid: u32,
     create_time: i64,
     name: &str,
-    shown: argus_core::app_windows::ProcessWindow,
+    shown: vigie_core::app_windows::ProcessWindow,
 ) -> MenuItem {
     let mut items = window_actions(pid, create_time, name, shown);
     // In the process's menu the window is the submenu's: "Close" says enough.
@@ -2461,9 +2461,9 @@ fn window_actions(
     pid: u32,
     create_time: i64,
     name: &str,
-    shown: argus_core::app_windows::ProcessWindow,
+    shown: vigie_core::app_windows::ProcessWindow,
 ) -> Vec<MenuItem> {
-    use argus_core::app_windows::{WindowAction, WindowState};
+    use vigie_core::app_windows::{WindowAction, WindowState};
 
     let state = shown.state;
     let invoke = |action: WindowAction| {
@@ -2509,8 +2509,8 @@ mod tests {
         same_item_sequence, submenu_key, submenu_origin, submenu_origin_in, tidy, window_submenu,
         window_target,
     };
-    use argus_core::app_windows::{ProcessWindow, WindowState};
     use gpui_kit::{point, px, size};
+    use vigie_core::app_windows::{ProcessWindow, WindowState};
 
     fn item(label: &str) -> MenuItem {
         MenuItem::new(label, FrontendAction::CloseOverlay)
@@ -2519,8 +2519,8 @@ mod tests {
     #[test]
     fn suspend_and_resume_name_only_their_target_members() {
         use super::Desktop;
-        use argus_core::ProcessRow;
         use serde_json::json;
+        use vigie_core::ProcessRow;
         let running = ProcessRow {
             pid: 1,
             name: "Running.exe".into(),
@@ -2563,11 +2563,11 @@ mod tests {
     #[test]
     fn priority_pages_keep_each_action_and_the_entire_selection() {
         use super::Desktop;
-        use argus_core::{
+        use serde_json::json;
+        use vigie_core::{
             ProcessRow,
             actions::{IoPriority, MemoryPriority},
         };
-        use serde_json::json;
 
         let row = |pid, base_priority, memory_priority| ProcessRow {
             pid,
@@ -2748,7 +2748,7 @@ mod tests {
     #[test]
     fn explorer_restart_names_the_shell_rather_than_the_group_lead() {
         use crate::explorer::Identity;
-        use argus_core::{ProcessBirthMs, ProcessRow};
+        use vigie_core::{ProcessBirthMs, ProcessRow};
 
         let explorer = |pid, create_time| ProcessRow {
             pid,
@@ -2976,8 +2976,8 @@ mod tests {
     #[test]
     fn window_target_accepts_single_process_or_sole_window_owner_in_group() {
         use crate::frontend::model::{GroupKind, Row};
-        use argus_core::{ProcessBirthMs, ProcessRow, Snapshot};
         use std::sync::Arc;
+        use vigie_core::{ProcessBirthMs, ProcessRow, Snapshot};
 
         let make = |rows: Vec<ProcessRow>| {
             let snap = Arc::new(Snapshot {

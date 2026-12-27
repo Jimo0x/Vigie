@@ -1,12 +1,12 @@
-//! Native preferences and their migrations, in `argus_view_logic::prefs`
+//! Native preferences and their migrations, in `vigie_view_logic::prefs`
 //! (no GPUI).
-pub use argus_view_logic::prefs::*;
+pub use vigie_view_logic::prefs::*;
 
-use argus_app::preferences::FilePreferenceStore;
 use serde_json::Value;
 use std::{collections::BTreeMap, io, path::PathBuf, sync::Arc};
+use vigie_app::preferences::FilePreferenceStore;
 
-/// Adapter wrapping [`FilePreferenceStore`] as an [`argus_view_logic::prefs::PreferenceStore`].
+/// Adapter wrapping [`FilePreferenceStore`] as an [`vigie_view_logic::prefs::PreferenceStore`].
 struct HostFileStore {
     file: FilePreferenceStore,
     /// Whether the data folder was removed for good
@@ -72,7 +72,7 @@ mod tests {
 
     #[test]
     fn preferences_do_not_bring_a_deleted_data_folder_back() {
-        let dir = std::env::temp_dir().join(format!("argus-prefs-deleted-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("vigie-prefs-deleted-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         let path = dir.join("preferences.json");
         for (deleted, written) in [((|| true) as fn() -> bool, false), (|| false, true)] {

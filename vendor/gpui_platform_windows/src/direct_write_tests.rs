@@ -93,9 +93,9 @@ fn fallback_glyphs_keep_the_requested_fonts_ascent_and_descent() -> Result<()> {
     // Latin alone, Chinese alone (laid out in a fallback font where the
     // system has one) and both.
     for text in [
-        "Argus",
+        "Vigie",
         "\u{8fdb}\u{7a0b}",
-        "Argus \u{5f00}\u{53d1}\u{7248}",
+        "Vigie \u{5f00}\u{53d1}\u{7248}",
     ] {
         let layout = system.layout_line(
             text,

@@ -3,7 +3,7 @@
 //! following a file while it is edited).
 //!
 //! Every text here is one a plugin may not replace (`settings.plugins.` in
-//! resources/plugin-policy.json): what is said about a plugin is Argus's own
+//! resources/plugin-policy.json): what is said about a plugin is Vigie's own
 //! word, and its card is readable whatever language it brings.
 use super::*;
 use crate::app_command::{AppCommand, RequestMeta};
@@ -11,10 +11,10 @@ use crate::frontend::file_picker::file_name_part;
 use crate::frontend::widgets::{ButtonExt, ToastKind};
 use crate::language_plugins::{self, Problem};
 use crate::platform::file_picker::Pick;
-use argus_app::plugins::{self, Candidate, EXTENSION, Installed, Plugin, PluginFailure, Summary};
-use argus_view_logic::plugins::BuiltIn;
 use std::path::PathBuf;
 use std::sync::Arc;
+use vigie_app::plugins::{self, Candidate, EXTENSION, Installed, Plugin, PluginFailure, Summary};
+use vigie_view_logic::plugins::BuiltIn;
 
 /// How long a language stays that nobody says to keep, as a changed screen
 /// resolution does: its texts may be unreadable.
@@ -705,7 +705,7 @@ impl Desktop {
     }
 
     /// Shows the plugin's texts and asks whether to keep them. Without an
-    /// answer, the language before comes back; so it does when Argus ends.
+    /// answer, the language before comes back; so it does when Vigie ends.
     fn try_plugin(&mut self, plugin: Arc<Plugin>, window: &mut Window, cx: &mut Context<Self>) {
         self.unfollow_plugin(cx);
         let previous = language_plugins::shown();
@@ -837,7 +837,7 @@ impl Desktop {
     // ---- Writing a plugin ------------------------------------------------------
 
     /// Shows a plugin file as it is now and whenever it changes, until told
-    /// to stop or Argus ends. The settings do not change.
+    /// to stop or Vigie ends. The settings do not change.
     pub(in crate::frontend) fn follow_plugin(
         &mut self,
         path: PathBuf,
@@ -907,7 +907,7 @@ impl Desktop {
 
     /// Another language was chosen: the file no longer shows, and does not
     /// come back when it changes.
-    pub(super) fn drop_followed_plugin(&mut self) {
+    pub(in crate::frontend) fn drop_followed_plugin(&mut self) {
         self.overlay.plugins.follow = None;
     }
 
@@ -926,7 +926,7 @@ impl Desktop {
         cx: &mut Context<Self>,
     ) {
         let stem = path.file_stem().and_then(|stem| stem.to_str());
-        let Some(tag) = stem.and_then(argus_plugin::LanguageTag::parse) else {
+        let Some(tag) = stem.and_then(vigie_plugin::LanguageTag::parse) else {
             self.notify_toast(ToastKind::Error, label("settings.plugins.templateName"));
             cx.notify();
             return;
@@ -945,7 +945,7 @@ impl Desktop {
         );
     }
 
-    /// A copy of a plugin kept here with the texts Argus has gained since.
+    /// A copy of a plugin kept here with the texts Vigie has gained since.
     fn export_plugin(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
         let Some(store) = language_plugins::store() else {
             return;

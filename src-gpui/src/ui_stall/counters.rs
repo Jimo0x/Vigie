@@ -87,7 +87,7 @@ fn cpu_time(ui: HANDLE) -> Option<u64> {
 }
 
 // GetProcessMemoryInfo includes soft faults. Read the actual HardFaultCount
-// from the same NT record as argus-core/src/nt.rs, only for our own PID.
+// from the same NT record as vigie-core/src/nt.rs, only for our own PID.
 // Bound the temporary buffer and give up if the list outgrows it.
 fn process_sample(ui: Option<u32>) -> Option<ProcessSample> {
     let mut bytes = 0;

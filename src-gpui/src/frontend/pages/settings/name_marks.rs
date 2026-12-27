@@ -1,10 +1,10 @@
-//! The marks after process names (`argus_view_logic::name_marks`): one
+//! The marks after process names (`vigie_view_logic::name_marks`): one
 //! card, after the leak alerts' card, that says how many are on and unfolds
 //! a switch for each.
 use super::super::section_rail::folding;
 use super::*;
 use crate::frontend::layout::anchor_probe;
-use argus_view_logic::name_marks;
+use vigie_view_logic::name_marks;
 
 /// Each mark's preference, its title and what it covers, in the order the
 /// marks follow a name.

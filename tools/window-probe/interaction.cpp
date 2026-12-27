@@ -562,9 +562,9 @@ public:
         }
         std::wstring command = L"\"" + executable + L"\" " + arguments;
         const auto began = now();
-        // A Task Manager replacement (Argus's own included) registers an IFEO
+        // A Task Manager replacement (Vigie's own included) registers an IFEO
         // debugger for Taskmgr.exe, which would start the replacement instead.
-        // Creating the process as its debugger skips IFEO, the same way Argus
+        // Creating the process as its debugger skips IFEO, the same way Vigie
         // opens the native Task Manager; the probe detaches before it runs.
         const DWORD bypass = controlled ? 0 : DEBUG_ONLY_THIS_PROCESS;
         const auto created = CreateProcessW(executable.c_str(), command.data(), nullptr, nullptr, controlled, CREATE_SUSPENDED | bypass | (controlled ? EXTENDED_STARTUPINFO_PRESENT : 0), nullptr, nullptr, &startup, &process);
@@ -1448,15 +1448,15 @@ int wmain(int argc, wchar_t** argv) {
 
             // Row rounding & drift-free row index at 125% (37.5 -> 38 px, 31.25 -> 31 px).
             require(row_height_px(30, 120) == 38 && row_height_px(25, 120) == 31, "125% row heights did not round to integer pixels");
-            const auto argusRows125 = fallback_rows({20, 348, 1500, 1140}, 30, 120);
+            const auto vigieRows125 = fallback_rows({20, 348, 1500, 1140}, 30, 120);
             const auto nativeRows125 = fallback_rows({75, 163, 1450, 930}, 25, 120);
-            require(argusRows125.size() == 30 && nativeRows125.size() == 30, "unexpected 125% row count");
+            require(vigieRows125.size() == 30 && nativeRows125.size() == 30, "unexpected 125% row count");
             for (int k = 0; k < 30; k++) {
-                const int ay = argusRows125[k].y + argusRows125[k].h / 2;
+                const int ay = vigieRows125[k].y + vigieRows125[k].h / 2;
                 const int ny = nativeRows125[k].y + nativeRows125[k].h / 2;
-                require(row_index_at({}, 348, 38, ay) == k, "fallback Argus row index drifted at 125%");
+                require(row_index_at({}, 348, 38, ay) == k, "fallback Vigie row index drifted at 125%");
                 require(row_index_at({}, 163, 31, ny) == k, "fallback Native row index drifted at 125%");
-                require(row_index_at(argusRows125, 348, 38, ay) == k, "UIA Argus row index lookup failed");
+                require(row_index_at(vigieRows125, 348, 38, ay) == k, "UIA Vigie row index lookup failed");
                 require(row_index_at(nativeRows125, 163, 31, ny) == k, "UIA Native row index lookup failed");
             }
             std::vector<Area> mixedUiaRows;

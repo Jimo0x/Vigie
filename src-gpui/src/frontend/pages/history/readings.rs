@@ -6,9 +6,9 @@ use super::tip::TipList;
 use crate::frontend::charts;
 use crate::frontend::theme::{self, Palette, label};
 use crate::frontend::units::{ByteUnit, GIGA, KILO, MEGA, TERA, watts_tenths};
-use argus_core::hardware::Hardware;
-use argus_core::tr;
 use gpui_kit::gpui::Hsla;
+use vigie_core::hardware::Hardware;
+use vigie_core::tr;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Unit {
@@ -465,7 +465,7 @@ pub(super) struct Channel {
 }
 
 /// What the page keeps of the channels `history_channels` answers with.
-pub(super) fn channels(answer: &[argus_core::history::HistoryChannel]) -> Vec<Channel> {
+pub(super) fn channels(answer: &[vigie_core::history::HistoryChannel]) -> Vec<Channel> {
     answer
         .iter()
         .map(|channel| Channel {
@@ -486,7 +486,7 @@ fn device_of<'a>(key: &'a str, prefix: &str) -> Option<(&'a str, &'a str)> {
 
 /// A device's reading named by `key` (`history.device.diskActive`: "{name} 活动时间").
 fn named(key: &str, name: &str) -> String {
-    argus_core::i18n::format(key, &[("name", &name as &dyn std::fmt::Display)])
+    vigie_core::i18n::format(key, &[("name", &name as &dyn std::fmt::Display)])
 }
 
 /// Every reading there is to draw: the base readings, then what was recorded.
@@ -760,7 +760,7 @@ pub(super) fn catalogue(
         if let Some((id, _)) = device_of(&channel.key, "gpu")
             && !gpus.iter().any(|(known, ..)| *known == id)
         {
-            let index = hardware.and_then(|hw| argus_core::history::gpu_index(hw, id));
+            let index = hardware.and_then(|hw| vigie_core::history::gpu_index(hw, id));
             gpus.push((id, channel.label.as_deref(), index));
         }
     }
@@ -895,7 +895,7 @@ pub(super) fn catalogue(
             let (id, "util") = device_of(&channel.key, "npu")? else {
                 return None;
             };
-            let index = hardware.and_then(|hw| argus_core::history::npu_index(hw, id));
+            let index = hardware.and_then(|hw| vigie_core::history::npu_index(hw, id));
             Some((channel, id, index))
         })
         .collect::<Vec<_>>();
@@ -1004,7 +1004,7 @@ pub(super) fn catalogue(
 
 /// The tabs: CPU, memory, disk, network, GPU (each adapter when there are
 /// several), battery when recorded.
-/// What an observed process's run records (`argus_core::watch::WatchPoint`),
+/// What an observed process's run records (`vigie_core::watch::WatchPoint`),
 /// as readings: memory, processor, graphics, I/O and counts, in that order.
 pub(super) fn watch_catalogue(p: &Palette) -> Vec<Reading> {
     let column = |id: &str| label(&format!("history.column.moment.{id}"));
@@ -1229,8 +1229,8 @@ mod tests {
         Channel, Palette, SensorsDown, catalogue, device_of, label, sensors_down, tab_ids,
         voltage_axis_range,
     };
-    use argus_core::hardware::{GpuStats, Hardware};
     use std::sync::Arc;
+    use vigie_core::hardware::{GpuStats, Hardware};
 
     #[test]
     fn gpu_names_use_live_indices_and_keep_the_recorded_ids_for_processes() {

@@ -1,20 +1,20 @@
 //! The language plugin whose texts show, and the way back to a built-in
-//! language when it cannot be used (`argus_app::plugins` keeps the files,
-//! `argus_plugin` checks them).
+//! language when it cannot be used (`vigie_app::plugins` keeps the files,
+//! `vigie_plugin` checks them).
 //!
 //! At start the chosen plugin is read off the interface thread while the
 //! rest is prepared. A marker file stands from then until its texts have
 //! been drawn: found by the next start, the plugin is left out once, so that
-//! one that brings Argus down cannot do so at every start.
-use argus_app::plugins::{Plugin, PluginFailure, PluginStore};
-use argus_core::i18n::Locale;
-use argus_view_logic::plugins::BuiltIn;
+//! one that brings Vigie down cannot do so at every start.
 use gpui_kit::gpui::Window;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, sync_channel};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
+use vigie_app::plugins::{Plugin, PluginFailure, PluginStore};
+use vigie_core::i18n::Locale;
+use vigie_view_logic::plugins::BuiltIn;
 
 use crate::graphics_startup::remove_marker;
 use crate::native_runtime::Host;
@@ -92,9 +92,9 @@ pub(crate) fn begin(local_data: &Path, id: Option<&str>) -> Option<Loading> {
         Ok(_) => Some(Loading { id, read }),
         Err(error) => {
             finish();
-            argus_core::diagnostics::warn(
+            vigie_core::diagnostics::warn(
                 "language plugin thread",
-                argus_core::diagnostics::io(&error),
+                vigie_core::diagnostics::io(&error),
             );
             None
         }
@@ -233,7 +233,7 @@ pub(crate) fn first_snapshot(window: &mut Window) {
     }
 }
 
-/// Removes the marker: the texts have been drawn, or Argus exits normally.
+/// Removes the marker: the texts have been drawn, or Vigie exits normally.
 pub(crate) fn finish() {
     let marker = state().marker.take();
     if let Some(marker) = marker {
@@ -248,7 +248,7 @@ mod tests {
 
     #[test]
     fn an_interrupted_start_leaves_the_plugin_out_once() {
-        let dir = std::env::temp_dir().join(format!("argus-plugin-start-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("vigie-plugin-start-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir(&dir).unwrap();
         let marker = mark(&dir).ok().flatten().unwrap();

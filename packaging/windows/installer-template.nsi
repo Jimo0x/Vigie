@@ -1,4 +1,4 @@
-; Native Argus installer. Adapted from the MIT/Apache-2.0 Tauri NSIS template.
+; Native Vigie installer. Adapted from the MIT/Apache-2.0 Tauri NSIS template.
 ; See LICENSE-TAURI-MIT and LICENSE-TAURI-APACHE in this directory.
 Unicode true
 ManifestDPIAware true
@@ -149,15 +149,15 @@ VIAddVersionKey "ProductVersion" "${DISPLAYVERSION}"
 !define MUI_LANGDLL_REGISTRY_VALUENAME "Installer Language"
 
 ; Installer pages, must be ordered as they appear
-; Argus: one page to install or upgrade, the progress page and a finish page,
+; Vigie: one page to install or upgrade, the progress page and a finish page,
 ; drawn by installer-ui.nsh, replace the welcome, license, install mode,
 ; reinstall, directory and finish pages. An existing installation is upgraded
 ; in place, as the updater does, never uninstalled first.
-!define MUI_CUSTOMFUNCTION_GUIINIT ArgusGuiInit
+!define MUI_CUSTOMFUNCTION_GUIINIT VigieGuiInit
 AutoCloseWindow true
 
-; 1. Install or upgrade (Argus)
-Page custom ArgusPageMain ArgusPageMainLeave
+; 1. Install or upgrade (Vigie)
+Page custom VigiePageMain VigiePageMainLeave
 
 ; 2. Start menu shortcut page
 Var AppStartMenuFolder
@@ -169,53 +169,40 @@ Var AppStartMenuFolder
 !endif
 !insertmacro MUI_PAGE_STARTMENU Application $AppStartMenuFolder
 
-; 3. Installation page (Argus: restyled)
-!define MUI_PAGE_CUSTOMFUNCTION_SHOW ArgusPageProgress
+; 3. Installation page (Vigie: restyled)
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW VigiePageProgress
 !insertmacro MUI_PAGE_INSTFILES
 
-; 4. Finish page (Argus)
-Page custom ArgusPageFinish ArgusPageFinishLeave
+; 4. Finish page (Vigie)
+Page custom VigiePageFinish VigiePageFinishLeave
 
 Function RunMainBinary
-  ExecWait '"$INSTDIR\${MAINBINARYNAME}.exe" --argus-launch-installed'
+  ExecWait '"$INSTDIR\${MAINBINARYNAME}.exe" --vigie-launch-installed'
 FunctionEnd
 
 ; Uninstaller Pages
-; Argus: a confirmation page (with the "delete app data" choice), the progress
+; Vigie: a confirmation page (with the "delete app data" choice), the progress
 ; page and a done page, drawn by installer-ui.nsh, replace the confirm page.
-!define MUI_CUSTOMFUNCTION_UNGUIINIT un.ArgusGuiInit
+!define MUI_CUSTOMFUNCTION_UNGUIINIT un.VigieGuiInit
 Var DeleteAppDataCheckboxState
 
-; 1. Confirm uninstall page (Argus)
-UninstPage custom un.ArgusPageConfirm un.ArgusPageConfirmLeave
+; 1. Confirm uninstall page (Vigie)
+UninstPage custom un.VigiePageConfirm un.VigiePageConfirmLeave
 
-; 2. Uninstalling Page (Argus: restyled)
-!define MUI_PAGE_CUSTOMFUNCTION_SHOW un.ArgusPageProgress
+; 2. Uninstalling Page (Vigie: restyled)
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW un.VigiePageProgress
 !insertmacro MUI_UNPAGE_INSTFILES
 
-; 3. Done page (Argus)
-UninstPage custom un.ArgusPageDone
+; 3. Done page (Vigie)
+UninstPage custom un.VigiePageDone
 
 ;Languages
 !insertmacro MUI_LANGUAGE "English"
-!insertmacro MUI_LANGUAGE "SimpChinese"
-!insertmacro MUI_LANGUAGE "TradChinese"
-!insertmacro MUI_LANGUAGE "Spanish"
-!insertmacro MUI_LANGUAGE "German"
-!insertmacro MUI_LANGUAGE "Japanese"
-!insertmacro MUI_LANGUAGE "Korean"
 !insertmacro MUI_LANGUAGE "French"
-!insertmacro MUI_LANGUAGE "Russian"
-!insertmacro MUI_LANGUAGE "Turkish"
-!insertmacro MUI_LANGUAGE "PortugueseBR"
-!insertmacro MUI_LANGUAGE "Italian"
-!insertmacro MUI_LANGUAGE "Hebrew"
-!insertmacro MUI_LANGUAGE "Ukrainian"
-!insertmacro MUI_LANGUAGE "Arabic"
 !insertmacro MUI_RESERVEFILE_LANGDLL
 !include "installer-locales.nsh"
-; Argus: the pages; ARGUS_DIR is defined by installer-hooks.nsh.
-!include "${ARGUS_DIR}\installer-ui.nsh"
+; Vigie: the pages; VIGIE_DIR is defined by installer-hooks.nsh.
+!include "${VIGIE_DIR}\installer-ui.nsh"
 
 Function .onInit
   !if "${ARCH}" == "arm64"
@@ -224,10 +211,10 @@ Function .onInit
         System::Call 'kernel32::AttachConsole(i -1)i.r0'
         ${If} $0 <> 0
           System::Call 'kernel32::GetStdHandle(i -12)i.r0'
-          FileWrite $0 "$(ArgusWrongArchArm64)$\r$\n"
+          FileWrite $0 "$(VigieWrongArchArm64)$\r$\n"
         ${EndIf}
       ${Else}
-        MessageBox MB_OK|MB_ICONSTOP "$(ArgusWrongArchArm64)"
+        MessageBox MB_OK|MB_ICONSTOP "$(VigieWrongArchArm64)"
       ${EndIf}
       SetErrorLevel 216
       Abort
@@ -238,10 +225,10 @@ Function .onInit
         System::Call 'kernel32::AttachConsole(i -1)i.r0'
         ${If} $0 <> 0
           System::Call 'kernel32::GetStdHandle(i -12)i.r0'
-          FileWrite $0 "$(ArgusWrongArchX64)$\r$\n"
+          FileWrite $0 "$(VigieWrongArchX64)$\r$\n"
         ${EndIf}
       ${Else}
-        MessageBox MB_OK|MB_ICONSTOP "$(ArgusWrongArchX64)"
+        MessageBox MB_OK|MB_ICONSTOP "$(VigieWrongArchX64)"
       ${EndIf}
       SetErrorLevel 216
       Abort
@@ -249,7 +236,7 @@ Function .onInit
   !endif
 
   InitPluginsDir
-  File "/oname=$PLUGINSDIR\argus-version.exe" "${MAINBINARYSRCPATH}"
+  File "/oname=$PLUGINSDIR\vigie-version.exe" "${MAINBINARYSRCPATH}"
   ${GetOptions} $CMDLINE "/P" $PassiveMode
   ${IfNot} ${Errors}
     StrCpy $PassiveMode 1
@@ -304,7 +291,7 @@ Function .onInit
   ${OrIf} $PassiveMode = 1
   ${OrIf} $UpdateMode = 1
     ReadRegStr $R0 SHCTX "${UNINSTKEY}" "DisplayVersion"
-    ExecWait '"$PLUGINSDIR\argus-version.exe" --argus-compare-version "$R0"' $R0
+    ExecWait '"$PLUGINSDIR\vigie-version.exe" --vigie-compare-version "$R0"' $R0
     ${If} $R0 = 2
       StrCpy $R0 -1
     ${EndIf}
@@ -328,24 +315,24 @@ FunctionEnd
 
 
 Section Install
-  ; Argus: before anything creates or writes $INSTDIR. The helper makes a
+  ; Vigie: before anything creates or writes $INSTDIR. The helper makes a
   ; folder outside Program Files as only administrators may change it (or an
   ; earlier installation's folder so), then copies the executable, diagnosing
   ; file holders with retry. It runs from $PLUGINSDIR, the working folder too:
   ; a process whose working folder is $INSTDIR keeps it from being replaced.
-  !insertmacro ARGUS_TEXT $2 ArgusPreparing
+  !insertmacro VIGIE_TEXT $2 VigiePreparing
   DetailPrint "$2"
   SetDetailsPrint none
   InitPluginsDir
   SetOutPath "$PLUGINSDIR"
-  File "/oname=argus-installer.exe" "${MAINBINARYSRCPATH}"
+  File "/oname=vigie-installer.exe" "${MAINBINARYSRCPATH}"
   StrCpy $1 "interactive"
   IfSilent 0 +2
     StrCpy $1 "silent"
-  argus_prepare_retry:
+  vigie_prepare_retry:
     SetDetailsPrint none
     ClearErrors
-    ExecWait '"$PLUGINSDIR\argus-installer.exe" --argus-installer-copy "$INSTDIR\${MAINBINARYNAME}.exe" $HWNDPARENT $LANGUAGE $1' $0
+    ExecWait '"$PLUGINSDIR\vigie-installer.exe" --vigie-installer-copy "$INSTDIR\${MAINBINARYNAME}.exe" $HWNDPARENT $LANGUAGE $1' $0
     ${If} ${Errors}
       System::Call 'kernel32::GetLastError() i .r0'
       ${If} $0 = 0
@@ -355,17 +342,17 @@ Section Install
     SetDetailsPrint both
     ${If} $0 != 0
       ${If} $0 != 1223
-        !insertmacro ARGUS_TEXT $2 ArgusCopyFailed
+        !insertmacro VIGIE_TEXT $2 VigieCopyFailed
         DetailPrint "$2"
-        IfSilent argus_prepare_quit 0
-        MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$2" IDRETRY argus_prepare_retry
+        IfSilent vigie_prepare_quit 0
+        MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$2" IDRETRY vigie_prepare_retry
       ${EndIf}
-      argus_prepare_quit:
+      vigie_prepare_quit:
       SetErrorLevel $0
       Quit
     ${EndIf}
 
-  ; Argus: the installer helper has copied the executable, with retry and native error logging.
+  ; Vigie: the installer helper has copied the executable, with retry and native error logging.
   SetOutPath $INSTDIR
 
   !ifmacrodef NSIS_HOOK_PREINSTALL
@@ -445,7 +432,7 @@ Function .onInstSuccess
     ${GetOptions} $CMDLINE "/R" $R0
     ${IfNot} ${Errors}
       ${GetOptions} $CMDLINE "/ARGS" $R0
-      ExecWait '"$INSTDIR\${MAINBINARYNAME}.exe" --argus-launch-installed $R0'
+      ExecWait '"$INSTDIR\${MAINBINARYNAME}.exe" --vigie-launch-installed $R0'
     ${EndIf}
   ${EndIf}
 FunctionEnd
@@ -481,12 +468,12 @@ Section Uninstall
   ; Close verified task manager interface copies before removing their files.
   ${If} $DeleteAppDataCheckboxState = 1
   ${AndIf} $UpdateMode <> 1
-    ExecWait '"$INSTDIR\${MAINBINARYNAME}.exe" --argus-close-copies'
+    ExecWait '"$INSTDIR\${MAINBINARYNAME}.exe" --vigie-close-copies'
   ${EndIf}
 
   ; Delete the app directory and its content from disk
   Delete "$INSTDIR\${MAINBINARYNAME}.exe"
-  ; Argus: a new program the installer helper was still writing when it stopped.
+  ; Vigie: a new program the installer helper was still writing when it stopped.
   Delete "$INSTDIR\${MAINBINARYNAME}.exe.partial"
 
   ; Delete uninstaller
@@ -558,7 +545,7 @@ Section Uninstall
     RmDir /r "$APPDATA\${BUNDLEID}"
     RmDir /r "$LOCALAPPDATA\${BUNDLEID}"
 
-    ; Argus: say what is left rather than appear to have deleted it.
+    ; Vigie: say what is left rather than appear to have deleted it.
     StrCpy $R0 ""
     ${If} ${FileExists} "$APPDATA\${BUNDLEID}\*.*"
       StrCpy $R0 "$R0$\r$\n$APPDATA\${BUNDLEID}"
@@ -567,7 +554,7 @@ Section Uninstall
       StrCpy $R0 "$R0$\r$\n$LOCALAPPDATA\${BUNDLEID}"
     ${EndIf}
     ${If} $R0 != ""
-      MessageBox MB_OK|MB_ICONEXCLAMATION "$(ArgusDataLeft)$\r$\n$R0" /SD IDOK
+      MessageBox MB_OK|MB_ICONEXCLAMATION "$(VigieDataLeft)$\r$\n$R0" /SD IDOK
     ${EndIf}
   ${EndIf}
 

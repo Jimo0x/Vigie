@@ -1,5 +1,5 @@
 //! Text compiled into the programs, deflated here and inflated by
-//! `argus_core::packed` where it is first shown: the translation catalogs,
+//! `vigie_core::packed` where it is first shown: the translation catalogs,
 //! the changelogs and the licence texts would take several megabytes as they
 //! are in the repository.
 #![allow(dead_code)] // No build script uses all of it.
@@ -11,15 +11,12 @@ use std::{
 };
 
 /// The interface languages, as their folders in `locales/` are named, in the
-/// order of `argus_core::i18n::Locale::ALL`.
-pub const LANGUAGES: [&str; 15] = [
-    "zh-CN", "zh-TW", "en-US", "es-ES", "de-DE", "ja-JP", "ko-KR", "fr-FR", "ru-RU", "tr-TR",
-    "pt-BR", "it-IT", "he-IL", "uk-UA", "ar-SA",
-];
+/// order of `vigie_core::i18n::Locale::ALL`.
+pub const LANGUAGES: [&str; 2] = ["en-US", "fr-FR"];
 
 /// Packs the catalogs `locales/<language>/<file>.json`, given with what comes
 /// before their keys, and writes `<name>.rs`, the expression that makes them
-/// an `argus_core::i18n::Catalogs`.
+/// an `vigie_core::i18n::Catalogs`.
 ///
 /// The keys are in one list, and each language is the list of its texts in
 /// the order of the keys, which takes a quarter less room than deflated JSON

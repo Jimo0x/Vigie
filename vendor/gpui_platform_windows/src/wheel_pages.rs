@@ -1,4 +1,4 @@
-//! Argus patch: the delta of a `WM_MOUSEWHEEL`, in pages when the wheel is
+//! Vigie patch: the delta of a `WM_MOUSEWHEEL`, in pages when the wheel is
 //! set to scroll one screen at a time.
 use gpui::{ScrollDelta, point};
 

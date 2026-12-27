@@ -1,4 +1,4 @@
-//! Argus patch: the Windows 11 compositor clock, shared by the platform's
+//! Vigie patch: the Windows 11 compositor clock, shared by the platform's
 //! frame clock and the renderer's chart-layer policy, and whether there is a
 //! compositor to present to.
 use std::sync::LazyLock;
@@ -41,7 +41,7 @@ pub fn compositor_clock_available() -> bool {
 /// seen on Windows builds 26100 and 26300 after `dwm.exe` was ended, and in
 /// session 0, which has no compositor. Should a build answer TRUE regardless,
 /// or the call fail, windows go on drawing; the live test `compositor_loss`
-/// in Argus notices.
+/// in Vigie notices.
 pub fn compositor_running() -> bool {
     unsafe { DwmIsCompositionEnabled() }.map_or(true, |enabled| enabled.as_bool())
 }

@@ -5,8 +5,8 @@ use super::*;
 use crate::frontend::layout::anchor_probe;
 use crate::frontend::mirror::physical;
 use crate::frontend::state::{ColorDrag, ColorPickerState, ColorTarget};
-use argus_core::monitors::parse_hex_color;
 use gpui_kit::gpui::{linear_color_stop, linear_gradient, point, rgb};
+use vigie_core::monitors::parse_hex_color;
 
 const POPOVER_WIDTH: f32 = 224.;
 const POPOVER_HEIGHT: f32 = 226.;

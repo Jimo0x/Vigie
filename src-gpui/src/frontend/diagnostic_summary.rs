@@ -2,10 +2,10 @@
 //! Keep the field allowlist explicit: settings and snapshots contain private data.
 use super::held::Held;
 use super::{Desktop, theme, theme::label, widgets};
-use argus_app::config::BuildKind;
-use argus_core::hardware::{SensorState, SupportGap};
-use argus_view_logic::report_text::one_line as clean;
 use gpui_kit::{App, Window};
+use vigie_app::config::BuildKind;
+use vigie_core::hardware::{SensorState, SupportGap};
+use vigie_view_logic::report_text::one_line as clean;
 
 struct ViewState {
     display: Option<(f32, f32)>,
@@ -32,7 +32,7 @@ impl Desktop {
             scale: window.scale_factor(),
             ui_scale: self.nav.ui_scale,
             font_size: self.nav.font_size,
-            fonts: argus_view_logic::fonts::FontRole::ALL.map(super::appearance::described_family),
+            fonts: vigie_view_logic::fonts::FontRole::ALL.map(super::appearance::described_family),
             interval: self.interval,
             paused: self.paused,
             gaps: self.support_gaps(super::hardware_support::SupportScope::All),
@@ -77,13 +77,13 @@ fn milliseconds(ms: u64) -> String {
     }
 }
 
-fn summary(held: &Held, snapshot: Option<&argus_core::Snapshot>, view: &ViewState) -> String {
+fn summary(held: &Held, snapshot: Option<&vigie_core::Snapshot>, view: &ViewState) -> String {
     let info = &held.info;
     let settings = &held.settings;
     let hardware = snapshot.map(|s| &s.hardware);
     let mut lines = Vec::new();
     let mut row = |key: &str, value: String| {
-        lines.push(argus_core::tr!(
+        lines.push(vigie_core::tr!(
             "settings.about.diagnostics.row",
             name = label(key),
             value = clean(&value)
@@ -252,7 +252,7 @@ fn summary(held: &Held, snapshot: Option<&argus_core::Snapshot>, view: &ViewStat
             ),
         );
     }
-    // Window scale includes Argus's content zoom; monitor bounds do not.
+    // Window scale includes Vigie's content zoom; monitor bounds do not.
     let system_scale = view.scale / (view.ui_scale as f32 / 100.);
     row(
         "settings.about.diagnostics.display",
@@ -285,7 +285,7 @@ fn summary(held: &Held, snapshot: Option<&argus_core::Snapshot>, view: &ViewStat
     row("settings.appearance.monoTitle", view.fonts[1].clone());
     row(
         "settings.about.diagnostics.language",
-        argus_core::i18n::locale().tag().into(),
+        vigie_core::i18n::locale().tag().into(),
     );
     row(
         "settings.about.diagnostics.refresh",
@@ -312,10 +312,10 @@ mod tests {
     use super::{ViewState, clean, dimension, summary, switch, unknown};
     use crate::frontend::held::{Heard, Held};
     use crate::settings::SettingsView;
-    use argus_app::commands::AppInfo;
-    use argus_app::config::BuildKind;
-    use argus_service::taskmgr::{TaskmgrDetail, TaskmgrState};
     use serde_json::json;
+    use vigie_app::commands::AppInfo;
+    use vigie_app::config::BuildKind;
+    use vigie_service::taskmgr::{TaskmgrDetail, TaskmgrState};
 
     /// What is held when a test build starts: fresh settings, and no answer
     /// yet of the privileged service or the task manager replacement.
@@ -332,7 +332,7 @@ mod tests {
                 task_manager: false,
                 portable: false,
                 kernel_sensors_supported: true,
-                board: argus_core::hardware::BoardIdentity {
+                board: vigie_core::hardware::BoardIdentity {
                     manufacturer: Some("Contoso".into()),
                     product: Some("Example Board".into()),
                     bios: Some("1.23".into()),
@@ -363,20 +363,20 @@ mod tests {
         settings.minimized_interval = 10000;
         settings.tray_interval = 5000;
         settings.update_proxy = "private-proxy".into();
-        settings.rules = vec![argus_core::rules::ProcessRule {
+        settings.rules = vec![vigie_core::rules::ProcessRule {
             id: "private-rule".into(),
             name: "private-rule.exe".into(),
             enabled: true,
             ..Default::default()
         }];
-        let mut replacement = argus_service::taskmgr::Status::default();
+        let mut replacement = vigie_service::taskmgr::Status::default();
         replacement.state = TaskmgrState::Conflict;
         replacement.detail = TaskmgrDetail::Text {
             message: "private-error".into(),
         };
         replacement.recovery_path = "private-path".into();
         held.taskmgr = Heard::Told(replacement);
-        let snapshot: argus_core::Snapshot = serde_json::from_value(json!({
+        let snapshot: vigie_core::Snapshot = serde_json::from_value(json!({
             "hardware": {
                 "cpu": {"name": "Example CPU", "cores": 14, "logical": 20, "family": 25, "model": 116, "stepping": 1},
                 "cpuSensors": {"state": "ready", "smuState": "unsupportedTable", "smuTableVersion": 4980743},
@@ -389,7 +389,7 @@ mod tests {
         }))
         .unwrap();
         let seen = ViewState {
-            gaps: argus_core::hardware::support_gaps(&snapshot.hardware),
+            gaps: vigie_core::hardware::support_gaps(&snapshot.hardware),
             ..view()
         };
         let first = summary(&held, Some(&snapshot), &seen);
@@ -440,10 +440,10 @@ mod tests {
         // for yet, and neither reads as the state a status starts from.
         held.privilege = Heard::Nothing;
         assert_eq!(summary(&held, None, &view()), report);
-        held.privilege = Heard::Told(argus_service::ServiceStatus::default());
+        held.privilege = Heard::Told(vigie_service::ServiceStatus::default());
         assert_ne!(summary(&held, None, &view()), report);
         held.privilege = Heard::NotYet;
-        held.taskmgr = Heard::Told(argus_service::taskmgr::Status::default());
+        held.taskmgr = Heard::Told(vigie_service::taskmgr::Status::default());
         assert_ne!(summary(&held, None, &view()), report);
     }
 
@@ -452,7 +452,7 @@ mod tests {
         crate::catalog::register();
         assert_eq!(clean("  CPU\n\r\t```\u{202e}X  "), "CPU   ''' X");
         assert_eq!(clean(&"x".repeat(512)).len(), 256);
-        let mut snapshot = argus_core::Snapshot::default();
+        let mut snapshot = vigie_core::Snapshot::default();
         std::sync::Arc::make_mut(&mut snapshot.hardware.cpu).name = "CPU\n```\nInjected".into();
         let report = summary(&held(), Some(&snapshot), &view());
         assert_eq!(report.matches("```").count(), 2);

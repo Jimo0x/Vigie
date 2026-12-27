@@ -18,7 +18,7 @@ impl Desktop {
     }
 
     /// The key of the row that stands for a process's app in the apps view.
-    pub(in crate::frontend) fn app_row_key(&self, process: &argus_core::ProcessRow) -> String {
+    pub(in crate::frontend) fn app_row_key(&self, process: &vigie_core::ProcessRow) -> String {
         let processes = self.snapshot.as_ref().map_or(&[][..], |s| &s.processes);
         let key = model::app_key(processes, process);
         match self.user_groups() {
@@ -64,7 +64,7 @@ impl Desktop {
             return Vec::new();
         };
         // Windows lets a user end their own session; another user's takes
-        // administrator rights, which only an elevated Argus has.
+        // administrator rights, which only an elevated Vigie has.
         let allowed = heading.current || self.held.info.elevated;
         let mut sign_out = MenuItem::new(
             label("processes.user.signOut.action"),
@@ -139,7 +139,7 @@ impl Desktop {
     }
 
     /// The answer to signing a user out: a notice either way. Signing the
-    /// own user out ends Argus with the session, usually before it shows.
+    /// own user out ends Vigie with the session, usually before it shows.
     pub(in crate::frontend) fn signed_out(
         &mut self,
         failure: Option<(&crate::app_command::HostActionError, &str)>,

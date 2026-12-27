@@ -1,7 +1,6 @@
 //! About: the app and this build (its version, permissions and the notes of
 //! what it changed), then where to find help. A page of its own in the
 //! navigation, after Settings.
-mod community;
 mod update_check;
 
 use super::*;
@@ -257,7 +256,7 @@ impl Desktop {
                             .font_family(theme::display_font())
                             .text_size(theme::font(24.))
                             .font_weight(theme::LABEL_WEIGHT)
-                            .child(argus_app::config::product_name()),
+                            .child(vigie_app::config::product_name()),
                     )
                     .child(
                         div()
@@ -280,7 +279,10 @@ impl Desktop {
             } else {
                 "settings.about.standard"
             })))
-            .child(line(format!("© 2026 {}", env!("CARGO_PKG_AUTHORS"))));
+            .child(line(format!(
+                "© 2026 {}",
+                env!("CARGO_PKG_AUTHORS").replace(':', ", ")
+            )));
         let hero = if narrow {
             hero.child(details).child(mark)
         } else {
@@ -365,7 +367,6 @@ impl Desktop {
         if self.kernel_sensors_supported() {
             cards.push(self.support_card(cx).element);
         }
-        cards.push(self.community_links(content, window, cx));
         if self.portable() {
             cards.push(
                 self.setting_text(
@@ -482,7 +483,7 @@ impl Desktop {
     /// along its foot opens the pages most visits are for.
     fn project_links(&mut self, narrow: bool, cx: &mut Context<Self>) -> AnyElement {
         let p = self.nav.palette;
-        let website = text(argus_app::config::manifest(), "homepage");
+        let website = text(vigie_app::config::manifest(), "homepage");
         div()
             .mt(px(8.))
             .grid()

@@ -1,10 +1,10 @@
 //! The desktop registers its existing catalogs with the shared translation API
-//! (`argus_view_logic::catalog`, which embeds them).
-use argus_core::i18n::{self, Locale, Overlay};
-use argus_plugin::{LanguageTag, Script};
+//! (`vigie_view_logic::catalog`, which embeds them).
 use std::sync::Arc;
+use vigie_core::i18n::{self, Locale, Overlay};
+use vigie_plugin::{LanguageTag, Script};
 
-pub use argus_view_logic::catalog::register;
+pub use vigie_view_logic::catalog::register;
 
 /// Sets the language of all text to a built-in one.
 pub fn set_locale(locale: Locale) {
@@ -66,18 +66,15 @@ pub(crate) fn script_fonts() -> &'static [&'static str] {
 
 #[cfg(test)]
 mod tests {
-    use argus_core::i18n::Locale;
-    use argus_plugin::LanguageTag;
+    use vigie_core::i18n::Locale;
+    use vigie_plugin::LanguageTag;
 
     #[test]
     fn every_built_in_language_is_a_tag_plugins_could_have() {
         for locale in Locale::ALL {
             let tag = LanguageTag::parse(locale.tag()).unwrap();
             assert_eq!(tag.as_str(), locale.tag());
-            assert_eq!(
-                tag.script().right_to_left(),
-                matches!(locale, Locale::HeIl | Locale::ArSa)
-            );
+            assert!(!tag.script().right_to_left());
         }
     }
 }

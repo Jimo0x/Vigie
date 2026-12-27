@@ -29,7 +29,7 @@ struct WidthShape {
     types: model::TypeGrouping,
     columns: Vec<String>,
     marks: name_marks::Shown,
-    language: argus_core::i18n::Revision,
+    language: vigie_core::i18n::Revision,
     byte_unit: ByteUnit,
 }
 /// What the measured list is built from besides the sample, taken on the
@@ -46,7 +46,7 @@ pub(in crate::frontend) struct WidthSource {
 impl WidthSource {
     /// The rows of `snapshot`'s processes with every group open and nothing
     /// searched (`model::ProcessOptions::open`), as the widths read them.
-    pub(in crate::frontend) fn build(self, snapshot: &Arc<argus_core::Snapshot>) -> WidthRows {
+    pub(in crate::frontend) fn build(self, snapshot: &Arc<vigie_core::Snapshot>) -> WidthRows {
         let none = HashSet::new();
         let users = model::UserGroups::grouping(&snapshot.sessions, self.shape.users);
         let leaks = crate::frontend::leaks::LeakAnnotations::compute(snapshot, &self.leaks);
@@ -95,7 +95,7 @@ impl Desktop {
             types: self.type_grouping(),
             columns: keys,
             marks: name_marks::Shown::load(&self.prefs),
-            language: argus_core::i18n::revision(),
+            language: vigie_core::i18n::revision(),
             byte_unit: ByteUnit::current(),
         }
     }

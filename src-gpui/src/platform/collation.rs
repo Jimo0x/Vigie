@@ -1,9 +1,9 @@
 //! Windows NLS collation provider (`LCMapStringEx`), registered with
-//! `argus_view_logic::collation`. Matches Windows Task Manager and File
+//! `vigie_view_logic::collation`. Matches Windows Task Manager and File
 //! Explorer ordering: numeric sequences by value, Latin letters before CJK
 //! ideographs, and Chinese ideographs in Pinyin order under `zh-CN`.
-use argus_view_logic::collation::CollationProvider;
 use std::sync::Arc;
+use vigie_view_logic::collation::CollationProvider;
 use windows::core::{PCWSTR, w};
 
 #[link(name = "kernel32")]
@@ -140,15 +140,15 @@ fn sort_key_in(name: PCWSTR, text: &str) -> Option<Arc<[u8]>> {
 #[cfg(test)]
 mod tests {
     use super::Win32CollationProvider;
-    use argus_core::i18n::Locale;
-    use argus_view_logic::collation::key_with;
+    use vigie_core::i18n::Locale;
+    use vigie_view_logic::collation::key_with;
 
     /// Sorts `names` in `locale` without touching the process-wide locale.
-    fn sorted(locale: Locale, names: &[&str]) -> Vec<String> {
+    fn sorted(tag: &str, names: &[&str]) -> Vec<String> {
         let provider = Win32CollationProvider;
         let mut names: Vec<_> = names
             .iter()
-            .map(|name| (key_with(&provider, locale.tag(), name), name.to_string()))
+            .map(|name| (key_with(&provider, tag, name), name.to_string()))
             .collect();
         names.sort_by(|a, b| a.0.cmp(&b.0));
         names.into_iter().map(|(_, name)| name).collect()
@@ -156,7 +156,7 @@ mod tests {
 
     // Expected orders are those of Windows NLS collation for each locale.
     const NAMES: [&str; 14] = [
-        "Argus",
+        "Vigie",
         "东方财富终端",
         "item 10",
         "ACCUserPS",
@@ -175,15 +175,15 @@ mod tests {
     #[test]
     fn chinese_puts_latin_first_then_han_in_pinyin_order() {
         assert_eq!(
-            sorted(Locale::ZhCn, &NAMES),
+            sorted("zh-CN", &NAMES),
             [
                 "9x",
                 "10x",
                 "ACCUserPS",
-                "Argus",
                 "chrome.exe",
                 "item 9",
                 "item 10",
+                "Vigie",
                 "Windows 小组件",
                 "东方财富终端",
                 "网易UU远程",
@@ -198,15 +198,15 @@ mod tests {
     #[test]
     fn english_puts_latin_first_and_han_by_code_point() {
         assert_eq!(
-            sorted(Locale::EnUs, &NAMES),
+            sorted("en-US", &NAMES),
             [
                 "9x",
                 "10x",
                 "ACCUserPS",
-                "Argus",
                 "chrome.exe",
                 "item 9",
                 "item 10",
+                "Vigie",
                 "Windows 小组件",
                 "东方财富终端",
                 "中文45",
@@ -223,7 +223,7 @@ mod tests {
         let provider = Win32CollationProvider;
         assert_eq!(
             key_with(&provider, Locale::EnUs.tag(), ""),
-            key_with(&provider, Locale::ZhCn.tag(), "")
+            key_with(&provider, "zh-CN", "")
         );
         // One Windows has no rules for is ordered by no language's.
         let others = ["nl-NL", "sr-Latn-RS", "tlh"];
@@ -242,9 +242,6 @@ mod tests {
         }
         let long_a = format!("{}9", "东方财富终端".repeat(40));
         let long_b = format!("{}10", "东方财富终端".repeat(40));
-        assert!(
-            key_with(&provider, Locale::ZhCn.tag(), &long_a)
-                < key_with(&provider, Locale::ZhCn.tag(), &long_b)
-        );
+        assert!(key_with(&provider, "zh-CN", &long_a) < key_with(&provider, "zh-CN", &long_b));
     }
 }

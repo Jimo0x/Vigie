@@ -242,7 +242,7 @@ fn eq_ascii_ignore_case(wide: &[u16], ascii: &[u8]) -> bool {
 }
 
 /// Whether `hwnd` is a Windows desktop host (`GetShellWindow`, `Progman`, or a
-/// desktop `WorkerW`). Placing Argus behind a desktop host hides it behind the
+/// desktop `WorkerW`). Placing Vigie behind a desktop host hides it behind the
 /// desktop itself.
 fn is_desktop_host(hwnd: HWND) -> bool {
     unsafe {

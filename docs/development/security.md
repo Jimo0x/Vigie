@@ -1,69 +1,58 @@
-# 依赖与安全维护
+# Dependencies and Security Maintenance
 
-本页说明工具链与依赖的版本管理和漏洞检查，列出进程操作、特权服务、更新签名与诊断日志的安全边界，并记录停维护依赖的后续迁移。
+This page describes toolchain and dependency version management and vulnerability checks, outlines the security boundaries for process operations, the privileged service, update signing, and diagnostic logs, and tracks planned migrations off unmaintained dependencies.
 
-## 工具链与依赖
+## Toolchains and Dependencies
 
-`Cargo.toml`、`.rust-version`、`.node-version` 与 `package.json` 声明工具链版本，`Cargo.lock` 和 `pnpm-lock.yaml` 锁定依赖。`pnpm check:security` 检查依赖漏洞。
+`Cargo.toml`, `.node-version`, and `package.json` declare toolchain versions, while `Cargo.lock` and `pnpm-lock.yaml` pin dependencies. `pnpm check:security` checks for dependency vulnerabilities.
 
-升级依赖后，依次完成以下步骤：
+After upgrading dependencies, complete the following steps in order:
 
-1. 运行 `node scripts/notices.mjs`，更新第三方声明。
-2. 运行 `start.bat check`。
+1. Run `node scripts/notices.mjs` to update third-party notices.
+2. Run `start.bat check`.
 
-## 安全边界
+## Security Boundaries
 
-以下各节说明进程操作、特权服务、更新签名、诊断日志与验证环境的规则。
+The following sections describe the rules for process operations, the privileged service, update signing, diagnostic logs, and verification environments.
 
-### 进程操作
+### Process Operations
 
-进程操作按 PID 与创建时间核对目标身份并拦截关键进程，规则见[进程操作与会话](../architecture/core/operations.md)。以其他账户运行新任务时，密码以按值传递的 `SecretString` 进入 `argus_app::tasks`，`TaskOptions` 调试输出遮蔽命令与凭据，UTF-8 与 UTF-16 缓冲区释放时清零。
+Process operations verify target identity by PID and creation time and block critical processes; see [Process Operations and Sessions](../architecture/core/operations.md). When running a new task as another user, the password enters `vigie_app::tasks` by value as a `SecretString`, `TaskOptions` debug formatting redacts the command and credentials, and both UTF-8 and UTF-16 buffers are zeroized on drop.
 
-### 特权服务
+### Privileged Service
 
-特权服务根据调用账户和命令类型授权，内核传感器通过固定的 PawnIO 模块读取。权限边界见[特权服务](../architecture/privileged-service.md)。
+The privileged service authorizes requests by calling account and command type, and reads kernel sensors through fixed PawnIO modules. For permission boundaries, see [Privileged Service](../architecture/privileged-service.md).
 
-### 更新签名
+### Update Signing
 
-客户端使用 `resources/app.json` 中的公钥，分别校验安装包和更新说明的 Minisign（Ed25519）与 ML-DSA-65 签名。两种签名都必须有效且绑定目标版本。安装包校验失败时拒绝安装，更新说明校验失败时隐藏该说明。密钥管理与签名流程见[更新签名密钥](release.md#更新签名密钥)。
+Clients use the public key (and optional post-quantum public keys) in `resources/app.json` to verify the signatures and version numbers of update installers and release notes; for key management and the signing pipeline, see Update Signing Keys.
 
-### 语言插件
+### Diagnostic Logs
 
-[语言插件](../guide/settings/language-plugins.md)来自第三方，一律视为不可信的数据。边界如下：
+Diagnostic logs record only the failing stage, system error code, and the path directly involved in the failure, rate-limiting repeated errors by category; for the mechanism, see [Collection Layer](../architecture/core.md).
 
-- **只有数据**：`crates/argus-plugin` 把字节解析为校验过的文字，不访问文件、网络与系统接口，禁止 `unsafe`。依赖范围由 `scripts/tests/plugin-policy.test.mjs` 固定。
-- **每次加载完整校验**：文件大小、条数、字段与每条译文在每次读取时重新检查，不信任此前的结果。
-- **受保护的文字**：授权、删除、结束进程与信任状态的文字不接受插件的译文，未分类的键视为受保护，见[语言插件可以替换的文案](i18n.md#语言插件可以替换的文案)。
-- **文件位置**：插件保存在本机应用数据目录中，文件名由标识的摘要生成，不使用插件提供的文字。目录与文件为链接时拒绝使用。
-- **恢复**：新启用的插件须在 15 秒内确认；使用插件启动时未能完成，下次启动跳过该插件。
-- **其他进程**：特权服务、安装程序与 AI 只读查询不使用插件的文字。日志只记录语言标签与数量。
+### Verification Environments
 
-### 诊断日志
+Installation, uninstallation, and service changes are verified in isolated environments.
 
-诊断日志仅记录失败阶段、系统错误码与直接参与失败的路径并按类限频，机制见[采集层](../architecture/core.md)。
+## Migrating Unmaintained Dependencies
 
-### 验证环境
+The review of these indirect Windows build dependencies on 2026-11-06 deferred replacement and kept maintenance advisories visible in regular audits. Future migrations must recheck component interfaces, text and icon rendering, input interaction, and resource overhead.
 
-安装、卸载和服务变更在隔离环境中验证。
-
-## 停维护依赖的后续迁移
-
-2026-11-06 核对了以下 Windows 构建中的间接依赖。当时暂缓替换，保留常规审计中的维护提示。后续迁移需复核组件接口、文字与图标绘制、输入交互及资源开销。
-
-| 依赖 | 当前引入路径 | 维护公告 | 后续方向 |
+| Dependency | Current path | Advisory | Planned direction |
 | --- | --- | --- | --- |
-| `paste 1.0.15` | `gpui-component` | [RUSTSEC-2024-0436](https://rustsec.org/advisories/RUSTSEC-2024-0436.html) | 评估维护中的 `pastey`，复核宏展开 |
-| `ttf-parser 0.25.1` | `gpui` | [RUSTSEC-2026-0192](https://rustsec.org/advisories/RUSTSEC-2026-0192.html) | 跟进上游迁移直接字体查询，评估 Skrifa／Fontations，保留字体覆盖检查 |
+| `paste 1.0.15` | `gpui-component` | [RUSTSEC-2024-0436](https://rustsec.org/advisories/RUSTSEC-2024-0436.html) | Evaluate maintained `pastey` and review macro expansion |
+| `ttf-parser 0.25.1` | `gpui` | [RUSTSEC-2026-0192](https://rustsec.org/advisories/RUSTSEC-2026-0192.html) | Follow upstream direct font lookup migration, evaluate Skrifa / Fontations, keep font coverage checks |
 
-2026-12-18 迁移到 GPUI Kit 1.0 与官方 `gpui` 0.3.0 后，`instant 0.1.13`（[RUSTSEC-2024-0384](https://rustsec.org/advisories/RUSTSEC-2024-0384.html)）与 `chrono 0.4.45`（[RUSTSEC-2026-0543](https://rustsec.org/advisories/RUSTSEC-2026-0543.html)）已不在依赖树中。上表只余 GPUI Kit 引入的 `paste` 与 vendored GPUI 引入的 `ttf-parser`。
+After migrating to GPUI Kit 1.0 and the official `gpui` 0.3.0 on 2026-12-18, `instant 0.1.13` ([RUSTSEC-2024-0384](https://rustsec.org/advisories/RUSTSEC-2024-0384.html)) and `chrono 0.4.45` ([RUSTSEC-2026-0543](https://rustsec.org/advisories/RUSTSEC-2026-0543.html)) are no longer in the dependency tree. The table above lists only `paste`, brought in by GPUI Kit, and `ttf-parser`, brought in by vendored GPUI.
 
-2026-12-05 升级到 GPUI Kit 0.12.0 后，GPUI Kit 仍引入 `instant` 与 `paste`，vendored GPUI 引入 `chrono` 与 `ttf-parser`。SVG 依赖 `usvg` 0.49 改用 HarfRust，`rustybuzz`（[RUSTSEC-2026-0206](https://rustsec.org/advisories/RUSTSEC-2026-0206.html)）已不在依赖树中。迁移需与现有的本地 GPUI 补丁一并评估。
+After upgrading to GPUI Kit 0.12.0 on 2026-12-05, GPUI Kit still brings in `instant` and `paste`, and vendored GPUI brings in `chrono` and `ttf-parser`. The SVG dependency `usvg` 0.49 switched to HarfRust, removing `rustybuzz` ([RUSTSEC-2026-0206](https://rustsec.org/advisories/RUSTSEC-2026-0206.html)) from the dependency tree. Migrations must be evaluated alongside existing local GPUI patches.
 
-锁文件中的 `rustls-pemfile`、`zbus_names`、`zvariant`、`zvariant_derive` 另有停维护提示，当前 Windows 目标的依赖树未使用这些包。扩展平台时重新核对。
+The lockfile also triggers unmaintained advisories for `rustls-pemfile`, `zbus_names`, `zvariant`, and `zvariant_derive`, none of which are used in the current Windows target dependency tree. Re-check them when adding new platforms.
 
-每次发版以最新的审计数据库与实际的目标依赖树为准，相关的检查命令如下，`<包名>` 为要核对的依赖：
+For each release, verify against the latest advisory database and actual target dependency tree with the following commands, where `<package>` is the dependency to inspect:
 
 ```powershell
 pnpm check:security
-cargo tree --target x86_64-pc-windows-msvc -i <包名>
+cargo tree --target x86_64-pc-windows-msvc -i <package>
 ```

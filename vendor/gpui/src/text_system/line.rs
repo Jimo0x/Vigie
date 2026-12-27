@@ -7,10 +7,10 @@ use derive_more::{Deref, DerefMut};
 use smallvec::SmallVec;
 use std::{ops::Range, sync::Arc};
 
-#[path = "line/argus_bidi_color.rs"]
-mod argus_bidi_color;
-pub use argus_bidi_color::paint_physical;
-pub(crate) use argus_bidi_color::{mirrored as painted_align, row_offset, row_width};
+#[path = "line/vigie_bidi_color.rs"]
+mod vigie_bidi_color;
+pub use vigie_bidi_color::paint_physical;
+pub(crate) use vigie_bidi_color::{mirrored as painted_align, row_offset, row_width};
 
 /// Pre-computed glyph data for efficient painting without per-glyph cache lookups.
 ///
@@ -545,8 +545,8 @@ fn paint_line(
         let padding_top = (line_height - layout.ascent - layout.descent) / 2.;
         let baseline_offset = point(px(0.), padding_top + layout.ascent);
         let underline_y_offset = underline_y_offset(line_height, layout.ascent, layout.descent);
-        // Argus patch: see `argus_bidi_color`.
-        let mut style_runs = argus_bidi_color::StyleRuns::new(decoration_runs, layout);
+        // Vigie patch: see `vigie_bidi_color`.
+        let mut style_runs = vigie_bidi_color::StyleRuns::new(decoration_runs, layout);
         let mut wraps = wrap_boundaries.iter().peekable();
         let mut color = black();
         let mut current_underline: Option<(Point<Pixels>, UnderlineStyle, Range<usize>)> = None;
@@ -627,7 +627,7 @@ fn paint_line(
                         layout,
                         wraps.peek(),
                     );
-                    // Argus patch: the last line ends where its own start puts it,
+                    // Vigie patch: the last line ends where its own start puts it,
                     // and a decoration going on starts where the next row does.
                     first_glyph_x = glyph_origin.x;
                     if let Some((underline_origin, _, _)) = current_underline.as_mut() {
@@ -645,15 +645,15 @@ fn paint_line(
                     None;
                 let mut finished_strikethrough: Option<(Point<Pixels>, StrikethroughStyle)> = None;
                 match style_runs.step(glyph.index) {
-                    argus_bidi_color::StyleStep::Same => {}
-                    argus_bidi_color::StyleStep::Run(style_run_start, style_run) => {
+                    vigie_bidi_color::StyleStep::Same => {}
+                    vigie_bidi_color::StyleStep::Run(style_run_start, style_run) => {
                         let style_run_end = style_run_start + style_run.len as usize;
                         if let Some((_, underline_style, underline_range)) = &mut current_underline
                         {
                             if style_run.underline.as_ref() != Some(underline_style) {
                                 finished_underline = current_underline.take();
                             } else {
-                                // Argus patch: right-to-left glyphs meet runs
+                                // Vigie patch: right-to-left glyphs meet runs
                                 // in falling byte order.
                                 underline_range.start = underline_range.start.min(style_run_start);
                                 underline_range.end = underline_range.end.max(style_run_end);
@@ -691,7 +691,7 @@ fn paint_line(
 
                         color = style_run.color;
                     }
-                    argus_bidi_color::StyleStep::Past => {
+                    vigie_bidi_color::StyleStep::Past => {
                         finished_underline = current_underline.take();
                         finished_strikethrough = current_strikethrough.take();
                     }
@@ -809,8 +809,8 @@ fn paint_line_background(
     window: &mut Window,
 ) -> Result<()> {
     window.paint_layer(|window| {
-        // Argus patch: see `argus_bidi_color`.
-        let mut style_runs = argus_bidi_color::StyleRuns::new(decoration_runs, layout);
+        // Vigie patch: see `vigie_bidi_color`.
+        let mut style_runs = vigie_bidi_color::StyleRuns::new(decoration_runs, layout);
         let mut wraps = wrap_boundaries.iter().peekable();
         let mut current_background: Option<(Point<Pixels>, Hsla)> = None;
         let text_system = window.text_system().clone();
@@ -825,7 +825,7 @@ fn paint_line_background(
             ),
             origin.y,
         );
-        // Argus patch: where the current line starts, aligned, for the end of
+        // Vigie patch: where the current line starts, aligned, for the end of
         // the last one.
         let mut line_start_x = glyph_origin.x;
         // Each glyph is placed from an anchor, not by adding up the steps from the start of
@@ -870,7 +870,7 @@ fn paint_line_background(
                         wraps.peek(),
                     );
                     line_start_x = glyph_origin.x;
-                    // Argus patch: a background going on starts where the next
+                    // Vigie patch: a background going on starts where the next
                     // row does.
                     if let Some((background_origin, _)) = current_background.as_mut() {
                         background_origin.x = glyph_origin.x;
@@ -882,8 +882,8 @@ fn paint_line_background(
 
                 let mut finished_background: Option<(Point<Pixels>, Hsla)> = None;
                 match style_runs.step(glyph.index) {
-                    argus_bidi_color::StyleStep::Same => {}
-                    argus_bidi_color::StyleStep::Run(_, style_run) => {
+                    vigie_bidi_color::StyleStep::Same => {}
+                    vigie_bidi_color::StyleStep::Run(_, style_run) => {
                         if let Some((_, background_color)) = &mut current_background
                             && style_run.background_color.as_ref() != Some(background_color)
                         {
@@ -896,7 +896,7 @@ fn paint_line_background(
                             ));
                         }
                     }
-                    argus_bidi_color::StyleStep::Past => {
+                    vigie_bidi_color::StyleStep::Past => {
                         finished_background = current_background.take();
                     }
                 }
@@ -957,8 +957,8 @@ fn aligned_origin_x(
 
     let line_width = end_of_line - last_glyph_x;
 
-    // Argus patch: see `argus_bidi_color::mirrored`.
-    match argus_bidi_color::mirrored(align) {
+    // Vigie patch: see `vigie_bidi_color::mirrored`.
+    match vigie_bidi_color::mirrored(align) {
         TextAlign::Left => origin.x,
         TextAlign::Center => (origin.x * 2.0 + align_width - line_width) / 2.0,
         TextAlign::Right => origin.x + align_width - line_width,
@@ -1274,7 +1274,7 @@ mod tests {
                             glyph_ix: 2,
                         }]),
                         wrap_width: Some(px(16.)),
-                        argus_key: None,
+                        vigie_key: None,
                     }),
                     text: line.text,
                     decoration_runs: line.decoration_runs.into_vec(),

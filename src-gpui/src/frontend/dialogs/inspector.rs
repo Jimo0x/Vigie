@@ -1,7 +1,7 @@
 //! A process detail dialog composed from the page toolbar and table primitives.
 use super::*;
-use argus_core::inspector::{Kind, Request};
-use argus_view_logic::inspector::{export_text, headings};
+use vigie_core::inspector::{Kind, Request};
+use vigie_view_logic::inspector::{export_text, headings};
 mod table;
 pub(in crate::frontend) use table::InspectionTable;
 
@@ -25,7 +25,7 @@ impl Desktop {
         let opening = modal.id;
         let request = Request {
             pid: modal.args["pid"].as_u64().unwrap_or(0) as u32,
-            create_time: argus_core::ProcessBirthMs(
+            create_time: vigie_core::ProcessBirthMs(
                 modal.args["createTime"].as_i64().unwrap_or(-1),
             ),
             kind,
@@ -115,7 +115,7 @@ impl Desktop {
                         .child(format!("{} · PID {}", modal.title, modal.args["pid"])),
                 ),
         );
-        // Actions belong beside the view switch, as on Argus's page bars.
+        // Actions belong beside the view switch, as on Vigie's page bars.
         let toolbar = div()
             .flex()
             .flex_wrap()

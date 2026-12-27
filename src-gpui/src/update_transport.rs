@@ -1,11 +1,11 @@
 //! Signed update transport: the manifest, the download and the check of its
 //! signatures. Application lifecycle and installation stay in updater.rs.
 use crate::update_signature::{Signatures, TrustedKeys, verify_update};
-use argus_update_signature::{Arch, Artifact};
 use futures_util::{Stream, StreamExt};
 use serde_json::Value;
 use std::{fmt, time::Duration};
 use url::Url;
+use vigie_update_signature::{Arch, Artifact};
 
 // Both x64 and ARM64 release installers fit comfortably below 512 MiB.
 const MAX_INSTALLER_BYTES: usize = 512 * 1024 * 1024;
@@ -25,9 +25,9 @@ impl fmt::Display for Error {
         match self {
             Self::Reqwest(error) => write!(f, "{error}"),
             Self::ReleaseNotFound | Self::Prerelease => {
-                f.write_str(&argus_core::tr!("updater.notFound"))
+                f.write_str(&vigie_core::tr!("updater.notFound"))
             }
-            _ => f.write_str(&argus_core::tr!("updater.signatureFailed")),
+            _ => f.write_str(&vigie_core::tr!("updater.signatureFailed")),
         }
     }
 }
@@ -81,7 +81,7 @@ fn client(timeout: Duration) -> Result<reqwest::Client, Error> {
     Ok(reqwest::Client::builder()
         .https_only(true)
         .timeout(timeout)
-        .user_agent(concat!("Argus/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("Vigie/", env!("CARGO_PKG_VERSION")))
         .build()?)
 }
 /// The most of a manifest that is read; installed copies stop there too.
@@ -383,11 +383,11 @@ mod fuzz {
         let manifest = serde_json::json!({
             "version": "v99.0.0-beta.1", "pub_date": "2026-12-04T14:32:05Z",
             "platforms": {"windows-x86_64": entry, "windows-x86_64-nsis": entry, "windows-aarch64": entry},
-            "argus": {"releaseNotes": "{}", "signature": "c2ln", "pqSignature": null},
+            "vigie": {"releaseNotes": "{}", "signature": "c2ln", "pqSignature": null},
             "notes": ["zh-CN", "en-US", "de-DE"],
         });
         let installed = semver::Version::parse("0.9.1").unwrap();
-        argus_fuzz::Fuzz::new("host-update-manifests", [manifest.to_string()])
+        vigie_fuzz::Fuzz::new("host-update-manifests", [manifest.to_string()])
             .json()
             .words(&[
                 "99999999999999999999",

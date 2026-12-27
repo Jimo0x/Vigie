@@ -63,7 +63,7 @@ use windows::{
     },
     core::{HSTRING, Interface},
 };
-// Argus patch: Argus's renderer files (`use super::*`) name these.
+// Vigie patch: Vigie's renderer files (`use super::*`) name these.
 #[allow(unused_imports)]
 use std::sync::OnceLock;
 #[allow(unused_imports)]
@@ -123,13 +123,13 @@ use composed_present::{FlatBitmap, composed_present_requested};
 #[path = "flip_check.rs"]
 mod flip_check;
 use flip_check::FlipCheck;
-#[path = "argus_renderer.rs"]
-mod argus_renderer;
+#[path = "vigie_renderer.rs"]
+mod vigie_renderer;
 #[path = "resize_timing.rs"]
 mod resize_timing;
 #[path = "subpixel_backdrop.rs"]
 mod subpixel_backdrop;
-pub use argus_renderer::{PresentOutcome, is_device_lost_error};
+pub use vigie_renderer::{PresentOutcome, is_device_lost_error};
 
 const TAKEOVER_PASSES: usize = 4;
 
@@ -286,7 +286,7 @@ struct FrameWork {
 
 struct DirectXGlobalElements {
     replacement_blend: ID3D11BlendState,
-    /// Straight-alpha source-over for R8 coverage images (`over_coverage` in argus_sprites.hlsl).
+    /// Straight-alpha source-over for R8 coverage images (`over_coverage` in vigie_sprites.hlsl).
     coverage_blend: ID3D11BlendState,
     last_params: Option<GlobalParams>,
     global_params_buffer: Option<ID3D11Buffer>,
@@ -385,7 +385,7 @@ impl D3D11Renderer {
                     directx_devices,
                 );
                 log::warn!(
-                    target: "argus::graphics",
+                    target: "vigie::graphics",
                     "Falling back to HWND swap chain without DirectComposition"
                 );
                 disable_direct_composition = true;
@@ -420,7 +420,7 @@ impl D3D11Renderer {
                     directx_devices,
                 );
                 log::warn!(
-                    target: "argus::graphics",
+                    target: "vigie::graphics",
                     "Falling back to HWND swap chain without DirectComposition"
                 );
                 disable_direct_composition = true;
@@ -535,7 +535,7 @@ impl D3D11Renderer {
         }
     }
 
-    /// Argus patch: resizes the render target and reports a failure, which
+    /// Vigie patch: resizes the render target and reports a failure, which
     /// the window answers by asking for a frame on recovered devices.
     pub fn try_resize(&mut self, new_size: Size<DevicePixels>) -> Result<()> {
         let width = new_size.width.0.max(1) as u32;
@@ -1813,7 +1813,7 @@ pub(crate) mod shader_resources {
             (ShaderModule::PolychromeSprite, ShaderStage::Fragment) => {
                 compiled_shader!("polychrome_sprite_ps")
             }
-            // Argus patch: see argus_sprites.hlsl and argus_subpixel_backdrop.hlsl.
+            // Vigie patch: see vigie_sprites.hlsl and vigie_subpixel_backdrop.hlsl.
             (ShaderModule::ChartFilter, ShaderStage::Vertex) => compiled_shader!("chart_filter_vs"),
             (ShaderModule::ChartFilter, ShaderStage::Fragment) => compiled_shader!("chart_filter_ps"),
             (ShaderModule::ChartBackdrop, ShaderStage::Vertex) => {

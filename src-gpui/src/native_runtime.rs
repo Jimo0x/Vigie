@@ -5,7 +5,6 @@ use crate::{
     settings::SettingsStore,
     update_state::{UpdateStatus, Updates},
 };
-use argus_app::settings::DeskStyle;
 use std::{
     collections::VecDeque,
     path::PathBuf,
@@ -15,10 +14,11 @@ use std::{
     },
 };
 pub use url::Url;
+use vigie_app::settings::DeskStyle;
 use windows::Win32::{Foundation::HWND, UI::WindowsAndMessaging::*};
 
 pub type Result<T> = anyhow::Result<T>;
-pub use argus_app::channel::Channel;
+pub use vigie_app::channel::Channel;
 pub struct Config {
     pub identifier: String,
 }
@@ -36,19 +36,19 @@ impl Paths {
 }
 /// Test identities may keep their folders below a root of their own, so that a
 /// sandbox without access to the real application-data folders can run them.
-const TEST_DATA_ROOT: &str = "ARGUS_TEST_DATA_ROOT";
+const TEST_DATA_ROOT: &str = "VIGIE_TEST_DATA_ROOT";
 impl Paths {
     fn directory(&self, base: &str) -> Result<PathBuf> {
         self.directory_in(base, |name| std::env::var_os(name))
     }
-    /// `<base>\<identifier>`, or `<ARGUS_TEST_DATA_ROOT>\<base>\<identifier>`
+    /// `<base>\<identifier>`, or `<VIGIE_TEST_DATA_ROOT>\<base>\<identifier>`
     /// for a test identity when that root is set; other identities never move.
     fn directory_in(
         &self,
         base: &str,
         variable: impl Fn(&str) -> Option<std::ffi::OsString>,
     ) -> Result<PathBuf> {
-        if self.id.starts_with("dev.argus.taskmanager.test.")
+        if self.id.starts_with("dev.vigie.taskmanager.test.")
             && let Some(root) = variable(TEST_DATA_ROOT).filter(|root| !root.is_empty())
         {
             return Ok(PathBuf::from(root).join(base).join(&self.id));
@@ -150,7 +150,7 @@ pub enum HostEvent {
     Restored(RestoredInfo),
     HotkeyChanged,
     ShowUpdate,
-    /// The main window was closed while that exits Argus and takes these
+    /// The main window was closed while that exits Vigie and takes these
     /// monitors with it (`Settings::closing_takes`): the interface asks
     /// first.
     CloseQuits(crate::settings::ShownMonitors),
@@ -191,7 +191,7 @@ pub enum HostEvent {
     },
     /// The history recorder has started failing to write its folder
     /// (`history::write_failures_begun`): the records are not being saved.
-    HistoryNotSaved(argus_core::history::WriteFailure),
+    HistoryNotSaved(vigie_core::history::WriteFailure),
     /// A failure to write the history ended or changed its cause
     /// (`history::write_failures_changed`): what the settings say of it is old.
     HistorySavingChanged,
@@ -202,29 +202,29 @@ impl HostEvent {
     pub fn trace_name(&self) -> &'static str {
         match self {
             Self::UpdateStatus(_) => "update-status",
-            Self::ThemeChanged { .. } => "argus-theme",
-            Self::LanguageChanged => "argus-language",
-            Self::Blur => "argus-blur",
-            Self::Restored(_) => "argus-restored",
-            Self::HotkeyChanged => "argus-hotkey-changed",
-            Self::ShowUpdate => "argus-show-update",
-            Self::CloseQuits(_) => "argus-close-quits",
-            Self::TrayPanel(_) => "argus-tray-panel",
-            Self::TrayCard { .. } => "argus-tray-card",
-            Self::TrayDismiss => "argus-tray-dismiss",
-            Self::TrayWarm { .. } => "argus-tray-warm",
-            Self::DesktopMonitor(_) => "argus-desktop-monitor",
-            Self::TaskbarMonitor(_) => "argus-taskbar-monitor",
-            Self::TaskbarCard(_) => "argus-taskbar-card",
-            Self::TaskbarCut => "argus-taskbar-cut",
-            Self::TaskbarReach => "argus-taskbar-reach",
-            Self::TaskbarAdjust => "argus-taskbar-adjust",
-            Self::FilesDropped(_) => "argus-files-dropped",
-            Self::TaskManagerReady => "argus-taskmgr-ready",
-            Self::WindowPicked(_) => "argus-window-picked",
-            Self::SettingsNotSaved { .. } => "argus-settings-not-saved",
-            Self::HistoryNotSaved(_) => "argus-history-not-saved",
-            Self::HistorySavingChanged => "argus-history-saving-changed",
+            Self::ThemeChanged { .. } => "vigie-theme",
+            Self::LanguageChanged => "vigie-language",
+            Self::Blur => "vigie-blur",
+            Self::Restored(_) => "vigie-restored",
+            Self::HotkeyChanged => "vigie-hotkey-changed",
+            Self::ShowUpdate => "vigie-show-update",
+            Self::CloseQuits(_) => "vigie-close-quits",
+            Self::TrayPanel(_) => "vigie-tray-panel",
+            Self::TrayCard { .. } => "vigie-tray-card",
+            Self::TrayDismiss => "vigie-tray-dismiss",
+            Self::TrayWarm { .. } => "vigie-tray-warm",
+            Self::DesktopMonitor(_) => "vigie-desktop-monitor",
+            Self::TaskbarMonitor(_) => "vigie-taskbar-monitor",
+            Self::TaskbarCard(_) => "vigie-taskbar-card",
+            Self::TaskbarCut => "vigie-taskbar-cut",
+            Self::TaskbarReach => "vigie-taskbar-reach",
+            Self::TaskbarAdjust => "vigie-taskbar-adjust",
+            Self::FilesDropped(_) => "vigie-files-dropped",
+            Self::TaskManagerReady => "vigie-taskmgr-ready",
+            Self::WindowPicked(_) => "vigie-window-picked",
+            Self::SettingsNotSaved { .. } => "vigie-settings-not-saved",
+            Self::HistoryNotSaved(_) => "vigie-history-not-saved",
+            Self::HistorySavingChanged => "vigie-history-saving-changed",
             Self::TestControl(_) => "test-control",
         }
     }
@@ -280,10 +280,10 @@ impl HostServices {
         updates: Updates,
     ) -> Self {
         let (wake, receiver) = smol::channel::bounded(1);
-        let name = if identifier == argus_app::config::identifier() {
-            argus_app::config::product_name().to_owned()
+        let name = if identifier == vigie_app::config::identifier() {
+            vigie_app::config::product_name().to_owned()
         } else {
-            format!("{} {identifier}", argus_app::config::product_name())
+            format!("{} {identifier}", vigie_app::config::product_name())
         };
         Self(Arc::new(Shared {
             config: Config { identifier },
@@ -310,11 +310,11 @@ impl HostServices {
             sampler: crate::sampler::Sampler::inactive(),
             elevated: false,
             task_manager_start: false,
-            meta: argus_core::meta::MetaStore::inactive(),
-            signatures: argus_core::SignatureStore::inactive(),
+            meta: vigie_core::meta::MetaStore::inactive(),
+            signatures: vigie_core::SignatureStore::inactive(),
             signature_checks: false,
-            services: argus_core::services::ServiceCatalog::default(),
-            rules: Arc::new(argus_service::RuleRunner::inactive()),
+            services: vigie_core::services::ServiceCatalog::default(),
+            rules: Arc::new(vigie_service::RuleRunner::inactive()),
         };
         Self::for_test_with(identifier, &root.join("settings.json"), root, true, app)
     }
@@ -490,7 +490,7 @@ mod tests {
         let root = root.map(OsString::from);
         move |name| match name {
             "APPDATA" => Some(r"C:\Users\a\AppData\Roaming".into()),
-            "ARGUS_TEST_DATA_ROOT" => root.clone(),
+            "VIGIE_TEST_DATA_ROOT" => root.clone(),
             _ => None,
         }
     }
@@ -498,25 +498,25 @@ mod tests {
     #[test]
     fn only_test_identities_follow_the_test_data_root() {
         let test = Paths {
-            id: "dev.argus.taskmanager.test.shots".into(),
+            id: "dev.vigie.taskmanager.test.shots".into(),
         };
         let real = Paths {
-            id: "dev.argus.taskmanager".into(),
+            id: "dev.vigie.taskmanager".into(),
         };
         assert_eq!(
             test.directory_in("APPDATA", lookup(Some(r"D:\work\target\test-profiles")))
                 .unwrap(),
-            PathBuf::from(r"D:\work\target\test-profiles\APPDATA\dev.argus.taskmanager.test.shots")
+            PathBuf::from(r"D:\work\target\test-profiles\APPDATA\dev.vigie.taskmanager.test.shots")
         );
         assert_eq!(
             real.directory_in("APPDATA", lookup(Some(r"D:\work\target\test-profiles")))
                 .unwrap(),
-            PathBuf::from(r"C:\Users\a\AppData\Roaming\dev.argus.taskmanager")
+            PathBuf::from(r"C:\Users\a\AppData\Roaming\dev.vigie.taskmanager")
         );
         for root in [None, Some("")] {
             assert_eq!(
                 test.directory_in("APPDATA", lookup(root)).unwrap(),
-                PathBuf::from(r"C:\Users\a\AppData\Roaming\dev.argus.taskmanager.test.shots")
+                PathBuf::from(r"C:\Users\a\AppData\Roaming\dev.vigie.taskmanager.test.shots")
             );
         }
         assert!(test.directory_in("LOCALAPPDATA", lookup(None)).is_err());

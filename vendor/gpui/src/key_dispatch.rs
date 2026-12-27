@@ -69,12 +69,12 @@ use std::{
 pub(crate) struct DispatchNodeId(usize);
 
 impl DispatchNodeId {
-    /// Argus patch: the node at `index` in a tree's list of nodes.
+    /// Vigie patch: the node at `index` in a tree's list of nodes.
     pub(crate) fn from_index(index: usize) -> Self {
         Self(index)
     }
 
-    /// Argus patch: where the node lies in its tree's list of nodes.
+    /// Vigie patch: where the node lies in its tree's list of nodes.
     pub(crate) fn index(self) -> usize {
         self.0
     }
@@ -124,7 +124,7 @@ impl ReusedSubtree {
     }
 }
 
-/// Argus patch: a replay of a view's nodes in stretches, with nodes pushed
+/// Vigie patch: a replay of a view's nodes in stretches, with nodes pushed
 /// anew between them in place of a view drawn again (`splice` in view.rs).
 /// [`DispatchTree::reuse_subtree`] closes every node it copied; here the last
 /// one stays open, so that what is drawn next goes inside it.
@@ -341,7 +341,7 @@ impl DispatchTree {
         }
     }
 
-    /// Argus patch: copies the nodes of `old_range` as [`Self::reuse_subtree`]
+    /// Vigie patch: copies the nodes of `old_range` as [`Self::reuse_subtree`]
     /// does, continuing the stretches `reuse` copied before (a node may lie
     /// inside one copied in an earlier stretch). The nodes copied stay open
     /// until the next stretch, [`Self::reuse_enter`] or [`Self::finish_reuse`]
@@ -381,7 +381,7 @@ impl DispatchTree {
         contains_focus
     }
 
-    /// Argus patch: closes the nodes copied since `parent` (a source node
+    /// Vigie patch: closes the nodes copied since `parent` (a source node
     /// whose copy is open), so that the nodes pushed next go inside its copy.
     /// False, with every copied node closed, if `parent`'s copy is not open.
     pub fn reuse_enter(&mut self, reuse: &mut StretchReuse, parent: DispatchNodeId) -> bool {
@@ -395,14 +395,14 @@ impl DispatchTree {
         false
     }
 
-    /// Argus patch: closes every node the stretches of `reuse` left open.
+    /// Vigie patch: closes every node the stretches of `reuse` left open.
     pub fn finish_reuse(&mut self, reuse: &mut StretchReuse) {
         while reuse.source_stack.pop().is_some() {
             self.pop_node();
         }
     }
 
-    /// Argus patch: the view a node was drawn for, if any.
+    /// Vigie patch: the view a node was drawn for, if any.
     pub fn node_view(&self, node_id: DispatchNodeId) -> Option<EntityId> {
         self.nodes.get(node_id.0).and_then(|node| node.view_id)
     }

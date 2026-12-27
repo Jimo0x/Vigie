@@ -194,7 +194,7 @@ impl Flyout {
     }
 
     /// Closes the strip when a window other than it and the taskbar the
-    /// monitor sits on takes the foreground (`argus-tray-dismiss`). A press
+    /// monitor sits on takes the foreground (`vigie-tray-dismiss`). A press
     /// on the monitor makes that taskbar the foreground window, so losing
     /// the foreground does not tell a press there from a click elsewhere;
     /// and while the foreground moves, Windows names no foreground window.

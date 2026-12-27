@@ -3,15 +3,15 @@
 //! the same list, so the copy never leaves out a fact the pane shows.
 use super::*;
 use crate::frontend::cores;
-use argus_core::details::{Architecture, ProcessDetails};
-use argus_view_logic::cores::{Layout, Means};
+use vigie_core::details::{Architecture, ProcessDetails};
+use vigie_view_logic::cores::{Layout, Means};
 
 /// How the pane shows a fact's text.
 pub(super) enum Look {
     Plain,
     /// Text that can be selected, by its element's id.
     Selectable(&'static str),
-    /// Quiet text, such as a reading Argus cannot take.
+    /// Quiet text, such as a reading Vigie cannot take.
     Faint,
     /// Text in the alerts' amber.
     Alert,
@@ -228,7 +228,7 @@ impl Desktop {
 
     /// The signature of the process's program: as the samples tell it, else
     /// as it was checked for the pane. None for a process without a file.
-    fn signature_fact(&self, key: &str, process: &argus_core::ProcessRow) -> Option<Fact> {
+    fn signature_fact(&self, key: &str, process: &vigie_core::ProcessRow) -> Option<Fact> {
         process.path.as_ref()?;
         let name = column("signature");
         let known = process
@@ -243,7 +243,7 @@ impl Desktop {
             };
             return Some(Fact::new(name, label(text), Look::Faint));
         };
-        let Some(told) = argus_view_logic::signatures::describe(signature) else {
+        let Some(told) = vigie_view_logic::signatures::describe(signature) else {
             return Some(Fact::plain(name, label("format.missing")));
         };
         let look = match told.hint {
@@ -255,7 +255,7 @@ impl Desktop {
     }
 
     /// What each means keeps the process to, and the way to change it.
-    fn core_facts(&self, process: &argus_core::ProcessRow) -> [Fact; 2] {
+    fn core_facts(&self, process: &vigie_core::ProcessRow) -> [Fact; 2] {
         let layout = self.processor_layout();
         [Means::Sets, Means::Affinity].map(|means| {
             let known = layout.as_ref().zip(process.core_limits.as_ref());
@@ -292,7 +292,7 @@ impl Desktop {
 
     fn details_process_fact_list(
         &self,
-        process: &argus_core::ProcessRow,
+        process: &vigie_core::ProcessRow,
         info: Option<&ProcessDetails>,
     ) -> Vec<Fact> {
         let missing = || label("format.missing");
@@ -434,7 +434,7 @@ impl Desktop {
     /// Resource readings of one process, or of an app group's members added up.
     fn details_resource_facts(
         &self,
-        members: &[&argus_core::ProcessRow],
+        members: &[&vigie_core::ProcessRow],
         group: bool,
     ) -> Vec<Fact> {
         use columns::ProcessColumn as Col;
@@ -547,7 +547,7 @@ impl Desktop {
             .as_ref()
             .is_some_and(|s| !s.hardware.npus.is_empty())
         {
-            use argus_view_logic::gpu_usage::{GpuUsage, aggregate};
+            use vigie_view_logic::gpu_usage::{GpuUsage, aggregate};
             let mut readings = members
                 .iter()
                 .filter_map(|m| GpuUsage::of_npu(m, None))
@@ -632,7 +632,7 @@ impl Desktop {
         // Listed at zero too, so that local traffic coming and going does not
         // move the rows below.
         if network && measured(Col::NetLoopback).is_some() {
-            let rate = |of: fn(&argus_core::ProcessRow) -> Option<u64>| {
+            let rate = |of: fn(&vigie_core::ProcessRow) -> Option<u64>| {
                 let sum = members.iter().filter_map(|m| of(m)).map(|v| v as f64).sum();
                 self.network_rate(sum)
             };
@@ -679,7 +679,7 @@ impl Desktop {
 
     /// Counts since the start: processor time, context switches, page
     /// faults, disk and I/O transferred, added up over an app group's members.
-    fn details_total_facts(&self, members: &[&argus_core::ProcessRow]) -> Vec<Fact> {
+    fn details_total_facts(&self, members: &[&vigie_core::ProcessRow]) -> Vec<Fact> {
         use columns::ProcessColumn as Col;
         let measured = |col: Col| {
             members
@@ -764,7 +764,7 @@ impl Desktop {
 
     /// Disk reads and writes, per second or since the start, each with its
     /// requests; a missing reading tells why in its hint.
-    fn details_disk_facts(&self, members: &[&argus_core::ProcessRow], totals: bool) -> Vec<Fact> {
+    fn details_disk_facts(&self, members: &[&vigie_core::ProcessRow], totals: bool) -> Vec<Fact> {
         use columns::ProcessColumn as Col;
         let measured = |col: Col| {
             members
@@ -970,8 +970,8 @@ impl Desktop {
     /// The services hosted by these processes.
     pub(super) fn hosted_service_list(
         &self,
-        members: &[&argus_core::ProcessRow],
-    ) -> Vec<&argus_core::services::ServiceInfo> {
+        members: &[&vigie_core::ProcessRow],
+    ) -> Vec<&vigie_core::services::ServiceInfo> {
         let pids: HashSet<u32> = members.iter().map(|m| m.pid).collect();
         self.net_lists
             .services

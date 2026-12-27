@@ -1,7 +1,7 @@
 //! The taskbar monitor drawn into premultiplied BGRA for a layered window.
 //! What it shows and where, in each of the five styles, along a horizontal
 //! taskbar or down a vertical one, is laid out in
-//! `argus_view_logic::taskbar_layout` (no GPUI), re-exported here.
+//! `vigie_view_logic::taskbar_layout` (no GPUI), re-exported here.
 //!
 //! The text is set as the interface sets its own (`gpui_platform_windows`
 //! `direct_write.rs`): DirectWrite lays it out in the interface's face, with
@@ -13,10 +13,10 @@
 //! the coverage uncorrected: light text on a dark taskbar looked ragged and
 //! soft.
 use super::pixels::{Rgb, blend, hex, rounded};
-pub(crate) use argus_view_logic::taskbar_layout::*;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
+pub(crate) use vigie_view_logic::taskbar_layout::*;
 use windows::Win32::Graphics::DirectWrite::*;
 use windows::core::{BOOL, HSTRING, IUnknown, Interface, Ref, implement};
 
@@ -440,8 +440,8 @@ thread_local! {
 /// `color`. For text drawn into an image that moves as one, such as a
 /// curve's texture. None when DirectWrite fails.
 pub(crate) fn text_image(text: &str, family: &str, size: f32, color: Rgb) -> Option<TextImage> {
-    let locale = argus_core::i18n::shown_tag();
-    let chosen = argus_core::monitors::font_family(family).unwrap_or_default();
+    let locale = vigie_core::i18n::shown_tag();
+    let chosen = vigie_core::monitors::font_family(family).unwrap_or_default();
     TEXT_PAINTERS.with_borrow_mut(|painters| {
         painters.retain(|painter| painter.locale_tag == locale);
         let index = match painters.iter().position(|painter| painter.chosen == chosen) {
@@ -496,7 +496,7 @@ impl Painter {
             let factory: IDWriteFactory3 = DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED).ok()?;
             let params: IDWriteRenderingParams1 =
                 factory.CreateRenderingParams().ok()?.cast().ok()?;
-            let chosen = argus_core::monitors::font_family(chosen);
+            let chosen = vigie_core::monitors::font_family(chosen);
             let read = |fresh: bool| {
                 let mut collection = None;
                 factory
@@ -544,7 +544,7 @@ impl Painter {
                 .ok()?;
             let mut metrics = DWRITE_FONT_METRICS::default();
             face.GetMetrics(&mut metrics);
-            let locale_tag = argus_core::i18n::shown_tag();
+            let locale_tag = vigie_core::i18n::shown_tag();
             Some(Self {
                 renderer: Renderer.into(),
                 collection,
@@ -1054,7 +1054,7 @@ impl IDWriteTextRenderer_Impl for Renderer_Impl {
 mod tests {
     use super::{Cell, Fonts, Group, Look, Painter, Run, Tone, fill, fill_joined, lay_out};
     use crate::settings::TaskbarStyle as Style;
-    use argus_view_logic::heat::Level;
+    use vigie_view_logic::heat::Level;
 
     #[test]
     fn font_weight_applies_to_names_and_values() {
@@ -1066,7 +1066,7 @@ mod tests {
                 .map(|value| unsafe { painter.format(16.0, value).unwrap().GetFontWeight().0 })
         };
         assert_eq!(weights(&default), [400, 500]);
-        for weight in argus_core::monitors::TASKBAR_FONT_WEIGHTS
+        for weight in vigie_core::monitors::TASKBAR_FONT_WEIGHTS
             .into_iter()
             .filter(|&weight| weight != 0)
         {
@@ -1290,14 +1290,14 @@ mod tests {
     }
 
     /// Readings as the taskbar shows them, for looking at the text and the
-    /// styles (`ARGUS_TASKBAR_SAMPLES=<png path> cargo test -p argus --lib
+    /// styles (`VIGIE_TASKBAR_SAMPLES=<png path> cargo test -p vigie --lib
     /// taskbar_samples -- --ignored`): each style on a dark and a light
     /// taskbar at 100 %, Windows 11's 48 px high and then Windows 10's
     /// 40 px, and beside it the same four times as large.
     #[test]
     #[ignore]
     fn taskbar_samples() {
-        let Ok(path) = std::env::var("ARGUS_TASKBAR_SAMPLES") else {
+        let Ok(path) = std::env::var("VIGIE_TASKBAR_SAMPLES") else {
             return;
         };
         let wave = |level: f32, swing: f32, seed: f32| {

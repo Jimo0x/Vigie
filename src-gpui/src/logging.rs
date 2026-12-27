@@ -1,4 +1,4 @@
-//! Bounded diagnostics for the native host; only reviewed Argus records are kept.
+//! Bounded diagnostics for the native host; only reviewed Vigie records are kept.
 use std::{
     fs::{File, OpenOptions},
     io::{Read, Write},
@@ -127,9 +127,9 @@ struct Logger {
 impl log::Log for Logger {
     fn enabled(&self, metadata: &log::Metadata) -> bool {
         !CLOSED.load(Ordering::Acquire)
-            && metadata.target().starts_with("argus")
+            && metadata.target().starts_with("vigie")
             && metadata.level() <= log::Level::Info
-            && (metadata.target() != "argus_startup" || self.startup_trace)
+            && (metadata.target() != "vigie_startup" || self.startup_trace)
     }
     fn log(&self, record: &log::Record) {
         if !self.enabled(record.metadata()) {
@@ -222,7 +222,7 @@ impl log::Log for Logger {
     }
 }
 pub fn init(directory: PathBuf, startup_trace: bool) -> anyhow::Result<()> {
-    let path = directory.join("argus.log");
+    let path = directory.join("vigie.log");
     let opened = std::fs::create_dir_all(&directory).and_then(|()| open_current_log(&path));
     let (file, archive_error, reopen_retry_at) = match opened {
         Ok((None, Some(error))) if startup_trace => return Err(error.into()),
@@ -248,13 +248,13 @@ pub fn init(directory: PathBuf, startup_trace: bool) -> anyhow::Result<()> {
     log::set_logger(logger)?;
     log::set_max_level(log::LevelFilter::Info);
     if let Some(error) = archive_error {
-        argus_core::diagnostics::file_failure("diagnostic log format archive", &path, &error);
+        vigie_core::diagnostics::file_failure("diagnostic log format archive", &path, &error);
     }
     std::panic::set_hook(Box::new(|panic| {
         if let Some(at) = panic.location() {
             log::error!(
                 "panic at {}:{}",
-                argus_core::diagnostics::source_file(at.file()),
+                vigie_core::diagnostics::source_file(at.file()),
                 at.line()
             );
         } else {
@@ -272,12 +272,12 @@ mod tests {
     #[test]
     fn legacy_formats_are_archived_once_without_rewriting_records() {
         let directory = std::env::temp_dir().join(format!(
-            "argus-log-format-{}-{}",
+            "vigie-log-format-{}-{}",
             std::process::id(),
             OffsetDateTime::now_utc().unix_timestamp_nanos()
         ));
         std::fs::create_dir(&directory).unwrap();
-        let path = directory.join("argus.log");
+        let path = directory.join("vigie.log");
         let backup = path.with_extension("1.log");
         for previous in [
             "1793536516 INFO previous\n",

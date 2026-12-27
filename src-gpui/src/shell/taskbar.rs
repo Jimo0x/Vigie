@@ -15,12 +15,12 @@
 //! thread of its own with a message loop of its own: a busy interface never
 //! holds up the taskbar, and a shell that stops answering holds up only this
 //! thread. Making a child window of the taskbar ties this thread's input to
-//! the shell's; the thread unties it at once (`input`), or an elevated Argus
+//! the shell's; the thread unties it at once (`input`), or an elevated Vigie
 //! would keep the taskbar from taking input that programs without elevation
 //! send it. The window is made with
 //! `WS_EX_NOPARENTNOTIFY`, so that making and closing it sends nothing to the
 //! shell, and what a click asks for is posted to the main window, whose
-//! thread acts on it: a click shows or hides Argus, as on the tray icon; a
+//! thread acts on it: a click shows or hides Vigie, as on the tray icon; a
 //! right click opens the monitor's panel beside it.
 //!
 //! The native Windows 11 taskbar draws its buttons in content of its own; the
@@ -61,8 +61,6 @@ use super::taskbar_draw::{
 // The drawing has a `Target` of its own: what it draws into.
 use super::tray_anchor::Edge;
 use crate::settings::{TaskbarOffsets, TaskbarPlace, ValueFormat};
-use argus_view_logic::reading_card::Device;
-use argus_view_logic::taskbar_layout::Target;
 use classic::ClassicSpace;
 use flags::ShellFlags;
 use geometry::{
@@ -73,6 +71,8 @@ use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, Weak};
 use std::time::{Duration, Instant};
 use surface::LayeredSurface;
+use vigie_view_logic::reading_card::Device;
+use vigie_view_logic::taskbar_layout::Target;
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -381,7 +381,7 @@ impl Monitor {
         let worker = shared.clone();
         let main = main.0 as isize;
         std::thread::Builder::new()
-            .name("argus-taskbar".into())
+            .name("vigie-taskbar".into())
             .spawn(move || {
                 run(worker.clone(), HWND(main as _), test);
                 worker.publish(clear_published);
@@ -658,12 +658,12 @@ fn register(class: PCWSTR, procedure: WNDPROC, background: Option<HBRUSH>) {
     }
 }
 
-const CONTROL_CLASS: PCWSTR = w!("ArgusTaskbarMonitorControl");
-const WINDOW_CLASS: PCWSTR = w!("ArgusTaskbarMonitor");
+const CONTROL_CLASS: PCWSTR = w!("VigieTaskbarMonitorControl");
+const WINDOW_CLASS: PCWSTR = w!("VigieTaskbarMonitor");
 /// The test stand-in's classes: its tray and start button go by the shell's
 /// class names, local to this process, so that finding them takes the same
 /// path.
-const STAND_IN_CLASS: PCWSTR = w!("ArgusTestTaskbar");
+const STAND_IN_CLASS: PCWSTR = w!("VigieTestTaskbar");
 const TRAY_CLASS: PCWSTR = w!("TrayNotifyWnd");
 const START_CLASS: PCWSTR = w!("Start");
 
@@ -674,7 +674,7 @@ fn run(shared: Arc<Shared>, main: HWND, test: bool) {
         CreateWindowExW(
             WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
             CONTROL_CLASS,
-            w!("Argus"),
+            w!("Vigie"),
             WS_POPUP,
             0,
             0,
@@ -687,11 +687,11 @@ fn run(shared: Arc<Shared>, main: HWND, test: bool) {
         )
     };
     let Ok(control) = control else {
-        argus_core::diagnostics::warn("taskbar monitor control window", "creation failed");
+        vigie_core::diagnostics::warn("taskbar monitor control window", "creation failed");
         return;
     };
     unsafe {
-        // An elevated Argus still hears the shell restart: the filter drops
+        // An elevated Vigie still hears the shell restart: the filter drops
         // the registered message's broadcast from a process of lower
         // integrity, the shell's among them. Broadcasts of the settings and
         // display changes pass it anyway; allowed too, they come in even
@@ -770,7 +770,7 @@ unsafe extern "system" fn control_procedure(
         }
         _ if message != 0 && message == super::taskbar_created_message() => {
             // The shell restarted: its taskbar is a new window.
-            if argus_core::standby::active().is_some() {
+            if vigie_core::standby::active().is_some() {
                 with_worker(|worker| {
                     worker.detach();
                     worker.refresh(Wake::Shell);
@@ -1094,12 +1094,12 @@ impl Worker {
                 Edge::Left => (whole.left + width * step, whole.top),
                 Edge::Right => (whole.right - width * (step + 1), whole.top),
             };
-            // "Argus taskbar stand-in" for the primary display, then
+            // "Vigie taskbar stand-in" for the primary display, then
             // "… stand-in 2", "… stand-in 3", for captures to tell apart.
             let title = if index == 0 {
-                "Argus taskbar stand-in".to_owned()
+                "Vigie taskbar stand-in".to_owned()
             } else {
-                format!("Argus taskbar stand-in {}", index + 1)
+                format!("Vigie taskbar stand-in {}", index + 1)
             };
             let title = windows::core::HSTRING::from(title);
             unsafe {
@@ -1271,7 +1271,7 @@ impl Worker {
             CreateWindowExW(
                 WS_EX_LAYERED | WS_EX_NOPARENTNOTIFY,
                 WINDOW_CLASS,
-                w!("Argus"),
+                w!("Vigie"),
                 WS_CHILD | WS_CLIPSIBLINGS,
                 0,
                 0,
@@ -1290,12 +1290,12 @@ impl Worker {
                 self.placed = None;
                 self.image.clear();
                 self.failed = false;
-                log::info!(target: "argus_taskbar", "taskbar monitor attached");
+                log::info!(target: "vigie_taskbar", "taskbar monitor attached");
                 Some(window)
             }
             Err(error) => {
                 if !std::mem::replace(&mut self.failed, true) {
-                    argus_core::diagnostics::warn(
+                    vigie_core::diagnostics::warn(
                         "taskbar monitor window",
                         format!("code={:#x}", error.code().0),
                     );
@@ -1365,7 +1365,7 @@ impl Worker {
         self.band = None;
         self.composed = Vec::new();
         if self.adjusting.take().is_some() {
-            log::info!(target: "argus_taskbar", "taskbar monitor adjusting ended; hidden");
+            log::info!(target: "vigie_taskbar", "taskbar monitor adjusting ended; hidden");
             self.note_adjusted(None);
         }
         self.shown(None);
@@ -1558,13 +1558,13 @@ impl Worker {
             geometry.feeds.is_some(),
         );
         if self.noted.as_deref() != Some(noted.as_str()) {
-            log::info!(target: "argus_taskbar", "taskbar monitor layout: {noted}");
+            log::info!(target: "vigie_taskbar", "taskbar monitor layout: {noted}");
             self.noted = Some(noted);
         }
     }
 
     fn power_changed(&mut self, control: HWND) {
-        if argus_core::standby::active().is_none() {
+        if vigie_core::standby::active().is_none() {
             unsafe {
                 let _ = KillTimer(Some(control), TIMER);
             }
@@ -1578,7 +1578,7 @@ impl Worker {
     }
 
     fn shell_changed(&mut self) {
-        if argus_core::standby::active().is_none() {
+        if vigie_core::standby::active().is_none() {
             return;
         }
         self.shell_flags.forget();
@@ -1595,11 +1595,11 @@ impl Worker {
     /// Lays the monitor out, places it and draws it as the state, the
     /// taskbar and the pointer now are.
     fn refresh(&mut self, wake: Wake) {
-        if argus_core::standby::active().is_none() {
+        if vigie_core::standby::active().is_none() {
             return;
         }
         let now = Instant::now();
-        let locale_tag = argus_core::i18n::shown_tag();
+        let locale_tag = vigie_core::i18n::shown_tag();
         self.sought.woken(wake, &self.shared);
         if wake == Wake::Timer {
             let state_guard = self.shared.state.lock().unwrap();
@@ -1982,7 +1982,7 @@ impl Worker {
             true
         } else {
             if !std::mem::replace(&mut self.failed, true) {
-                argus_core::diagnostics::warn("taskbar monitor drawing", "layered update failed");
+                vigie_core::diagnostics::warn("taskbar monitor drawing", "layered update failed");
             }
             false
         }
@@ -2127,7 +2127,7 @@ impl Worker {
             match ask {
                 Adjust::Start => {
                     if self.adjusting.is_none() {
-                        log::info!(target: "argus_taskbar", "taskbar monitor adjusting began");
+                        log::info!(target: "vigie_taskbar", "taskbar monitor adjusting began");
                         self.adjusting = Some(adjust::Adjusting::default());
                         self.hover = false;
                         self.resting = false;
@@ -2174,7 +2174,7 @@ impl Worker {
             return;
         };
         log::info!(
-            target: "argus_taskbar",
+            target: "vigie_taskbar",
             "taskbar monitor adjusting ended; keep={keep}; moved={}",
             adjusting.moved
         );
@@ -2425,10 +2425,10 @@ mod tests {
         use super::{
             CHECK, Group, Look, Monitor, Shared, Sought, State, TaskbarOffsets, ValueFormat, Wake,
         };
-        use argus_view_logic::taskbar_layout::Cell;
         use std::sync::atomic::AtomicIsize;
         use std::sync::{Arc, Condvar, Mutex};
         use std::time::Instant;
+        use vigie_view_logic::taskbar_layout::Cell;
 
         let monitor = Monitor {
             shared: Arc::new(Shared {
@@ -2500,8 +2500,8 @@ mod tests {
     fn standard_format_drops_tenths_width_with_the_same_widest_sample() {
         use super::{Group, Look, ValueFormat, WidthReserve};
         use crate::settings::{Decimals, TaskbarStyle};
-        use argus_view_logic::taskbar_layout::{Cell, Fonts, lay_out};
         use std::time::{Duration, Instant};
+        use vigie_view_logic::taskbar_layout::{Cell, Fonts, lay_out};
 
         struct Font;
         impl Fonts for Font {

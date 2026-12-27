@@ -544,7 +544,7 @@ impl DirectXAtlasTexture {
     }
     fn trace_page(&self, action: &str) {
         static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-        if *ENABLED.get_or_init(|| std::env::var_os("ARGUS_GPUI_DIAGNOSTICS").is_some()) {
+        if *ENABLED.get_or_init(|| std::env::var_os("VIGIE_GPUI_DIAGNOSTICS").is_some()) {
             use std::io::Write;
             let size = self.allocator.size();
             let event = if action == "reuse" {
@@ -785,7 +785,7 @@ mod tests {
         }
     }
 
-    // Argus patch: its tests, in a file of their own (src/directx_atlas_tests.rs).
+    // Vigie patch: its tests, in a file of their own (src/directx_atlas_tests.rs).
     #[path = "../../directx_atlas_tests.rs"]
-    mod argus_tests;
+    mod vigie_tests;
 }

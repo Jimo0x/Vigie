@@ -2,9 +2,9 @@
 //! deleted to bring back.
 use super::*;
 use crate::frontend::cores as core_text;
-use argus_core::actions::{IoPriority, MemoryPriority, Priority};
-use argus_view_logic::search_fold;
 use gpui_kit::base::Button;
+use vigie_core::actions::{IoPriority, MemoryPriority, Priority};
+use vigie_view_logic::search_fold;
 use widgets::Tone;
 
 const WIDTH: f32 = 272.;

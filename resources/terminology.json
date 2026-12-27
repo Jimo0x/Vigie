@@ -132,6 +132,8 @@
     "processes.columns.category.gpu": "GPU"
   },
   "localizedPhrases": {
+    "components.metric.write": ["W"],
+    "performance.cpu.limits.vrThermal": ["VR"],
     "details.cpuTime": ["CPU"],
     "processes.column.cpuTime.label": ["CPU"],
     "processes.column.cpuTime.title": ["CPU"],

@@ -147,7 +147,7 @@ pub(super) type Segments = [Option<(u64, u64)>; 2];
 
 impl Video {
     pub fn query(&mut self, id: u64) -> Segments {
-        if argus_core::standby::active().is_none() {
+        if vigie_core::standby::active().is_none() {
             return [None; 2];
         }
         if self.adapter.as_ref().map(|(key, _)| *key) != Some(id) {
@@ -219,8 +219,8 @@ mod tests {
     fn collection_costs() {
         use crate::memory_report::{HostStats, allocator::CountingAllocator, format, state};
         let counters = CountingAllocator::new();
-        let meta = argus_core::MetaStore::inactive();
-        let services = argus_core::services::ServiceCatalog::default();
+        let meta = vigie_core::MetaStore::inactive();
+        let services = vigie_core::services::ServiceCatalog::default();
         let host = || HostStats {
             metadata: meta.cache_sizes(),
             services: services.config_memory(),
@@ -262,7 +262,7 @@ mod tests {
         time("regions", regions);
         time("allocator", || counters.snapshot());
         time("graphics", gpui_windows::memory_stats::snapshot);
-        time("sample", argus_app::sampler::activity);
+        time("sample", vigie_app::sampler::activity);
         time("owner_sizes", || format::caches(host()));
         let record = collect();
         time("format", || record.lines("hourly", 3660, &previous, 0));

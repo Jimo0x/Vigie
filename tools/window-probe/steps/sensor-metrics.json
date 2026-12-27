@@ -23,7 +23,7 @@
     {"captureWindow":{"name":"desktop-list","class":"Zed::Window","title":"桌面监控"}},
     {"control":{"desktopMonitor":{"style":"curves"}},"wait":900,"captureWindow":{"name":"desktop-curves","class":"Zed::Window","title":"桌面监控"}},
     {"control":{"taskbarMonitor":{"enabled":true,"metrics":["cpu","memoryTemperature","gpu","gpuHotspot","gpuMemoryTemperature","boardFan","boardFan@fan:4"]}},"wait":1500},
-    {"captureWindow":{"name":"block-sensors","class":"ArgusTestTaskbar"}},
+    {"captureWindow":{"name":"block-sensors","class":"VigieTestTaskbar"}},
     {"control":{"reveal":"limit-boardFan-high","pointerOutside":true},"capture":"thresholds"},
     {"note":"gone again: what was chosen stays, and can be unchosen"},
     {"control":{"sample":{"set":{"/hardware/gpus/0/details":null,"/hardware/memorySensors":null,"/hardware/cpuSensors":null}}},"wait":900},

@@ -51,7 +51,7 @@ impl Desktop {
         }
         self.toast_with(
             ToastKind::Info,
-            argus_core::i18n::format(
+            vigie_core::i18n::format(
                 &format!("shell.background.notice.{away}"),
                 &[
                     (

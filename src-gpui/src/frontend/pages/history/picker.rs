@@ -11,12 +11,12 @@ use super::state::Range;
 use super::*;
 use crate::frontend::dialogs::Modal;
 use crate::frontend::widgets::Tone;
-use argus_core::history::{HistoryEvent, ResourceKind};
 use gpui_kit::component::dialog::Dialog;
 use gpui_kit::component::input::{InputEvent, InputState};
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::rc::Rc;
+use vigie_core::history::{HistoryEvent, ResourceKind};
 
 /// A common range, by what it covers.
 #[derive(Clone, Copy, PartialEq)]
@@ -2086,7 +2086,7 @@ mod fuzz {
     /// What is typed into the picker's boxes, and any time a record holds.
     #[test]
     fn fuzz_history_times() {
-        argus_fuzz::Fuzz::new(
+        vigie_fuzz::Fuzz::new(
             "host-history-times",
             [
                 "2026/11/19 16:40",
@@ -2114,7 +2114,7 @@ mod fuzz {
                     }
                 }
             }
-            let mut s = argus_fuzz::Source::new(input);
+            let mut s = vigie_fuzz::Source::new(input);
             std::hint::black_box(format_local(s.i64()));
         });
     }

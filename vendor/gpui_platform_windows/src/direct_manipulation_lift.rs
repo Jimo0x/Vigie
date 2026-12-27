@@ -1,4 +1,4 @@
-//! Argus patch: when the fingers leave a touchpad.
+//! Vigie patch: when the fingers leave a touchpad.
 //!
 //! Direct Manipulation reports one manipulation from the first contact to the
 //! end of its inertia, so upstream ended the scroll stream only when the

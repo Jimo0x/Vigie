@@ -10,7 +10,7 @@ struct Trace {
 
 pub fn enabled() -> bool {
     static ENABLED: OnceLock<bool> = OnceLock::new();
-    *ENABLED.get_or_init(|| std::env::var_os("ARGUS_GPUI_FRAME_TRACE").is_some())
+    *ENABLED.get_or_init(|| std::env::var_os("VIGIE_GPUI_FRAME_TRACE").is_some())
 }
 
 pub fn record(stage: u64, value: u64) {

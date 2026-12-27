@@ -1,22 +1,22 @@
 //! Language plugins from the command line, for those who write them and for
-//! the checks of a repository of plugins. The rules are Argus's own
-//! (`argus_app::plugins`), so what passes here is what Argus shows. Nothing
+//! the checks of a repository of plugins. The rules are Vigie's own
+//! (`vigie_app::plugins`), so what passes here is what Vigie shows. Nothing
 //! goes to the network. Guide: `docs/development/plugins.md`.
-use argus_app::plugins::{self, EXTENSION, PluginFailure};
-use argus_plugin::{LanguageTag, PluginError};
-use argus_view_logic::plugins::BuiltIn;
 use std::io::Write;
 use std::path::Path;
 use std::process::ExitCode;
+use vigie_app::plugins::{self, EXTENSION, PluginFailure};
+use vigie_plugin::{LanguageTag, PluginError};
+use vigie_view_logic::plugins::BuiltIn;
 
 const USAGE: &str = "\
-Makes, checks and updates Argus language plugins.
+Makes, checks and updates Vigie language plugins.
 
-usage: argus-plugin <command>
+usage: vigie-plugin <command>
 
-  new <tag>.argusplugin       writes a plugin with every text still to translate;
+  new <tag>.vigieplugin       writes a plugin with every text still to translate;
                               its language is the file's name, such as nl-NL
-  check <file>...             lists what Argus would not show, what has changed and
+  check <file>...             lists what Vigie would not show, what has changed and
                               what is missing; fails when a file or a text is refused
   sync [--accept] <file>...   brings the file up to this version's texts; --accept
                               marks every translation as fitting today's English
@@ -29,7 +29,7 @@ exit code: 0 all well, 1 a file or a text is refused, 2 wrong use
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 fn main() -> ExitCode {
-    argus_view_logic::catalog::register();
+    vigie_view_logic::catalog::register();
     let args: Vec<String> = std::env::args_os()
         .skip(1)
         .map(|arg| arg.to_string_lossy().into_owned())
@@ -98,7 +98,7 @@ fn run(args: &[String], out: &mut String) -> u8 {
 fn plain(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for c in text.chars() {
-        if c.is_control() || argus_plugin::is_hidden(c) {
+        if c.is_control() || vigie_plugin::is_hidden(c) {
             out.extend(c.escape_unicode());
         } else {
             out.push(c);
@@ -116,11 +116,11 @@ fn told(failure: &PluginFailure) -> String {
             PluginError::Malformed { line, column } => {
                 format!("not the JSON of a plugin, at line {line}, column {column}")
             }
-            PluginError::UnknownFormat => "made for a newer version of Argus".into(),
+            PluginError::UnknownFormat => "made for a newer version of Vigie".into(),
             PluginError::UnknownKind => "not a language plugin".into(),
             PluginError::Field(field) => format!("{} breaks its rule", field.name()),
             PluginError::TooManyTexts => {
-                format!("more than {} texts", argus_plugin::MAX_TEXTS)
+                format!("more than {} texts", vigie_plugin::MAX_TEXTS)
             }
             PluginError::DuplicateKey => "a key appears twice".into(),
         },
@@ -133,7 +133,7 @@ fn new(path: &Path, _: bool) -> Done {
     let named = path.extension().is_some_and(|ext| ext == EXTENSION);
     let stem = path.file_stem().and_then(|stem| stem.to_str());
     let tag = stem.filter(|_| named).and_then(LanguageTag::parse);
-    let tag = tag.ok_or("name the file after its language, such as nl-NL.argusplugin")?;
+    let tag = tag.ok_or("name the file after its language, such as nl-NL.vigieplugin")?;
     if path.symlink_metadata().is_ok() {
         return Err("there is a file of that name already".into());
     }

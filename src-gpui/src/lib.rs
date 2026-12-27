@@ -51,8 +51,6 @@ mod window_state;
 
 include!(concat!(env!("OUT_DIR"), "/taskmgr-assets.rs"));
 
-use argus_core::{Collector, MetaStore, SignatureStore, Snapshot, services::ServiceCatalog};
-use argus_service::RuleRunner;
 use native_runtime::{Channel, Host, HostEvent};
 use sampler::{Control, Sampler};
 use settings::SettingsStore;
@@ -64,11 +62,13 @@ use std::{
         atomic::{AtomicBool, AtomicU64, Ordering},
     },
 };
+use vigie_core::{Collector, MetaStore, SignatureStore, Snapshot, services::ServiceCatalog};
+use vigie_service::RuleRunner;
 
 static NETWORK_OWNED: AtomicBool = AtomicBool::new(false);
 static NETWORK_SESSION: OnceLock<String> = OnceLock::new();
 /// The name of the network ETW session. Such names are the machine's, while
-/// Argus runs once in each logon session: without the session in the name, two
+/// Vigie runs once in each logon session: without the session in the name, two
 /// elevated instances would each take the other's for one left behind by a
 /// crash (`net_process`) and stop it.
 fn network_session_name(product: &str, identifier: &str, logon_session: Option<u32>) -> String {
@@ -81,7 +81,7 @@ pub(crate) fn stop_network_session() {
     if NETWORK_OWNED.swap(false, Ordering::AcqRel)
         && let Some(session) = NETWORK_SESSION.get()
     {
-        argus_core::net_process::stop_session(session);
+        vigie_core::net_process::stop_session(session);
     }
 }
 pub struct HistoryDir {
@@ -131,7 +131,7 @@ impl Options {
         };
         let fixture = value("--fixture").map(PathBuf::from);
         let identifier = value("--identifier").unwrap_or_else(default_identifier);
-        let window = &argus_app::config::manifest()["window"];
+        let window = &vigie_app::config::manifest()["window"];
         Self {
             hidden: args.iter().any(|s| s == "--hidden"),
             test: args.iter().any(|s| s == "--test") || fixture.is_some(),
@@ -153,9 +153,9 @@ impl Options {
 /// The identifier this program has without `--identifier`.
 pub(crate) fn default_identifier() -> String {
     if cfg!(debug_assertions) {
-        argus_app::config::development_identifier(env!("CARGO_MANIFEST_DIR"))
+        vigie_app::config::development_identifier(env!("CARGO_MANIFEST_DIR"))
     } else {
-        argus_app::config::identifier().into()
+        vigie_app::config::identifier().into()
     }
 }
 
@@ -166,7 +166,7 @@ pub fn run() -> anyhow::Result<()> {
         std::process::exit(code);
     }
     // Development builds never install the per-account administrator grant.
-    argus_service::admin::configure_support(!cfg!(debug_assertions));
+    vigie_service::admin::configure_support(!cfg!(debug_assertions));
     for mode in [
         updater::run_mode,
         update_check::run_mode,
@@ -175,16 +175,16 @@ pub fn run() -> anyhow::Result<()> {
         explorer::run_mode,
         tasks::run_mode,
         portable_cleanup::run_mode,
-        argus_app::reveal::run_mode,
+        vigie_app::reveal::run_mode,
     ] {
         if let Some(code) = mode() {
             std::process::exit(code);
         }
     }
-    if let Some(code) = argus_service::taskmgr::run_mode(ASSETS) {
+    if let Some(code) = vigie_service::taskmgr::run_mode(ASSETS) {
         std::process::exit(code);
     }
-    if let Some(code) = argus_service::run_mode() {
+    if let Some(code) = vigie_service::run_mode() {
         std::process::exit(code);
     }
     let mut options = Options::parse();
@@ -192,14 +192,14 @@ pub fn run() -> anyhow::Result<()> {
         !options.test
             || (!options
                 .identifier
-                .eq_ignore_ascii_case(argus_app::config::identifier())
+                .eq_ignore_ascii_case(vigie_app::config::identifier())
                 && !options.identifier.eq_ignore_ascii_case(
-                    &argus_app::config::development_identifier(env!("CARGO_MANIFEST_DIR"))
+                    &vigie_app::config::development_identifier(env!("CARGO_MANIFEST_DIR"))
                 )),
         "tests require an isolated identifier"
     );
     anyhow::ensure!(
-        argus_app::config::valid_identifier(&options.identifier),
+        vigie_app::config::valid_identifier(&options.identifier),
         "invalid application identifier"
     );
     anyhow::ensure!(
@@ -216,11 +216,11 @@ pub fn run() -> anyhow::Result<()> {
         std::process::exit(code);
     }
     let _ = NETWORK_SESSION.set(network_session_name(
-        argus_app::config::product_name(),
+        vigie_app::config::product_name(),
         &options.identifier,
         platform::logon_session(),
     ));
-    if let Some(code) = argus_service::admin::run_mode(&options.identifier) {
+    if let Some(code) = vigie_service::admin::run_mode(&options.identifier) {
         std::process::exit(code);
     }
     let paths = native_runtime::Paths::new(options.identifier.clone());
@@ -231,7 +231,7 @@ pub fn run() -> anyhow::Result<()> {
     if !options.test {
         // Elevate scheduling priority at the start of GUI launch so
         // admin/instance/settings steps do not starve under 100% CPU load.
-        argus_core::privilege::raise_self_priority();
+        vigie_core::privilege::raise_self_priority();
     }
     let launch_args = std::env::args().collect::<Vec<_>>();
     restart::wait_for_previous(&launch_args);
@@ -259,7 +259,7 @@ pub fn run() -> anyhow::Result<()> {
     );
     let initial_settings = settings.get();
     catalog::set_locale(initial_settings.language.resolve());
-    let entry = argus_service::taskmgr::ready::queue_start(&launch_args);
+    let entry = vigie_service::taskmgr::ready::queue_start(&launch_args);
     let task_manager_start = entry.is_some();
     task_manager_start::start(entry);
     options.hidden |= task_manager_start;
@@ -279,20 +279,20 @@ pub fn run() -> anyhow::Result<()> {
     graphics_startup::presentation::register(&local_data);
     // Read before the log opened, the failure was not logged then.
     if let Some(failure) = settings.start_failure() {
-        argus_core::diagnostics::warn("read settings", failure);
+        vigie_core::diagnostics::warn("read settings", failure);
         log::warn!("settings: not read at start; this run uses the defaults and saves nothing");
     }
     let log_start = |hidden: bool| {
         log::info!(
-            "Argus {} started; renderer=GPUI; hardware_acceleration={}; graphics_adapter={}; hidden={hidden}; entry={}; isolated_test={}",
-            env!("ARGUS_VERSION"),
+            "Vigie {} started; renderer=GPUI; hardware_acceleration={}; graphics_adapter={}; hidden={hidden}; entry={}; isolated_test={}",
+            env!("VIGIE_VERSION"),
             initial_settings.hardware_acceleration,
             settings::graphics_adapter_log(&initial_settings.graphics_adapter),
             startup_timeline::label(entry),
             options.test
         );
     };
-    let elevated = argus_core::privilege::is_elevated();
+    let elevated = vigie_core::privilege::is_elevated();
     diagnostics::log_environment(elevated);
     if let Err(session) = platform::require_interactive_desktop() {
         log_start(options.hidden);
@@ -308,9 +308,9 @@ pub fn run() -> anyhow::Result<()> {
         diagnostics::log_privileged_state();
     }
     if !options.test && elevated {
-        argus_core::privilege::enable_debug_privilege();
+        vigie_core::privilege::enable_debug_privilege();
     }
-    let meta = argus_core::diagnostics::startup_phase("host.metadata", MetaStore::new);
+    let meta = vigie_core::diagnostics::startup_phase("host.metadata", MetaStore::new);
     // A fixture's programs are made up: there is nothing to check.
     let signatures = if options.fixture.is_some() {
         SignatureStore::inactive()
@@ -318,10 +318,10 @@ pub fn run() -> anyhow::Result<()> {
         SignatureStore::new(Some(local_data.join("signatures.json")))
     };
     let signature_checks =
-        !options.test || std::env::var_os("ARGUS_TEST_SIGNATURES").is_some_and(|v| v == "1");
+        !options.test || std::env::var_os("VIGIE_TEST_SIGNATURES").is_some_and(|v| v == "1");
     let rules = Arc::new(RuleRunner::spawn(elevated));
     let sampler = if options.fixture.is_some() {
-        log::info!(target: "argus_startup", "phase=host.sampler; fixture=true; native_collection=false");
+        log::info!(target: "vigie_startup", "phase=host.sampler; fixture=true; native_collection=false");
         Sampler::inactive()
     } else {
         Sampler::spawn(
@@ -331,7 +331,7 @@ pub fn run() -> anyhow::Result<()> {
                 let test = options.test;
                 move || {
                     let mut collector =
-                        argus_core::diagnostics::startup_phase("collector.construct", || {
+                        vigie_core::diagnostics::startup_phase("collector.construct", || {
                             if task_manager_start {
                                 Collector::for_task_manager(meta)
                             } else {
@@ -378,23 +378,23 @@ pub fn run() -> anyhow::Result<()> {
     let history = if unread {
         configured.to_owned()
     } else {
-        match argus_core::history::prepare_directory(&default, saved.history_dir.as_deref()) {
+        match vigie_core::history::prepare_directory(&default, saved.history_dir.as_deref()) {
             Ok(actual) => {
                 if actual != configured
                     && let Err(e) = settings.update(|s| s.history_dir = Some(actual.clone()))
                 {
-                    argus_core::diagnostics::file_failure("history save directory", &actual, &e);
+                    vigie_core::diagnostics::file_failure("history save directory", &actual, &e);
                 }
                 actual
             }
             Err(e) => {
-                argus_core::diagnostics::file_failure("history prepare directory", configured, &e);
+                vigie_core::diagnostics::file_failure("history prepare directory", configured, &e);
                 configured.to_owned()
             }
         }
     };
     let record_history = !unread
-        && (!options.test || std::env::var_os("ARGUS_TEST_HISTORY").is_some_and(|v| v == "1"));
+        && (!options.test || std::env::var_os("VIGIE_TEST_HISTORY").is_some_and(|v| v == "1"));
     // Before the interface restores a disk's details page and reads for it.
     disk_reads::install(&local_data);
     let history_dir = HistoryDir {
@@ -436,8 +436,8 @@ pub fn run() -> anyhow::Result<()> {
         let test = options.test;
         // Failures the window has heard of: the sampler records history
         // before it sends the sample on, so a new one shows here.
-        let failures_heard = AtomicU64::new(argus_core::history::write_failures_begun());
-        let failure_changes_heard = AtomicU64::new(argus_core::history::write_failures_changed());
+        let failures_heard = AtomicU64::new(vigie_core::history::write_failures_begun());
+        let failure_changes_heard = AtomicU64::new(vigie_core::history::write_failures_changed());
         move |snapshot: Snapshot| {
             startup_timeline::mark(Step::FirstSnapshotSent);
             diagnostics::log_hardware_once(&snapshot);
@@ -445,11 +445,11 @@ pub fn run() -> anyhow::Result<()> {
                 shell::set_tray_reading(&snapshot);
             }
             *host.latest().0.write().unwrap() = Some(Arc::new(snapshot));
-            let begun = argus_core::history::write_failures_begun();
-            let changed = argus_core::history::write_failures_changed();
+            let begun = vigie_core::history::write_failures_begun();
+            let changed = vigie_core::history::write_failures_changed();
             let began = failures_heard.swap(begun, Ordering::AcqRel) != begun;
             let moved = failure_changes_heard.swap(changed, Ordering::AcqRel) != changed;
-            match argus_core::history::latest_write_failure() {
+            match vigie_core::history::latest_write_failure() {
                 Some(failure) if began => host.emit(HostEvent::HistoryNotSaved(failure)),
                 _ if began || moved => host.emit(HostEvent::HistorySavingChanged),
                 _ => {}
@@ -512,7 +512,7 @@ pub fn run() -> anyhow::Result<()> {
         settings::apply_graphics_settings(&recovery);
     }
     ui_stall::install();
-    let output = argus_core::diagnostics::startup_phase("graphics.event-loop", || {
+    let output = vigie_core::diagnostics::startup_phase("graphics.event-loop", || {
         frontend::run(host.clone(), options, language_plugin)
     });
     shutdown_all(&host);
@@ -555,18 +555,18 @@ pub fn shutdown_all(host: &native_runtime::HostServices) {
 mod tests {
     use super::network_session_name;
 
-    /// Two users signed in at once may both run Argus as administrator; each
+    /// Two users signed in at once may both run Vigie as administrator; each
     /// start stops the ETW session it finds under its own name.
     #[test]
     fn each_logon_session_has_a_network_session_name_of_its_own() {
-        let name = |session| network_session_name("Argus", "dev.argus.taskmanager", session);
+        let name = |session| network_session_name("Vigie", "dev.vigie.taskmanager", session);
         assert_ne!(name(Some(1)), name(Some(2)));
         assert_ne!(name(Some(1)), name(Some(11)));
         assert_ne!(name(Some(1)), name(None));
         assert_eq!(name(Some(2)), name(Some(2)), "a restart finds its leftover");
         assert_ne!(
             name(Some(1)),
-            network_session_name("Argus", "dev.argus.taskmanager.test.x", Some(1))
+            network_session_name("Vigie", "dev.vigie.taskmanager.test.x", Some(1))
         );
     }
 }

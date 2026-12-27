@@ -3,9 +3,9 @@ use gpui_kit::component::{ActiveTheme, Icon, Theme, ThemeMode};
 use gpui_kit::*;
 
 use super::units::{ByteUnit, ByteUnitExt};
-use argus_view_logic::fonts::FontRole;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
+use vigie_view_logic::fonts::FontRole;
 
 /// Emphasis for names, headings and navigation. Segoe UI Variable supplies
 /// this weight. Requesting 600 selects YaHei UI Bold for Chinese text.
@@ -241,7 +241,7 @@ pub fn apply(mode: ThemeMode, window: &mut Window, cx: &mut App) {
     };
     tokens.colors.surface_foreground = color("ink");
     tokens.colors.primary = color("accent");
-    if let Some(accent) = argus_core::theme::accent_colors() {
+    if let Some(accent) = vigie_core::theme::accent_colors() {
         tokens.colors.primary = parse_color(if mode == ThemeMode::Dark {
             &accent.light2
         } else {
@@ -311,13 +311,13 @@ pub fn apply(mode: ThemeMode, window: &mut Window, cx: &mut App) {
 /// Whether text on the Mica window is blended by colour channel, as on an
 /// opaque window. The backdrop is taken to have the theme's window
 /// background, the colour Mica has behind an inactive window and is tinted
-/// from behind an active one. `ARGUS_GPUI_DISABLE_MICA_CLEARTYPE` keeps the
+/// from behind an active one. `VIGIE_GPUI_DISABLE_MICA_CLEARTYPE` keeps the
 /// text in grayscale, to compare the two.
 fn backdrop_subpixel_text() -> bool {
     static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ENABLED.get_or_init(|| {
         crate::platform::supports_backdrop()
-            && std::env::var_os("ARGUS_GPUI_DISABLE_MICA_CLEARTYPE").is_none()
+            && std::env::var_os("VIGIE_GPUI_DISABLE_MICA_CLEARTYPE").is_none()
     })
 }
 pub fn install_surface(cx: &mut App) {
@@ -508,11 +508,11 @@ fn theme_list(key: &str) -> Vec<&'static str> {
 /// The families of a kind's theme list after the one in use, then the
 /// interface language's families for its script, for the characters it lacks.
 fn fallbacks(kind: Kind) -> FontFallbacks {
-    let key = (kind as u8, argus_core::i18n::shown_tag());
+    let key = (kind as u8, vigie_core::i18n::shown_tag());
     if let Some(cached) = FALLBACKS.with(|cache| cache.borrow().get(&key).cloned()) {
         return cached;
     }
-    let fallbacks = FontFallbacks::from_fonts(argus_view_logic::fonts::fallbacks(
+    let fallbacks = FontFallbacks::from_fonts(vigie_view_logic::fonts::fallbacks(
         &family(kind),
         &theme_list(kind.key()),
         &crate::catalog::script_fonts()
@@ -529,7 +529,7 @@ fn fallbacks(kind: Kind) -> FontFallbacks {
 /// fall back to a proportional default), or the family chosen where it is
 /// installed and can show the interface.
 ///
-/// A family found missing stays so until Argus restarts: the text system
+/// A family found missing stays so until Vigie restarts: the text system
 /// keeps the fallback it resolved to. One installed since, never asked for
 /// before, is found (the text system reads the fonts again for it).
 fn resolve_families(cx: &App) {
@@ -673,8 +673,8 @@ pub fn heat_alpha(field: &str, value: f64) -> f32 {
     let heat = &design()["heat"];
     if matches!(field, "power" | "powerTrend") {
         // By the level shown, none for the lowest.
-        let top = argus_core::power::LEVELS.len() - 1;
-        let level = argus_core::power::level(value) as f64 / top as f64;
+        let top = vigie_core::power::LEVELS.len() - 1;
+        let level = vigie_core::power::level(value) as f64 / top as f64;
         return (level * heat["opacity"].as_f64().unwrap()) as f32;
     }
     let kind = match field {
@@ -827,7 +827,7 @@ pub fn glyph(name: &str) -> Icon {
     Icon::empty().path(super::assets::icon_path(name)).size_4()
 }
 pub fn label(key: &str) -> String {
-    argus_core::i18n::text(key)
+    vigie_core::i18n::text(key)
 }
 pub fn count(value: f64) -> String {
     crate::regional::count(value)
@@ -837,12 +837,12 @@ pub fn counted(key: &str, value: u64, extra: &[(&str, &dyn std::fmt::Display)]) 
     let display = crate::regional::digits(&value.to_string());
     let mut args: Vec<(&str, &dyn std::fmt::Display)> = vec![("count", &display)];
     args.extend_from_slice(extra);
-    argus_core::i18n::format_count(key, value, &args)
+    vigie_core::i18n::format_count(key, value, &args)
 }
 /// A fractional quantity keeps its raw value for language-specific plural rules.
 pub fn quantity(key: &str, value: f64) -> String {
     let display = crate::regional::numeric(value.to_string());
-    argus_core::i18n::format_count(key, value, &[("count", &display)])
+    vigie_core::i18n::format_count(key, value, &[("count", &display)])
 }
 pub fn cpu(value: f64) -> String {
     if value < 0.05 {
@@ -925,70 +925,6 @@ mod tests {
             super::bytes(2_199_023_255_552., false),
             crate::regional::numeric("2.0 TB".into())
         );
-    }
-
-    /// Every string in the Chinese and Japanese interface text.
-    fn cjk_strings() -> Vec<String> {
-        fn collect(value: &serde_json::Value, out: &mut Vec<String>) {
-            match value {
-                serde_json::Value::String(text) => out.push(text.clone()),
-                serde_json::Value::Array(items) => items.iter().for_each(|v| collect(v, out)),
-                serde_json::Value::Object(map) => map.values().for_each(|v| collect(v, out)),
-                _ => {}
-            }
-        }
-        let mut out = Vec::new();
-        for locale in ["zh-CN", "zh-TW", "ja-JP"] {
-            let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("../locales")
-                .join(locale);
-            for entry in std::fs::read_dir(dir).expect("CJK locale") {
-                let path = entry.expect("locale file").path();
-                if path.extension().is_some_and(|e| e == "json") {
-                    let text = std::fs::read_to_string(&path).expect("locale text");
-                    collect(&serde_json::from_str(&text).expect("locale JSON"), &mut out);
-                }
-            }
-        }
-        out
-    }
-
-    /// Wrapped Chinese text keeps punctuation with its text:
-    /// no line starts with closing punctuation or
-    /// ends with opening punctuation, while ideographs still break.
-    #[test]
-    fn cjk_text_respects_punctuation() {
-        let strings = cjk_strings();
-        assert!(!strings.is_empty());
-        let mut ideograph_breaks = 0;
-        for text in &strings {
-            let breaks: std::collections::HashSet<usize> =
-                LineWrapper::break_indices(text).collect();
-            let mut previous = None;
-            for (index, after) in text.char_indices() {
-                let Some(before) = previous.replace(after) else {
-                    continue;
-                };
-                // A space or a line feed always ends its line.
-                if before == ' ' || before == '\n' {
-                    continue;
-                }
-                let allowed = breaks.contains(&index);
-                assert!(
-                    !(allowed && "。，、）」』】》”：；！？…".contains(after)),
-                    "a line may start with {after:?} in {text:?}"
-                );
-                assert!(
-                    !(allowed && "（「『【《“".contains(before)),
-                    "a line may end with {before:?} in {text:?}"
-                );
-                let ideograph = |c: char| ('\u{4E00}'..='\u{9FFF}').contains(&c);
-                if allowed && ideograph(before) && ideograph(after) {
-                    ideograph_breaks += 1;
-                }
-            }
-        }
-        assert!(ideograph_breaks > 0);
     }
 
     /// The normal break rules for Chinese and Japanese text: small kana and

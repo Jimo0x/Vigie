@@ -1,4 +1,4 @@
-//! Argus patch: `TaskDialogIndirect` is looked up when a prompt opens instead
+//! Vigie patch: `TaskDialogIndirect` is looked up when a prompt opens instead
 //! of being imported. Only comctl32.dll 6 has it. A process without a Common
 //! Controls 6 activation context binds the system's version 5.82, and an
 //! executable importing the function (by name, or by the SDK's ordinal 345,

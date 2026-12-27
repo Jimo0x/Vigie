@@ -1,5 +1,5 @@
-// Argus patch: the platform keeps its own devices and recovery instead of
-// `D3D11Session` (see ARGUS-PATCHES.md).
+// Vigie patch: the platform keeps its own devices and recovery instead of
+// `D3D11Session` (see VIGIE-PATCHES.md).
 #[cfg(feature = "d3d11")]
 pub(crate) use gpui_renderer_d3d11::D3D11Renderer as GraphicsRenderer;
 

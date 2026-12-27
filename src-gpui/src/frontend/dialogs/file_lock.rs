@@ -2,7 +2,7 @@
 //! and ending them (the desktop's own Explorer is restarted instead).
 use super::*;
 use crate::explorer::Identity;
-use argus_core::filelock::{LockReport, Locker};
+use vigie_core::filelock::{LockReport, Locker};
 
 #[derive(Debug, PartialEq)]
 enum LockerReply {
@@ -374,7 +374,7 @@ impl Desktop {
             let restarting = self.overlay.busy.contains("explorer");
             let scroll = scrollbar::fresh_handle("lockers", self.overlay.lock_searches);
             let process_index: Option<
-                HashMap<(u32, argus_core::ProcessBirthMs), &argus_core::ProcessRow>,
+                HashMap<(u32, vigie_core::ProcessBirthMs), &vigie_core::ProcessRow>,
             > = (lockers.len() > 4).then(|| {
                 self.snapshot
                     .as_ref()
@@ -463,7 +463,7 @@ impl Desktop {
             let service_asked = handles
                 .error
                 .as_ref()
-                .is_some_and(argus_core::handles::HandleFailure::involves_service);
+                .is_some_and(vigie_core::handles::HandleFailure::involves_service);
             // When the service was asked and failed, the error below names it.
             if !handles.via_service && !service_asked && !handles.elevated {
                 column = column.child(note(label("fileLock.serviceHint")));
@@ -510,7 +510,7 @@ impl Desktop {
         &self,
         index: usize,
         locker: &Locker,
-        process: Option<&argus_core::ProcessRow>,
+        process: Option<&vigie_core::ProcessRow>,
         shell: Option<&Identity>,
         restarting: bool,
         cx: &mut Context<Self>,
@@ -727,8 +727,8 @@ impl Desktop {
 mod tests {
     // Named imports keep the glob-imported GPUI `test` macro out of scope.
     use super::{Identity, Locker, LockerReply, locker_action, locker_reply};
-    use argus_core::ProcessBirthMs;
     use serde_json::json;
+    use vigie_core::ProcessBirthMs;
 
     fn shell() -> Identity {
         Identity {

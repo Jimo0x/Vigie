@@ -1,13 +1,13 @@
 //! What the main window says of the readings only the kernel sensors give
 //! while they give none (#448): why, and the way to the setting that turns
 //! them on or mends what stands in the way. A bare "—" read as a fault of
-//! Argus's own. The monitors and the reading card write the reason's short
+//! Vigie's own. The monitors and the reading card write the reason's short
 //! word themselves (`monitor_projection::mark_sensor_gaps`).
 use super::*;
-use argus_core::hardware::{CpuSensors, SensorState};
-use argus_core::monitors::Reading;
-use argus_view_logic::monitor_projection::Gauge;
-use argus_view_logic::sensor_gap::SensorGap;
+use vigie_core::hardware::{CpuSensors, SensorState};
+use vigie_core::monitors::Reading;
+use vigie_view_logic::monitor_projection::Gauge;
+use vigie_view_logic::sensor_gap::SensorGap;
 use widgets::Tone;
 
 /// The kind of sensor bar closed last on the performance page ("off" or

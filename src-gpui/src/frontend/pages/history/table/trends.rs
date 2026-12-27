@@ -25,7 +25,7 @@ impl TrendLines {
     }
 
     pub(super) fn index_bytes(&self) -> usize {
-        use argus_core::diagnostics::memory::Estimate;
+        use vigie_core::diagnostics::memory::Estimate;
         Estimate::map(&self.by_name).bytes
             + self
                 .by_name

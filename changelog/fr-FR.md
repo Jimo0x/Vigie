@@ -1,8 +1,20 @@
 # Journal des modifications
 
-[简体中文](zh-CN.md) · [繁體中文](zh-TW.md) · [English](en-US.md) · [Español](es-ES.md) · [Deutsch](de-DE.md) · [日本語](ja-JP.md) · [한국어](ko-KR.md) · **Français** · [Русский](ru-RU.md) · [Türkçe](tr-TR.md) · [Português (Brasil)](pt-BR.md) · [Italiano](it-IT.md) · [עברית](he-IL.md) · [Українська](uk-UA.md) · [العربية](ar-SA.md)
+[English](en-US.md) · **Français**
 
-Modifications visibles par les utilisateurs dans chaque version d’Argus. Les numéros de version suivent la [gestion sémantique de version](https://semver.org/lang/fr/). Ce fichier est traduit du [journal des modifications en chinois simplifié](zh-CN.md), auquel il correspond entrée par entrée.
+## [1.0.0](https://github.com/Jimo0x/Vigie/releases/tag/v1.0.0) - 2026-12-27
+
+Première version de Vigie, dérivée d’[Argus](https://github.com/Ray-lea/Argus) 0.9.2 de Ray-lea et de ses contributeurs. Les entrées antérieures à 1.0.0 sont celles d’Argus.
+
+### Nouvelles fonctionnalités
+
+- **Français et anglais** : le premier écran du guide de démarrage demande la langue de l’interface. Elle reste modifiable dans « Paramètres → Langue et apparence ».
+- **Édition Linux** : une application native distincte pour Debian, Arch, Omarchy et les autres distributions, dans le dossier `linux/`.
+
+### Autres changements
+
+- **Identité propre** : le programme, son service, ses dossiers de données et ses clés de registre s’appellent Vigie ; il cohabite donc avec un Argus installé.
+- **Mises à jour automatiques désactivées** : Vigie n’a pas encore de clé de signature et ne cherche pas de mise à jour. Les nouvelles versions sont sur GitHub Releases.
 
 ## [0.9.2](https://github.com/Ray-lea/Argus/compare/v0.9.1...v0.9.2) - 2026-12-21
 

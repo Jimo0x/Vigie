@@ -1,8 +1,8 @@
 [workspace]
 resolver = "3"
-members = ["crates/argus-core", "crates/argus-service", "crates/argus-app", "crates/argus-view-logic", "src-gpui", "tools/window-probe", "tools/update-signer", "crates/argus-update-signature", "crates/argus-plugin", "tools/plugin-cli", "crates/argus-fuzz"]
+members = ["crates/vigie-core", "crates/vigie-service", "crates/vigie-app", "crates/vigie-view-logic", "src-gpui", "tools/window-probe", "tools/update-signer", "crates/vigie-update-signature", "crates/vigie-plugin", "tools/plugin-cli", "crates/vigie-fuzz"]
 default-members = ["src-gpui"]
-exclude = ["vendor/gpui", "vendor/gpui_platform_windows", "vendor/gpui_renderer_d3d11"]
+exclude = ["linux", "vendor/gpui", "vendor/gpui_platform_windows", "vendor/gpui_renderer_d3d11"]
 
 [patch.crates-io]
 gpui = { path = "vendor/gpui" }
@@ -10,18 +10,18 @@ gpui_platform_windows = { path = "vendor/gpui_platform_windows" }
 gpui_renderer_d3d11 = { path = "vendor/gpui_renderer_d3d11" }
 
 [workspace.package]
-version = "0.9.2"
+version = "1.0.0"
 edition = "2024"
 rust-version = "1.100.0"
 license = "AGPL-3.0-or-later"
-authors = ["Argus contributors"]
-repository = "https://github.com/Ray-lea/Argus"
-homepage = "https://argustask.com"
+authors = ["Vigie contributors", "Argus contributors"]
+repository = "https://github.com/Jimo0x/Vigie"
+homepage = "https://jimoox.vercel.app/projets/vigie/"
 
 [workspace.dependencies]
 # Shared Windows API features used by collection, services and the native host.
 windows = { version = "0.101.0", features = [
-  # argus-core and the host
+  # vigie-core and the host
   "ApplicationModel",
   "Data_Xml_Dom",
   "Management_Deployment",
@@ -135,29 +135,29 @@ debug = false
 # opt-level 0 the dev app scrolled tables at ~85 fps where release reaches
 # ~125. At level 2 a one-line change in the interface crate rebuilds in about
 # a minute, nearly all of it code generation of that one crate.
-[profile.dev.package.argus]
+[profile.dev.package.vigie]
 opt-level = 2
 
 # Only its own work, damaging inputs, is to take little of a target's time.
-[profile.dev.package.argus-fuzz]
+[profile.dev.package.vigie-fuzz]
 opt-level = 2
 
 # The interface's logic outside GPUI (process rows, columns, formats), which
 # runs every sample as the interface does. Its tests need no speed: at
 # opt-level 0 they rebuild after a change in about 4 s instead of 9.
-[profile.dev.package.argus-view-logic]
+[profile.dev.package.vigie-view-logic]
 opt-level = 2
 
-[profile.test.package.argus-view-logic]
+[profile.test.package.vigie-view-logic]
 opt-level = 0
 
-[profile.dev.package.argus-core]
+[profile.dev.package.vigie-core]
 opt-level = 2
 
 # Unit tests recompile these large crates on most edits. Keep the interactive
 # development build optimized, including its dependencies and shader path.
-[profile.test.package.argus]
+[profile.test.package.vigie]
 opt-level = 0
 
-[profile.test.package.argus-core]
+[profile.test.package.vigie-core]
 opt-level = 0

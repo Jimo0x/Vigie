@@ -3,9 +3,9 @@
 //! it had before.
 
 use crate::app_command::HostActionError;
-use argus_core::actions::{CoreChange, CoreLimits};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use vigie_core::actions::{CoreChange, CoreLimits};
 
 /// A change of one process.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -49,7 +49,7 @@ impl CoreReply {
             #[serde(default)]
             value: Value,
         }
-        let invalid = |_| HostActionError::Message(argus_core::tr!("app.invalidRequest"));
+        let invalid = |_| HostActionError::Message(vigie_core::tr!("app.invalidRequest"));
         let items: Vec<Item> = serde_json::from_value(value["results"].take()).map_err(invalid)?;
         let request: CoreRequest = serde_json::from_value(value).map_err(invalid)?;
         let results = items
@@ -88,7 +88,7 @@ impl CoreReply {
 mod tests {
     use super::{CoreEdit, CoreReply, CoreRequest};
     use crate::app_command::HostActionError;
-    use argus_core::actions::{ActionError, CoreChange, CoreLimits, Processors};
+    use vigie_core::actions::{ActionError, CoreChange, CoreLimits, Processors};
 
     #[test]
     fn an_answer_reads_back_as_it_was_written() {

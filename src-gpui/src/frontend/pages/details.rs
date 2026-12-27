@@ -2,12 +2,12 @@
 use super::*;
 use crate::frontend::charts::{bit_rate, byte_rate};
 use crate::frontend::units::{ByteUnit, ByteUnitExt, GIGA, link_speed};
-use argus_core::ExtraCounters;
-use argus_view_logic::disk_health_sheet::disk_kind;
 use gpui_kit::base::ElementExt;
 use gpui_kit::base::SelectableText;
 use sheet::{Fact, Look};
 use std::hash::{Hash, Hasher};
+use vigie_core::ExtraCounters;
+use vigie_view_logic::disk_health_sheet::disk_kind;
 
 mod picked;
 mod sheet;
@@ -60,8 +60,8 @@ impl Desktop {
 /// The selected row resolved against the latest processes, so filtering or
 /// folding the table never makes a running process look exited.
 struct Picked<'a> {
-    process: Option<&'a argus_core::ProcessRow>,
-    members: Vec<&'a argus_core::ProcessRow>,
+    process: Option<&'a vigie_core::ProcessRow>,
+    members: Vec<&'a vigie_core::ProcessRow>,
     group: bool,
 }
 
@@ -225,7 +225,7 @@ impl Desktop {
             let (app, group) = model::split_scope(key);
             let users = group.map(|_| model::UserGroups::new(&snapshot.sessions));
             let keys = model::AppKeys::of(processes);
-            let mut members: Vec<&argus_core::ProcessRow> = keys
+            let mut members: Vec<&vigie_core::ProcessRow> = keys
                 .members(processes, app)
                 .filter(|p| {
                     users
@@ -270,7 +270,7 @@ impl Desktop {
         crate::commands::set_signature_checks(
             self.host.app(),
             shown.shows(columns::ProcessColumn::Signature)
-                || argus_view_logic::name_marks::Shown::load(&self.prefs).signature,
+                || vigie_view_logic::name_marks::Shown::load(&self.prefs).signature,
         );
         let user_names = shown.shows(columns::ProcessColumn::UserName);
         if self.process_user_names.replace(user_names) != user_names {
@@ -279,7 +279,7 @@ impl Desktop {
         let rows = if shown.needs_extra_counters() {
             ExtraCounters::All
         } else if self.nav.page == Page::Processes && self.details_shown() {
-            let pids = |members: &mut dyn Iterator<Item = &argus_core::ProcessRow>| {
+            let pids = |members: &mut dyn Iterator<Item = &vigie_core::ProcessRow>| {
                 members.map(|member| member.pid).collect()
             };
             // Rows picked together: the pane adds up all of their processes.
@@ -839,14 +839,14 @@ impl Desktop {
         window: &Window,
         cx: &App,
     ) -> f32 {
-        type LabelStyleSig = (argus_core::i18n::Revision, u32, SharedString);
+        type LabelStyleSig = (vigie_core::i18n::Revision, u32, SharedString);
         type LabelWidthCache = (Option<LabelStyleSig>, HashMap<String, f32>);
         thread_local! {
             static LABEL_WIDTHS: RefCell<LabelWidthCache> = RefCell::new((None, HashMap::new()));
         }
         let size = theme::font(13.);
         let style_key = (
-            argus_core::i18n::revision(),
+            vigie_core::i18n::revision(),
             f32::from(size).to_bits(),
             cx.theme().font_family.clone(),
         );
@@ -977,7 +977,7 @@ impl Desktop {
 
     /// Why a process shows no disk reading, of `requests` or of bytes.
     pub(in crate::frontend) fn missing_disk_hint(&self, requests: bool) -> String {
-        use argus_service::ServiceState;
+        use vigie_service::ServiceState;
         let processes = self.snapshot.as_ref().map_or(&[][..], |s| &s.processes);
         let bytes = processes.iter().any(|p| {
             p.disk_read.is_some()
@@ -1027,7 +1027,7 @@ impl Desktop {
 
     fn details_services(
         &self,
-        hosted: &[&argus_core::services::ServiceInfo],
+        hosted: &[&vigie_core::services::ServiceInfo],
         cx: &Context<Self>,
     ) -> AnyElement {
         let p = self.nav.palette;
@@ -1072,7 +1072,7 @@ impl Desktop {
         list.into_any_element()
     }
 
-    fn details_tasks(&self, units: &[argus_core::WorkUnit]) -> AnyElement {
+    fn details_tasks(&self, units: &[vigie_core::WorkUnit]) -> AnyElement {
         let p = self.nav.palette;
         let mut list = div().flex().flex_col().gap(px(2.));
         for unit in units {
@@ -1094,12 +1094,12 @@ impl Desktop {
     /// An app group's processes, busiest first; a click opens one on its own.
     fn details_members(
         &self,
-        members: &[&argus_core::ProcessRow],
+        members: &[&vigie_core::ProcessRow],
         cx: &Context<Self>,
     ) -> AnyElement {
         const MAX_SHOWN: usize = 50;
         let p = self.nav.palette;
-        let cmp = |a: &&argus_core::ProcessRow, b: &&argus_core::ProcessRow| {
+        let cmp = |a: &&vigie_core::ProcessRow, b: &&vigie_core::ProcessRow| {
             b.cpu
                 .total_cmp(&a.cpu)
                 .then_with(|| b.private_ws.cmp(&a.private_ws))
@@ -1320,7 +1320,7 @@ impl Desktop {
 
     pub(in crate::frontend) fn details_process_icon(
         &self,
-        process: &argus_core::ProcessRow,
+        process: &vigie_core::ProcessRow,
         window: &mut Window,
         cx: &mut App,
     ) -> AnyElement {
@@ -2188,8 +2188,8 @@ mod tests {
             let head_bounds = self.bounds.clone();
             let pid_bounds = self.bounds.clone();
             let subtitle = details_process_subtitle(
-                "argus-taskmgr-ui.exe".into(),
-                Some("Argus contributors"),
+                "vigie-taskmgr-ui.exe".into(),
+                Some("Vigie contributors"),
                 Hsla::default(),
             );
             div()
@@ -2205,7 +2205,7 @@ mod tests {
                         .w(px(300.))
                         .flex()
                         .child(details_head_text(
-                            selectable_ordered("details-title", "Argus", 1),
+                            selectable_ordered("details-title", "Vigie", 1),
                             Some(subtitle),
                         ))
                         .child(
@@ -2281,11 +2281,11 @@ mod tests {
 
         assert_eq!(
             drag_select(&mut cx, window, point(left, title_y), point(right, title_y)),
-            "Argus"
+            "Vigie"
         );
         assert_eq!(
             drag_select(&mut cx, window, point(left, name_y), point(right, name_y)),
-            "argus-taskmgr-ui.exe"
+            "vigie-taskmgr-ui.exe"
         );
         assert_eq!(
             drag_select(
@@ -2294,13 +2294,13 @@ mod tests {
                 point(left, company_y),
                 point(right, company_y)
             ),
-            "Argus contributors"
+            "Vigie contributors"
         );
         // Dragging past the header onto PID keeps all three header lines in
         // reading order without leaking into the fact rows below.
         assert_eq!(
             drag_select(&mut cx, window, point(left, title_y), point(right, pid_y)),
-            "Argus\nargus-taskmgr-ui.exe\nArgus contributors"
+            "Vigie\nvigie-taskmgr-ui.exe\nVigie contributors"
         );
         // Dragging upward across the header still copies top to bottom.
         assert_eq!(
@@ -2310,7 +2310,7 @@ mod tests {
                 point(right, company_y),
                 point(left, title_y)
             ),
-            "Argus\nargus-taskmgr-ui.exe\nArgus contributors"
+            "Vigie\nvigie-taskmgr-ui.exe\nVigie contributors"
         );
         // Dragging upward from PID never leaks into the header.
         assert_eq!(

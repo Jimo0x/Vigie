@@ -5,11 +5,11 @@
   "steps": [
     {"control":{"page":"processes","pointerOutside":true}},
     {"note":"Closing the window would exit with the taskbar monitor on screen: the interface asks instead."},
-    {"probe":"close","wait":600,"inspect":"layout","label":"asked","expect":{"dialog.kind":"closeQuit","dialog.title":"退出 Argus？","skippedRequest":null},"capture":"close-quit-dark"},
+    {"probe":"close","wait":600,"inspect":"layout","label":"asked","expect":{"dialog.kind":"closeQuit","dialog.title":"退出 Vigie？","skippedRequest":null},"capture":"close-quit-dark"},
     {"note":"Closing again while it asks opens no second dialog."},
     {"probe":"close","wait":400,"inspect":"layout","label":"asked-once","expect":{"dialog.kind":"closeQuit","skippedRequest":null}},
     {"control":{"keys":["escape"]},"inspect":"layout","label":"cancelled","expect":{"dialog":null,"skippedRequest":null}},
-    {"note":"Enter keeps Argus running: the setting turns on, and the window would close once it is saved."},
+    {"note":"Enter keeps Vigie running: the setting turns on, and the window would close once it is saved."},
     {"probe":"close","wait":600},
     {"control":{"keys":["enter"]},"inspect":"layout","label":"kept-running","expect":{"dialog":null,"skippedRequest.command":"set_close_to_tray","skippedRequest.args.enabled":true}},
     {"note":"Exit anyway, still asked next time."},

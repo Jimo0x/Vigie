@@ -1,4 +1,4 @@
-//! Argus patch: `WM_PAINT` for a hidden window, and the new client size
+//! Vigie patch: `WM_PAINT` for a hidden window, and the new client size
 //! painted on `WM_NCCALCSIZE` before the system applies it.
 use super::*;
 use crate::frame_clock::FrameDemand;

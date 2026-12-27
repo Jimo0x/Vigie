@@ -1,7 +1,7 @@
-//! The rows of a table, with their cells drawn by Argus itself.
+//! The rows of a table, with their cells drawn by Vigie itself.
 //!
 //! The component's `TableRowCells` wraps each visible scrolled cell and
-//! lays it out as a separate root. Argus keeps the component row's fill,
+//! lays it out as a separate root. Vigie keeps the component row's fill,
 //! hover, marks and listeners around one element that draws all its cells.
 //! It lays out the name cell's elements once and paints ordinary text
 //! directly (`cell_text`). Cells with marks or a switch keep their elements.
@@ -24,11 +24,11 @@ use gpui_kit::gpui::round_half_toward_zero;
 use std::ops::Range;
 
 /// The rows the component's table draws itself, whatever else would have
-/// Argus draw them: `ARGUS_TABLE_ROWS=component`, to compare the two.
+/// Vigie draw them: `VIGIE_TABLE_ROWS=component`, to compare the two.
 fn component_rows() -> bool {
     static FORCED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *FORCED.get_or_init(|| {
-        std::env::var_os("ARGUS_TABLE_ROWS").is_some_and(|rows| rows == "component")
+        std::env::var_os("VIGIE_TABLE_ROWS").is_some_and(|rows| rows == "component")
     })
 }
 
@@ -459,7 +459,7 @@ fn column_at(
 }
 
 /// A row of the table: the row the component builds around the delegate's
-/// (`render_table_row`), with the cells Argus draws in place of its own.
+/// (`render_table_row`), with the cells Vigie draws in place of its own.
 fn row(
     state: &mut TableState<NativeTable>,
     index: usize,
@@ -653,7 +653,7 @@ impl Element for Cells {
         let rest = snapped(px(ROW_INSET * 2.));
         let list_right = (row_width - rest).max(name_width);
         // A right-to-left interface mirrors the row (`gpui::taffy`'s
-        // `argus_mirror`): the name on the right, the columns before it.
+        // `vigie_mirror`): the name on the right, the columns before it.
         let mirrored = gpui_kit::gpui::is_right_to_left_interface();
         let after_name = if mirrored {
             bounds.origin + point(px((row_width - list_right) / scale), px(0.))

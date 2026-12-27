@@ -25,12 +25,12 @@ mod transition;
 use crate::frontend::held::Heard;
 use crate::frontend::motion;
 // Not exported with the configuration (`transfer`): it names the programs run.
-use argus_app::settings::transfer::HISTORY_KINDS;
-use argus_core::watch::WatchState;
 use readings::Reading;
 use series::{FRAME, HOUR, MINUTE, Points, SECOND};
 pub(in crate::frontend) use state::{HistoryState, Source};
 use state::{Range, TableMode, Trends};
+use vigie_app::settings::transfer::HISTORY_KINDS;
+use vigie_core::watch::WatchState;
 
 /// Commands from the page's menus and buttons.
 #[derive(Clone, Debug)]
@@ -74,10 +74,10 @@ pub(in crate::frontend) enum Command {
 pub(super) fn recorded_target(
     row: &Value,
     frame: Option<i64>,
-    live: &[argus_core::ProcessRow],
+    live: &[vigie_core::ProcessRow],
 ) -> Option<Value> {
     let created = row["createTime"].as_i64().filter(|time| *time > 0)?;
-    let end = frame?.checked_add(argus_core::history::FRAME_MS)?;
+    let end = frame?.checked_add(vigie_core::history::FRAME_MS)?;
     if created >= end {
         return None;
     }
@@ -96,13 +96,13 @@ pub(super) fn recorded_target(
 /// An observation's records (`WatchPoint`s) as `watch_points` answers them
 /// at one-second buckets: each with readings as one sample. For fixtures,
 /// whose observation is made up and never asked.
-fn watch_fixture_points(points: &[argus_core::watch::WatchPoint]) -> Points {
-    use argus_core::watch::SeriesQuery;
+fn watch_fixture_points(points: &[vigie_core::watch::WatchPoint]) -> Points {
+    use vigie_core::watch::SeriesQuery;
     let first = points.first().map_or(0, |p| p.ts);
     let last = points.last().map_or(first, |p| p.ts);
     let query = SeriesQuery {
         pid: 0,
-        create_time: argus_core::ProcessBirthMs::KERNEL_BOOT,
+        create_time: vigie_core::ProcessBirthMs::KERNEL_BOOT,
         from: first,
         to: last,
         bucket: SECOND,
@@ -955,7 +955,7 @@ impl Desktop {
             }
             Source::Watch => readings::watch_catalogue(&self.nav.palette),
         };
-        self.perf.history.catalogue_key = (self.nav.palette.dark, argus_core::i18n::revision());
+        self.perf.history.catalogue_key = (self.nav.palette.dark, vigie_core::i18n::revision());
     }
 
     // Adapters can arrive, leave or change order without changing any channel.
@@ -1419,11 +1419,11 @@ impl Desktop {
     fn history_incremental_from(&self, points: &Points, visible_from: i64, now: i64) -> i64 {
         let mut start = points.settled;
         if self.perf.history.source == Source::Watch
-            && visible_from < now - argus_core::history::RECENT_MS
+            && visible_from < now - vigie_core::history::RECENT_MS
         {
             // The previous answer's oldest live readings have just expired.
             // Replace them with the disk records as well as adding the new tail.
-            let old_cut = points.to - points.bucket - argus_core::history::RECENT_MS;
+            let old_cut = points.to - points.bucket - vigie_core::history::RECENT_MS;
             start = start.min(old_cut.max(visible_from));
         }
         start - (start - points.origin).rem_euclid(points.bucket) - points.bucket
@@ -2383,7 +2383,7 @@ impl Desktop {
             return self.watch_view(window, cx);
         }
         self.history_restore();
-        if self.perf.history.catalogue_key != (self.nav.palette.dark, argus_core::i18n::revision())
+        if self.perf.history.catalogue_key != (self.nav.palette.dark, vigie_core::i18n::revision())
             || self.history_gpus_changed()
         {
             self.history_catalogue();

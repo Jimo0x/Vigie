@@ -245,7 +245,7 @@ impl Desktop {
     }
 
     /// Lists the graphics adapters again as Settings opens: a card plugged
-    /// in while Argus runs reads in the rendering GPU list, and a chosen
+    /// in while Vigie runs reads in the rendering GPU list, and a chosen
     /// card taken out reads as unavailable (`gpu_choices`). A fixture keeps
     /// the adapters it gives.
     pub(super) fn read_graphics_adapters(&mut self, cx: &mut Context<Self>) {

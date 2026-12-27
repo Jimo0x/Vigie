@@ -242,7 +242,7 @@
     "limitHistory": "Logged",
     "limitLogged": "Recorded",
     "limitNever": "Not recorded",
-    "limitHistoryHint": "May include events from before Argus started.",
+    "limitHistoryHint": "May include events from before Vigie started.",
     "columnCoreType": "Type",
     "pCore": "P-core",
     "eCore": "E-core",
@@ -361,7 +361,7 @@
     "unavailable": "No disk details.",
     "held": {
       "title": "Automatic reading paused",
-      "reason": "Argus closed unexpectedly during or shortly after the last read. If Windows crashed, trying again could trigger another crash. Automatic reads resume after Argus runs normally for 2 minutes following the read.",
+      "reason": "Vigie closed unexpectedly during or shortly after the last read. If Windows crashed, trying again could trigger another crash. Automatic reads resume after Vigie runs normally for 2 minutes following the read.",
       "read": "Read anyway"
     },
     "performanceUnavailable": "Disk performance counters are temporarily unavailable.",
@@ -413,7 +413,7 @@
       "serviceOutdated": "Update the privileged service in Settings → Permissions for more SMART data.",
       "smartDisabled": "SMART is disabled on this device."
     },
-    "vendorDriver": "This disk is served by the vendor’s storage driver ({driver}). Health queries can make some vendor drivers destabilize Windows, so Argus reads health and temperature only through the NVMe driver included with Windows.",
+    "vendorDriver": "This disk is served by the vendor’s storage driver ({driver}). Health queries can make some vendor drivers destabilize Windows, so Vigie reads health and temperature only through the NVMe driver included with Windows.",
     "device": "Device information",
     "model": "Model",
     "firmware": "Firmware",
@@ -682,7 +682,7 @@
     "sensors": "GPU sensors",
     "average": "1 s average power",
     "slowdownTime": "Clock slowdown time",
-    "sinceStart": "Since Argus started",
+    "sinceStart": "Since Vigie started",
     "powerCapTime": "Power cap",
     "driverThermalTime": "Thermal limit (driver)",
     "hardwareThermalTime": "Thermal limit (hardware)"

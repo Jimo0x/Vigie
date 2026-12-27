@@ -1,0 +1,596 @@
+//! User-facing text of the native layers (tray, errors, service messages),
+//! looked up by key in `locales/<locale>/native.json`, the same catalogs the
+//! UI's are kept beside. See `docs/development/i18n.md`.
+//!
+//! The locale is process-wide. It starts as the one a parent process passed in
+//! [`ENV`] (helpers the GUI starts), otherwise the Windows display language;
+//! the GUI host then applies the user's choice. The privileged service and the
+//! elevated helpers never see that choice and keep the display language.
+//!
+//! The GUI host can lay a language plugin's texts over the catalogs
+//! ([`Overlay`]). Text looked up for a named locale ([`text_in`], [`texts`])
+//! never comes from there.
+
+use std::collections::HashMap;
+use std::fmt::Display;
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
+
+use arc_swap::ArcSwapOption;
+use serde::{Deserialize, Serialize};
+
+use crate::packed::Text;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Locale {
+    #[serde(rename = "en-US")]
+    EnUs,
+    #[serde(rename = "fr-FR")]
+    FrFr,
+}
+
+impl Locale {
+    /// The catalog the other one is translated from, and the fallback for a
+    /// missing key.
+    pub const SOURCE: Locale = Locale::EnUs;
+    pub const ALL: [Locale; 2] = [Self::EnUs, Self::FrFr];
+
+    pub fn tag(self) -> &'static str {
+        match self {
+            Locale::EnUs => "en-US",
+            Locale::FrFr => "fr-FR",
+        }
+    }
+
+    pub fn from_tag(tag: &str) -> Option<Locale> {
+        let language = tag.trim().split(['-', '_', '.']).next()?;
+        Self::ALL
+            .into_iter()
+            .find(|locale| locale.tag()[..2].eq_ignore_ascii_case(language))
+    }
+
+    /// Regional variants share a catalog; Windows LANGIDs encode the primary
+    /// language in their low ten bits.
+    pub fn from_langid(id: u16) -> Option<Self> {
+        match id & 0x3ff {
+            0x09 => Some(Self::EnUs),
+            0x0c => Some(Self::FrFr),
+            _ => None,
+        }
+    }
+
+    /// The display language, then the user's ordered fallback languages.
+    /// Regional formatting and the keyboard layout do not select UI text.
+    #[cfg(windows)]
+    pub fn system() -> Locale {
+        use windows::Win32::Globalization::{
+            GetUserDefaultUILanguage, GetUserPreferredUILanguages, MUI_LANGUAGE_NAME,
+        };
+        use windows::core::PWSTR;
+        if let Some(locale) = Self::from_langid(unsafe { GetUserDefaultUILanguage() }) {
+            return locale;
+        }
+        let (mut count, mut size) = (0, 0);
+        unsafe {
+            if GetUserPreferredUILanguages(MUI_LANGUAGE_NAME, &mut count, None, &mut size).is_ok()
+                && size > 0
+                && size <= 65536
+            {
+                let mut buffer = vec![0u16; size as usize];
+                if GetUserPreferredUILanguages(
+                    MUI_LANGUAGE_NAME,
+                    &mut count,
+                    Some(PWSTR(buffer.as_mut_ptr())),
+                    &mut size,
+                )
+                .is_ok()
+                {
+                    for tag in buffer.split(|c| *c == 0).filter(|tag| !tag.is_empty()) {
+                        if let Some(locale) = Self::from_tag(&String::from_utf16_lossy(tag)) {
+                            return locale;
+                        }
+                    }
+                }
+            }
+        }
+        Self::EnUs
+    }
+
+    #[cfg(not(windows))]
+    pub fn system() -> Locale {
+        ["LC_ALL", "LC_MESSAGES", "LANG"]
+            .into_iter()
+            .filter_map(|name| std::env::var(name).ok())
+            .find(|value| !value.is_empty())
+            .and_then(|value| Self::from_tag(&value))
+            .unwrap_or(Self::EnUs)
+    }
+
+    fn catalog(self) -> &'static Entries {
+        NATIVE.entries(self)
+    }
+}
+
+const UNSET: u8 = u8::MAX;
+static CURRENT: AtomicU8 = AtomicU8::new(UNSET);
+
+type Entries = HashMap<&'static str, &'static str>;
+
+/// The catalogs of every language, packed by `build-support/packed-text.rs`:
+/// one list of keys, and for each language the list of its texts in the order
+/// of the keys. A language is unpacked when a text of it is first looked up.
+pub struct Catalogs {
+    keys: Text,
+    texts: [Text; Locale::ALL.len()],
+    entries: [OnceLock<Entries>; Locale::ALL.len()],
+}
+
+impl Catalogs {
+    /// `texts` in the order of [`Locale::ALL`].
+    pub const fn new(keys: Text, texts: [Text; Locale::ALL.len()]) -> Self {
+        Self {
+            keys,
+            texts,
+            entries: [const { OnceLock::new() }; Locale::ALL.len()],
+        }
+    }
+
+    fn entries(&'static self, locale: Locale) -> &'static Entries {
+        self.entries[locale as usize].get_or_init(|| {
+            let texts = self.texts[locale as usize].read().split('\0');
+            self.keys
+                .read()
+                .split('\0')
+                .zip(texts)
+                // A plural form the language does not have.
+                .filter(|(_, text)| *text != "\u{1}")
+                .collect()
+        })
+    }
+}
+
+static NATIVE: Catalogs = include!(concat!(env!("OUT_DIR"), "/native.rs"));
+static APPLICATION: OnceLock<&'static Catalogs> = OnceLock::new();
+
+/// Registers the application's catalogs without coupling collectors or
+/// service executables to a particular user interface.
+pub fn register_catalogs(catalogs: &'static Catalogs) {
+    let _ = APPLICATION.set(catalogs);
+}
+
+/// Set on a child process's command to have it use the parent's locale.
+pub const ENV: &str = "VIGIE_LOCALE";
+
+pub fn locale() -> Locale {
+    match CURRENT.load(Ordering::Relaxed) {
+        UNSET => {
+            let initial = std::env::var(ENV)
+                .ok()
+                .and_then(|tag| Locale::from_tag(&tag))
+                .unwrap_or_else(Locale::system);
+            match CURRENT.compare_exchange(
+                UNSET,
+                initial as u8,
+                Ordering::Relaxed,
+                Ordering::Relaxed,
+            ) {
+                Ok(_) => initial,
+                Err(n) => Locale::ALL[n as usize],
+            }
+        }
+        n => Locale::ALL[n as usize],
+    }
+}
+
+/// Shows `locale`'s own texts, without an overlay.
+pub fn set_locale(locale: Locale) {
+    set_language(locale, None);
+}
+
+/// Shows `overlay`'s texts, and `locale`'s for those it lacks.
+pub fn set_language(locale: Locale, overlay: Option<Arc<Overlay>>) {
+    CURRENT.store(locale as u8, Ordering::Relaxed);
+    OVERLAID.store(overlay.is_some(), Ordering::Relaxed);
+    OVERLAY.store(overlay);
+    // Last: whoever finds the new revision finds the new texts.
+    REVISION.fetch_add(1, Ordering::Release);
+}
+
+/// Texts shown in place of the built-in ones: a language plugin's, checked
+/// by whoever makes the overlay. It holds the keys it has texts for and
+/// nothing else, so what is not to be replaced is not in it.
+pub struct Overlay {
+    tag: &'static str,
+    texts: HashMap<String, String>,
+    plural: Box<dyn Fn(&str) -> &'static str + Send + Sync>,
+}
+
+impl Overlay {
+    /// `tag` names the language of the texts, `plural` gives the plural form
+    /// for a number as `21` or `1.5`.
+    pub fn new(
+        tag: &str,
+        texts: HashMap<String, String>,
+        plural: impl Fn(&str) -> &'static str + Send + Sync + 'static,
+    ) -> Self {
+        // Text painters keep the tag of the language they were made for: one
+        // short string per language ever shown.
+        static TAGS: Mutex<Vec<&'static str>> = Mutex::new(Vec::new());
+        let mut tags = TAGS.lock().unwrap_or_else(|broken| broken.into_inner());
+        let known = tags.iter().find(|known| **known == tag).copied();
+        let tag = known.unwrap_or_else(|| {
+            let tag: &'static str = String::leak(tag.to_owned());
+            tags.push(tag);
+            tag
+        });
+        Self {
+            tag,
+            texts,
+            plural: Box::new(plural),
+        }
+    }
+
+    pub fn tag(&self) -> &'static str {
+        self.tag
+    }
+
+    /// The characters beyond basic Latin these texts use most, up to
+    /// `most`: what a font family has to have to show them.
+    pub fn letters(&self, most: usize) -> String {
+        let mut counts: HashMap<char, usize> = HashMap::new();
+        for c in self.texts.values().flat_map(|text| text.chars()) {
+            if !c.is_ascii() && c.is_alphabetic() {
+                *counts.entry(c).or_default() += 1;
+            }
+        }
+        let mut letters: Vec<_> = counts.into_iter().collect();
+        letters.sort_unstable_by_key(|(c, count)| (std::cmp::Reverse(*count), *c));
+        letters.into_iter().take(most).map(|(c, _)| c).collect()
+    }
+
+    fn text(&self, key: &str) -> Option<&str> {
+        self.texts
+            .get(key)
+            .or_else(|| self.texts.get(&format!("{key}.other")))
+            .map(String::as_str)
+    }
+
+    fn template(&self, key: &str, count: Option<&str>) -> Option<&str> {
+        count
+            .and_then(|count| {
+                [(self.plural)(count), "other"]
+                    .into_iter()
+                    .find_map(|form| self.texts.get(&format!("{key}.{form}")))
+            })
+            .or_else(|| self.texts.get(key))
+            .map(String::as_str)
+    }
+}
+
+static OVERLAY: ArcSwapOption<Overlay> = ArcSwapOption::const_empty();
+/// Whether there is one: all that a lookup costs where there is none.
+static OVERLAID: AtomicBool = AtomicBool::new(false);
+
+fn overlaid<R>(read: impl FnOnce(&Overlay) -> Option<R>) -> Option<R> {
+    if !OVERLAID.load(Ordering::Relaxed) {
+        return None;
+    }
+    OVERLAY.load().as_deref().and_then(read)
+}
+
+/// The overlay in use.
+pub fn overlay() -> Option<Arc<Overlay>> {
+    OVERLAY.load_full()
+}
+
+/// The language of the text on screen, for what sets it: the overlay's, or
+/// the locale's. What is chosen by language beyond that (pages of the
+/// website, release notes) goes by [`locale`].
+pub fn shown_tag() -> &'static str {
+    overlaid(|overlay| Some(overlay.tag)).unwrap_or_else(|| locale().tag())
+}
+
+static REVISION: AtomicU32 = AtomicU32::new(1);
+
+/// Which texts are shown: another value after every change of language or
+/// overlay. Whatever is kept of a text (its width, its picture) is kept with
+/// this. The default is never the present one.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub struct Revision(u32);
+
+pub fn revision() -> Revision {
+    Revision(REVISION.load(Ordering::Acquire))
+}
+
+/// The text for `key` in the current locale; use [`tr!`](crate::tr).
+pub fn text(key: &str) -> String {
+    overlaid(|overlay| overlay.text(key).map(str::to_owned))
+        .unwrap_or_else(|| lookup(locale(), key).to_string())
+}
+
+/// The text for `key` in a given locale, for text that must not depend on the
+/// current one (a file several people may read).
+pub fn text_in(locale: Locale, key: &str) -> String {
+    lookup(locale, key).to_string()
+}
+
+/// The text for `key` with each `{name}` replaced; use [`tr!`](crate::tr).
+pub fn format(key: &str, args: &[(&str, &dyn Display)]) -> String {
+    format_shown(key, args, raw_count(args).as_deref())
+}
+
+/// Formats without changing the process-wide language (also used by tests).
+pub fn format_in(locale: Locale, key: &str, args: &[(&str, &dyn Display)]) -> String {
+    format_args(locale, key, args, raw_count(args).as_deref())
+}
+
+fn raw_count(args: &[(&str, &dyn Display)]) -> Option<String> {
+    args.iter()
+        .find(|(name, _)| *name == "count")
+        .map(|(_, value)| value.to_string())
+}
+
+/// Selects a plural from the raw number while `args` may display a regional count.
+pub fn format_count(key: &str, count: impl Display, args: &[(&str, &dyn Display)]) -> String {
+    format_shown(key, args, Some(&count.to_string()))
+}
+
+fn format_shown(key: &str, args: &[(&str, &dyn Display)], count: Option<&str>) -> String {
+    overlaid(|overlay| Some(render(overlay.template(key, count)?, args)))
+        .unwrap_or_else(|| format_args(locale(), key, args, count))
+}
+
+fn format_args(
+    locale: Locale,
+    key: &str,
+    args: &[(&str, &dyn Display)],
+    count: Option<&str>,
+) -> String {
+    for candidate in [locale, Locale::SOURCE] {
+        if let Some(count) = count {
+            for form in [plural(candidate, count), "other"] {
+                if let Some(template) = own_text(candidate, &format!("{key}.{form}")) {
+                    return render(template, args);
+                }
+            }
+        }
+        if let Some(template) = own_text(candidate, key) {
+            return render(template, args);
+        }
+    }
+    key.to_owned()
+}
+
+/// CLDR cardinal categories for the supported languages. Counts are passed
+/// as raw numbers, before display formatting. Visible fractions matter in English.
+fn plural(locale: Locale, count: &str) -> &'static str {
+    let Ok(n) = count.parse::<f64>() else {
+        return "other";
+    };
+    if !n.is_finite() {
+        return "other";
+    }
+    let n = n.abs();
+    let integer = count
+        .trim_start_matches(['-', '+'])
+        .split('.')
+        .next()
+        .and_then(|value| value.parse::<u64>().ok())
+        .unwrap_or(n.trunc() as u64);
+    let fraction = count
+        .split_once('.')
+        .is_some_and(|(_, digits)| !digits.is_empty());
+    match locale {
+        Locale::FrFr if integer <= 1 => "one",
+        Locale::FrFr if !fraction && n.fract() == 0. && integer.is_multiple_of(1_000_000) => "many",
+        Locale::EnUs if n == 1. && !fraction => "one",
+        _ => "other",
+    }
+}
+
+fn render(template: &str, args: &[(&str, &dyn Display)]) -> String {
+    let mut out = String::with_capacity(template.len() + 16);
+    let mut rest = template;
+    while let Some(start) = rest.find('{') {
+        out.push_str(&rest[..start]);
+        let tail = &rest[start + 1..];
+        let value = tail
+            .find('}')
+            .and_then(|end| Some((args.iter().find(|(n, _)| *n == &tail[..end])?, end)));
+        match value {
+            Some(((_, value), end)) => {
+                out.push_str(&value.to_string());
+                rest = &tail[end + 1..];
+            }
+            None => {
+                out.push('{');
+                rest = tail;
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+/// The text `locale`'s own catalogs have for `key`, without another language
+/// or a plugin standing in for it. A message with plural forms has one text
+/// per form (`key.other`).
+pub fn own_text(locale: Locale, key: &str) -> Option<&'static str> {
+    locale
+        .catalog()
+        .get(key)
+        .or_else(|| APPLICATION.get()?.entries(locale).get(key))
+        .copied()
+}
+
+/// Every text in `locale`'s catalogs with its key: the core's and those the
+/// application registered, a message with plural forms as one entry per form
+/// (`key.one`, `key.other`). Templates keep their `{placeholders}`. For tests
+/// that tell the interface's own text from data.
+pub fn texts(locale: Locale) -> impl Iterator<Item = (&'static str, &'static str)> {
+    let application = APPLICATION
+        .get()
+        .into_iter()
+        .flat_map(move |catalogs| catalogs.entries(locale));
+    locale
+        .catalog()
+        .iter()
+        .chain(application)
+        .map(|(key, text)| (*key, *text))
+}
+
+fn lookup(locale: Locale, key: &str) -> &str {
+    [locale, Locale::SOURCE]
+        .into_iter()
+        .find_map(|candidate| {
+            own_text(candidate, key).or_else(|| own_text(candidate, &format!("{key}.other")))
+        })
+        .unwrap_or(key)
+}
+
+/// Looks up user-facing text: `tr!("tray.quit")`, or with placeholders,
+/// `tr!("tray.update", version = v)` for `"更新到 {version}…"`.
+/// scripts/i18n.mjs checks that every key used this way exists.
+#[macro_export]
+macro_rules! tr {
+    ($key:literal) => {
+        $crate::i18n::text($key)
+    };
+    ($key:literal, $($name:ident = $value:expr),+ $(,)?) => {
+        $crate::i18n::format(
+            $key,
+            &[$((stringify!($name), &$value as &dyn ::std::fmt::Display)),+],
+        )
+    };
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn catalogs_parse_and_share_keys() {
+        fn keys(catalog: &'static Entries) -> std::collections::BTreeSet<&'static str> {
+            catalog
+                .keys()
+                .map(|key| {
+                    key.rsplit_once('.')
+                        .filter(|(_, form)| {
+                            matches!(*form, "zero" | "one" | "two" | "few" | "many" | "other")
+                        })
+                        .map_or(*key, |(root, _)| root)
+                })
+                .collect()
+        }
+        let source = Locale::SOURCE.catalog();
+        assert!(!source.is_empty());
+        for locale in Locale::ALL {
+            let catalog = locale.catalog();
+            assert_eq!(keys(catalog), keys(source), "{}", locale.tag());
+        }
+    }
+
+    #[test]
+    fn regions_and_scripts_resolve_without_changing_global_language() {
+        for (tag, locale) in [
+            ("fr-CA", Locale::FrFr),
+            ("FR_fr.UTF-8", Locale::FrFr),
+            ("fr", Locale::FrFr),
+            ("en-GB", Locale::EnUs),
+        ] {
+            assert_eq!(Locale::from_tag(tag), Some(locale));
+        }
+        for tag in ["", "system", "des", "nl-NL", "zh-CN", "C.UTF-8"] {
+            assert_eq!(Locale::from_tag(tag), None);
+        }
+        for (id, locale) in [
+            (0x0c0c, Locale::FrFr),
+            (0x040c, Locale::FrFr),
+            (0x0809, Locale::EnUs),
+        ] {
+            assert_eq!(Locale::from_langid(id), Some(locale));
+        }
+        for locale in Locale::ALL {
+            assert_eq!(Locale::from_tag(locale.tag()), Some(locale));
+        }
+    }
+
+    #[test]
+    fn cardinal_rules_cover_zero_teens_decimals_and_millions() {
+        for (count, form) in [
+            ("0", "other"),
+            ("1", "one"),
+            ("1.0", "other"),
+            ("1.5", "other"),
+            ("2", "other"),
+            ("11", "other"),
+            ("1000000", "other"),
+        ] {
+            assert_eq!(plural(Locale::EnUs, count), form, "{count}");
+        }
+        for (count, form) in [
+            ("0", "one"),
+            ("0.5", "one"),
+            ("1", "one"),
+            ("1.5", "one"),
+            ("2", "other"),
+            ("1000000", "many"),
+            ("1000000.0", "other"),
+        ] {
+            assert_eq!(plural(Locale::FrFr, count), form, "{count}");
+        }
+    }
+
+    #[test]
+    fn an_overlay_answers_for_the_texts_it_has() {
+        // Asked directly: the language in use is the whole process's.
+        let overlay = Overlay::new(
+            "nl-NL",
+            [
+                ("page", "Pagina"),
+                ("rows.one", "{count} rij"),
+                ("rows.other", "{count} rijen"),
+                ("lines", "{count} regels"),
+            ]
+            .map(|(key, text)| (key.to_owned(), text.to_owned()))
+            .into(),
+            |count| if count == "1" { "one" } else { "other" },
+        );
+        assert_eq!(overlay.text("page"), Some("Pagina"));
+        assert_eq!(overlay.text("rows"), Some("{count} rijen"));
+        assert_eq!(overlay.text("tray.quit"), None);
+        assert_eq!(overlay.template("rows", Some("1")), Some("{count} rij"));
+        assert_eq!(overlay.template("rows", Some("2")), Some("{count} rijen"));
+        assert_eq!(overlay.template("lines", Some("1")), Some("{count} regels"));
+        assert_eq!(overlay.template("page", None), Some("Pagina"));
+        assert_eq!(overlay.template("tray.update", None), None);
+        assert_eq!(overlay.letters(8), "");
+        let letters = [("a", "xéàé"), ("b", "é à ß 1–2")];
+        let again = Overlay::new(
+            "nl-NL",
+            letters.map(|(k, v)| (k.to_owned(), v.to_owned())).into(),
+            |_| "other",
+        );
+        assert_eq!(again.letters(2), "éà");
+        assert!(std::ptr::eq(overlay.tag(), again.tag()));
+        assert_ne!(revision(), Revision::default());
+    }
+
+    #[test]
+    fn renders_placeholders() {
+        let args: [(&str, &dyn Display); 2] = [("a", &1), ("b", &"x")];
+        assert_eq!(render("{a} and {b}, {a}", &args), "1 and x, 1");
+        assert_eq!(render("{c} {a", &args), "{c} {a");
+        assert_eq!(lookup(Locale::EnUs, "no.such.key"), "no.such.key");
+    }
+
+    #[test]
+    fn grouped_counts_keep_the_raw_plural_category() {
+        let args: [(&str, &dyn Display); 1] = [("count", &"1.021")];
+        let template = own_text(Locale::EnUs, "installer.moreProcesses.other").unwrap();
+        assert_eq!(
+            format_args(Locale::EnUs, "installer.moreProcesses", &args, Some("1021")),
+            render(template, &args)
+        );
+    }
+}

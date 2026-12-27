@@ -1,6 +1,6 @@
 //! Adapter details share the CPU page's sensor cards and live chart.
 use super::*;
-use argus_core::hardware::{GpuDetails, GpuPolicy, GpuStats};
+use vigie_core::hardware::{GpuDetails, GpuPolicy, GpuStats};
 
 // Spread a partial row over the available width. Six metrics, for example,
 // use two rows of three when only five would fit across.

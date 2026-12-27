@@ -70,12 +70,6 @@ mod welcome;
 mod widgets;
 use crate::{Options, native_runtime::Host};
 use answers::Answer;
-use argus_core::tr;
-pub(in crate::frontend) use argus_view_logic::page::Page;
-use argus_view_logic::side_nav::{self, SideNav};
-pub(in crate::frontend) use argus_view_logic::views::{
-    ConnectionView, CpuMode, DevicePage, ProcessView, TreemapMode,
-};
 use gpui_kit::base::Button;
 use gpui_kit::component::{
     ThemeMode, TitleBar,
@@ -97,6 +91,12 @@ use std::{
 };
 use theme::{Palette, icon, label};
 use units::ByteUnitExt as _;
+use vigie_core::tr;
+pub(in crate::frontend) use vigie_view_logic::page::Page;
+use vigie_view_logic::side_nav::{self, SideNav};
+pub(in crate::frontend) use vigie_view_logic::views::{
+    ConnectionView, CpuMode, DevicePage, ProcessView, TreemapMode,
+};
 /// The preference for SMART raw values in hexadecimal (default decimal).
 const DISK_RAW_HEX: &str = "diskRawHex";
 /// Minutes hidden before the window gives its memory back; 0 for never.
@@ -195,7 +195,7 @@ pub(in crate::frontend) enum FrontendAction {
     ConfigurePrivilege,
     /// Refreshes SMART/NVMe details for the given disk index.
     RefreshDiskDetails(u64),
-    InspectTab(argus_core::inspector::Kind),
+    InspectTab(vigie_core::inspector::Kind),
     /// Dispatches a process-watch operation.
     WatchProcess(Value),
     /// Navigates to the Services page and selects a service.
@@ -384,12 +384,12 @@ struct WorkCounters {
 struct Desktop {
     // ---- Core runtime, host & sampler -----------------------------------------
     host: Host,
-    /// The main window, for what another window of Argus asks of it.
+    /// The main window, for what another window of Vigie asks of it.
     main_window: AnyWindowHandle,
     options: Options,
     backend: Box<dyn command_backend::CommandBackend>,
     prefs: prefs::Prefs,
-    snapshot: Option<Arc<argus_core::Snapshot>>,
+    snapshot: Option<Arc<vigie_core::Snapshot>>,
     sequence: u64,
     fixture_icons: Vec<Option<Arc<[u8]>>>,
     fixture_raw: Option<Value>,
@@ -415,7 +415,7 @@ struct Desktop {
     control_paused: bool,
     /// The process rows last asked to carry the optional counters
     /// (`sync_extra_counters`).
-    extra_counters: RefCell<argus_core::ExtraCounters>,
+    extra_counters: RefCell<vigie_core::ExtraCounters>,
     process_user_names: Cell<bool>,
     snapshot_pending: bool,
     last_poll: Instant,
@@ -452,7 +452,7 @@ struct Desktop {
 }
 impl Desktop {
     fn publish_memory(&self, cx: &App) {
-        use argus_core::diagnostics::memory::Estimate;
+        use vigie_core::diagnostics::memory::Estimate;
         let (count, bytes) = self.charts.timeline.sample_memory();
         let [cells, shapes] = self.retained_cells(cx);
         let [sparks, rasters] = charts::retained(cx);
@@ -471,7 +471,7 @@ impl Desktop {
                 })
                 .sum();
             size.bytes += items.len()
-                * (size_of::<argus_core::connections::Connection>()
+                * (size_of::<vigie_core::connections::Connection>()
                     + strings / items.len().clamp(1, 32));
             size
         });
@@ -858,7 +858,7 @@ impl Desktop {
                     }
                     for raw in values(&fixture["snapshots"]) {
                         if let Ok(snap) =
-                            serde_json::from_value::<argus_core::Snapshot>(raw.clone())
+                            serde_json::from_value::<vigie_core::Snapshot>(raw.clone())
                         {
                             this.fixture_raw = Some(raw.clone());
                             this.accept_snapshot(Arc::new(snap), window, cx);
@@ -866,7 +866,7 @@ impl Desktop {
                     }
                     if let Some(raw) = fixture.get("snapshot")
                         && let Ok(snap) =
-                            serde_json::from_value::<argus_core::Snapshot>(raw.clone())
+                            serde_json::from_value::<vigie_core::Snapshot>(raw.clone())
                     {
                         this.fixture_raw = Some(raw.clone());
                         this.accept_snapshot(Arc::new(snap), window, cx);
@@ -937,9 +937,9 @@ impl Desktop {
                                 this.poll_page(window, cx);
                             }
                             this.prefetch(window, cx);
-                            // The privilege badge follows the service: it may start after Argus.
+                            // The privilege badge follows the service: it may start after Vigie.
                             // An administrator needs no service, but reads its state once:
-                            // a damaged registration is reported whoever runs Argus.
+                            // a damaged registration is reported whoever runs Vigie.
                             if this.last_privilege.elapsed() >= Duration::from_secs(30)
                                 && (!this.held.info.elevated || !this.held.privilege.came())
                             {
@@ -1005,11 +1005,11 @@ pub(crate) fn run(
             // GPUI Base takes the layout direction from the system's preferred
             // language: on an Arabic or Hebrew system the components laid out
             // with logical sides (table rows, menus) would mirror while the rest
-            // stays left to right. Argus follows its own language setting, and
+            // stays left to right. Vigie follows its own language setting, and
             // all of its languages read left to right.
             gpui_kit::base::LayoutDirection::Ltr.set_global(cx);
             theme::install_surface(cx);
-            let manifest = argus_app::config::manifest();
+            let manifest = vigie_app::config::manifest();
             let minimum = size(
                 px(manifest["window"]["minWidth"]
                     .as_f64()
@@ -1077,7 +1077,7 @@ pub(crate) fn run(
                 if let Some(plugin) = language_plugin {
                     plugin.settle(&host);
                 }
-                window.set_window_title(&argus_app::config::app_title());
+                window.set_window_title(&vigie_app::config::app_title());
                 let mut prefs = prefs::Prefs::load(
                     host.path()
                         .app_config_dir()
@@ -1146,9 +1146,9 @@ pub(crate) fn run(
             });
             cx.spawn(async move |cx| {
                 if let Err(error) = opened.await {
-                    argus_core::diagnostics::warn(
+                    vigie_core::diagnostics::warn(
                         "native window creation",
-                        argus_core::diagnostics::error_chain(error.as_ref()),
+                        vigie_core::diagnostics::error_chain(error.as_ref()),
                     );
                     *run_open_error.lock().unwrap_or_else(|e| e.into_inner()) = Some(error);
                     failed.set(true);
@@ -1169,7 +1169,7 @@ pub(crate) fn flush_preferences() {
     prefs::flush(Duration::from_secs(2));
 }
 /// Opt-in record of UI-thread work outside drawing, for the frame trace
-/// (`ARGUS_GPUI_FRAME_TRACE`): what ran and for how long, on the probe's clock.
+/// (`VIGIE_GPUI_FRAME_TRACE`): what ran and for how long, on the probe's clock.
 fn trace_work(event: &str, detail: Option<&str>, started: Instant) {
     use gpui_kit::gpui::profiler;
     if profiler::phase_trace_enabled() {

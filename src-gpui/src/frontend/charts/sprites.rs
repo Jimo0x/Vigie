@@ -256,9 +256,9 @@ pub(super) fn paint_dot(window: &mut Window, center: Point<Pixels>, fill: Hsla, 
     );
     let bounds = Bounds::new(center - point(side / 2., side / 2.), size(side, side));
     if let Err(error) = window.paint_image_subpixel_static(bounds, image, 0) {
-        argus_core::diagnostics::warn(
+        vigie_core::diagnostics::warn(
             "chart dot paint",
-            argus_core::diagnostics::error_chain(error.as_ref()),
+            vigie_core::diagnostics::error_chain(error.as_ref()),
         );
     }
 }
@@ -356,8 +356,8 @@ thread_local! {
         const { RefCell::new(std::collections::VecDeque::new()) };
 }
 
-pub(super) fn retained_sparks() -> argus_core::diagnostics::memory::Estimate {
-    let mut size = argus_core::diagnostics::memory::Estimate::default();
+pub(super) fn retained_sparks() -> vigie_core::diagnostics::memory::Estimate {
+    let mut size = vigie_core::diagnostics::memory::Estimate::default();
     for cache in [&SPARKS, &DOTS] {
         cache.with_borrow(|images| {
             size.count += images.len();

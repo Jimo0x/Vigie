@@ -3,7 +3,7 @@
 //! Making a child window of another thread's window ties the two threads'
 //! input together, as `AttachThreadInput` does: they share one input state
 //! (the active window, the focus, the key state). Tied so to the thread of
-//! an elevated Argus, the taskbar takes no input that a program without
+//! an elevated Vigie, the taskbar takes no input that a program without
 //! elevation sends it (`SendInput`): User Interface Privilege Isolation
 //! drops it, and the taskbar neither opens its menu nor answers a click from
 //! such a program, as mouse gesture and button tools resend a right click
@@ -27,7 +27,7 @@ pub(super) fn untie(host: HWND) -> bool {
         return true;
     }
     let code = unsafe { GetLastError() };
-    argus_core::diagnostics::warn(
+    vigie_core::diagnostics::warn(
         "taskbar monitor input",
         format!("untie failed; code={:#x}", code.0),
     );
@@ -54,7 +54,7 @@ mod tests {
             let host = CreateWindowExW(
                 WINDOW_EX_STYLE::default(),
                 w!("STATIC"),
-                w!("Argus test taskbar"),
+                w!("Vigie test taskbar"),
                 WS_POPUP,
                 0,
                 0,
@@ -79,7 +79,7 @@ mod tests {
             CreateWindowExW(
                 WS_EX_NOPARENTNOTIFY,
                 w!("STATIC"),
-                w!("Argus"),
+                w!("Vigie"),
                 WS_CHILD,
                 0,
                 0,

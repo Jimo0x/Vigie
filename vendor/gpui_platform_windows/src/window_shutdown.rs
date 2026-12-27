@@ -1,4 +1,4 @@
-//! Argus patch: the foreground executor stops with the message loop. Close
+//! Vigie patch: the foreground executor stops with the message loop. Close
 //! native windows on its thread before OLE and the input method shut down.
 
 use super::{PlatformCallbacks, WindowsPlatform, WindowsPlatformInner};
@@ -79,7 +79,7 @@ impl WindowsPlatform {
             DestroyWindow(self.handle).log_err();
         }
         log::info!(
-            target: "argus::windows",
+            target: "vigie::windows",
             "GPUI shutdown: destroyed={destroyed}; remaining={remaining}; platform_alive={}",
             on_this_thread(self.handle)
         );
@@ -112,11 +112,11 @@ fn close_windows(
 
 pub(crate) fn destroy_window(hwnd: HWND) {
     unsafe {
-        // Elevated Argus may already have switched to WM_DROPFILES.
+        // Elevated Vigie may already have switched to WM_DROPFILES.
         if let Err(error) = RevokeDragDrop(hwnd)
             && error.code() != DRAGDROP_E_NOTREGISTERED
         {
-            log::warn!(target: "argus::windows", "RevokeDragDrop failed; code={:#010x}", error.code().0 as u32);
+            log::warn!(target: "vigie::windows", "RevokeDragDrop failed; code={:#010x}", error.code().0 as u32);
         }
         DestroyWindow(hwnd).log_err();
     }

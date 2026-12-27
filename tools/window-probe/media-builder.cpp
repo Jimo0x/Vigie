@@ -14,7 +14,7 @@ int wmain(int argc,wchar_t** argv){
         ComPtr<IFileSystemImage> image;
         check(CoCreateInstance(CLSID_MsftFileSystemImage,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(&image)));
         check(image->put_FileSystemsToCreate(FsiFileSystems(FsiFileSystemISO9660|FsiFileSystemJoliet)));
-        BSTR name=SysAllocString(L"ARGUS_BENCH");check(image->put_VolumeName(name));SysFreeString(name);
+        BSTR name=SysAllocString(L"VIGIE_BENCH");check(image->put_VolumeName(name));SysFreeString(name);
         ComPtr<IFsiDirectoryItem> root;check(image->get_Root(&root));
         BSTR directory=SysAllocString(argv[1]);check(root->AddTree(directory,VARIANT_FALSE));SysFreeString(directory);
         ComPtr<IFileSystemImageResult> result;check(image->CreateResultImage(&result));

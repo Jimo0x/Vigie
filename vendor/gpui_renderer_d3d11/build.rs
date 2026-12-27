@@ -14,7 +14,7 @@ const SHADER_MODULES: [&str; 11] = [
     "monochrome_sprite",
     "subpixel_sprite",
     "polychrome_sprite",
-    // Argus patch: see argus_sprites.hlsl and argus_subpixel_backdrop.hlsl.
+    // Vigie patch: see vigie_sprites.hlsl and vigie_subpixel_backdrop.hlsl.
     "chart_filter",
     "chart_backdrop",
     "subpixel_backdrop",
@@ -36,8 +36,8 @@ fn shader_object_name(module: &str, file_suffix: &str) -> String {
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=src/shaders.hlsl");
-    println!("cargo:rerun-if-changed=src/argus_sprites.hlsl");
-    println!("cargo:rerun-if-changed=src/argus_subpixel_backdrop.hlsl");
+    println!("cargo:rerun-if-changed=src/vigie_sprites.hlsl");
+    println!("cargo:rerun-if-changed=src/vigie_subpixel_backdrop.hlsl");
     println!("cargo:rerun-if-env-changed=GPUI_FXC_PATH");
     println!("cargo:rerun-if-env-changed=GPUI_SHADERS_DIR");
 

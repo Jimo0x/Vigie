@@ -4,13 +4,13 @@
   "steps": [
     {"control":{"page":"processes","view":"apps","details":"open","motion":"off","uiMotion":"off","sort":"name","pointerOutside":true}},
     {"control":{"selectRow":1}},
-    {"control":{"keys":["ctrl-a"]},"inspect":"layout","label":"apps-all","expect":{"selectedRow":"Argus"},"expectNot":{"pickedRows":[]}},
-    {"control":{"view":"treemap"},"inspect":"layout","label":"treemap-entered","expect":{"selectedRow":"Argus","pickedRows":[]},"capture":"treemap-entered"},
-    {"control":{"keys":["delete"]},"inspect":"layout","label":"treemap-delete","expect":{"dialog.kind":"end","dialog.title":"结束 Argus？"}},
+    {"control":{"keys":["ctrl-a"]},"inspect":"layout","label":"apps-all","expect":{"selectedRow":"Vigie"},"expectNot":{"pickedRows":[]}},
+    {"control":{"view":"treemap"},"inspect":"layout","label":"treemap-entered","expect":{"selectedRow":"Vigie","pickedRows":[]},"capture":"treemap-entered"},
+    {"control":{"keys":["delete"]},"inspect":"layout","label":"treemap-delete","expect":{"dialog.kind":"end","dialog.title":"结束 Vigie？"}},
     {"control":{"keys":["escape"]}},
-    {"control":{"keys":["alt-e"]},"inspect":"layout","label":"treemap-alt-e","expect":{"dialog.kind":"end","dialog.title":"结束 Argus？"}},
+    {"control":{"keys":["alt-e"]},"inspect":"layout","label":"treemap-alt-e","expect":{"dialog.kind":"end","dialog.title":"结束 Vigie？"}},
     {"control":{"keys":["escape"]}},
-    {"control":{"keys":["ctrl-a"]},"inspect":"layout","label":"treemap-ctrl-a","expect":{"selectedRow":"Argus","pickedRows":[],"dialog":null}},
+    {"control":{"keys":["ctrl-a"]},"inspect":"layout","label":"treemap-ctrl-a","expect":{"selectedRow":"Vigie","pickedRows":[],"dialog":null}},
     {"control":{"keys":["shift-down","shift-down"]},"inspect":"layout","label":"treemap-shift-down","expect":{"selectedRow":"QQ","pickedRows":[]}},
     {"control":{"view":"apps"},"inspect":"layout","label":"apps-again","expect":{"selectedRow":"QQ","pickedRows":[]}},
     {"control":{"keys":["shift-down"]},"inspect":"layout","label":"apps-shift-down","expect":{"selectedRow":"Spotify","pickedRows":["QQ","Spotify"]}}

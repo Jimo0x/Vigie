@@ -244,7 +244,7 @@ fn chart_layers_supported(compositing: &CompositingAdapter) -> bool {
         let clock = crate::compositor_clock::compositor_clock_available();
         let supported =
             status.is_ok() && caps.Anonymous.Value & 1 != 0 && (!hardware_scheduling || clock);
-        if std::env::var_os("ARGUS_GPUI_DIAGNOSTICS").is_some() {
+        if std::env::var_os("VIGIE_GPUI_DIAGNOSTICS").is_some() {
             println!(
                 "{{\"event\":\"gpu-chart-policy\",\"queryOk\":{},\"supported\":{supported},\"hardwareScheduling\":{hardware_scheduling},\"compositorClock\":{clock},\"softwareDevice\":{}}}",
                 status.is_ok(),
@@ -1963,7 +1963,7 @@ impl D3D11Renderer {
         };
         static FORCE_DYNAMIC: OnceLock<bool> = OnceLock::new();
         if *FORCE_DYNAMIC.get_or_init(|| {
-            std::env::var_os("ARGUS_GPUI_TEST_DYNAMIC_CHARTS").is_some()
+            std::env::var_os("VIGIE_GPUI_TEST_DYNAMIC_CHARTS").is_some()
                 && std::env::args_os().any(|arg| arg == "--test")
         }) {
             comp.charts.dynamic_budget = Some(key);
@@ -2126,7 +2126,7 @@ impl D3D11Renderer {
                             // scene. Promote only pixels that we can finish on an opaque backdrop.
                             static DISABLED: OnceLock<bool> = OnceLock::new();
                             if *DISABLED.get_or_init(|| {
-                                std::env::var_os("ARGUS_GPUI_DISABLE_CHART_BACKDROP_CACHE")
+                                std::env::var_os("VIGIE_GPUI_DISABLE_CHART_BACKDROP_CACHE")
                                     .is_some()
                             }) {
                                 comp.charts.admission("backdrop-disabled", 0, 0);
@@ -2973,7 +2973,7 @@ impl D3D11Renderer {
 
 pub(super) fn diagnostics() -> bool {
     static ENABLED: OnceLock<bool> = OnceLock::new();
-    *ENABLED.get_or_init(|| std::env::var_os("ARGUS_GPUI_DIAGNOSTICS").is_some())
+    *ENABLED.get_or_init(|| std::env::var_os("VIGIE_GPUI_DIAGNOSTICS").is_some())
 }
 
 #[cfg(test)]
@@ -3504,7 +3504,7 @@ impl ChartComposition {
         } else {
             (dedicated / 64).min(MAX_TREE_BYTES)
         };
-        let tree_budget = if std::env::var_os("ARGUS_GPUI_TEST_MAX_CHART_BUDGET").is_some()
+        let tree_budget = if std::env::var_os("VIGIE_GPUI_TEST_MAX_CHART_BUDGET").is_some()
             && std::env::args_os().any(|arg| arg == "--test")
         {
             MAX_TREE_BYTES
@@ -3523,7 +3523,7 @@ impl ChartComposition {
             } else {
                 None
             },
-            unavailable: std::env::var_os("ARGUS_GPUI_DISABLE_CHART_LAYERS").is_some()
+            unavailable: std::env::var_os("VIGIE_GPUI_DISABLE_CHART_LAYERS").is_some()
                 || !compositing.as_ref().is_some_and(chart_layers_supported),
             ..Self::default()
         }

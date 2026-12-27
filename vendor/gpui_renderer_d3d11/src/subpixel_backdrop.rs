@@ -1,4 +1,4 @@
-//! Argus patch: subpixel glyphs on a window with a backdrop behind it.
+//! Vigie patch: subpixel glyphs on a window with a backdrop behind it.
 //!
 //! A subpixel glyph is blended by colour channel and a translucent window has
 //! one alpha for a pixel: its edges let through a different share of the
@@ -17,7 +17,7 @@
 //! The compositor then shows what an opaque window with that background
 //! would, where the backdrop has the colour expected. Elsewhere a pixel
 //! differs by the backdrop's difference times `coverage - largest coverage`,
-//! on the edges of a stroke only (argus_subpixel_backdrop.hlsl).
+//! on the edges of a stroke only (vigie_subpixel_backdrop.hlsl).
 //!
 //! Steps 1 and 3 must reach a pixel once, however many glyphs overlap there,
 //! so they are drawn over the cells of a grid the glyphs touch and not over

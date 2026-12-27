@@ -264,7 +264,7 @@ impl D3D11Renderer {
         report: &mut FrameReport,
     ) -> Result<bool> {
         static ENABLED: OnceLock<bool> = OnceLock::new();
-        if !*ENABLED.get_or_init(|| std::env::var_os("ARGUS_GPUI_DISABLE_SCROLL_COPY").is_none()) {
+        if !*ENABLED.get_or_init(|| std::env::var_os("VIGIE_GPUI_DISABLE_SCROLL_COPY").is_none()) {
             return Ok(false);
         }
         let Some((clip, by)) = note.candidate else {

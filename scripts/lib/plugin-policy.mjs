@@ -1,5 +1,5 @@
 // Which texts a language plugin may translate (resources/plugin-policy.json).
-// The application reads the same file: crates/argus-view-logic/src/plugins.rs.
+// The application reads the same file: crates/vigie-view-logic/src/plugins.rs.
 const PLURAL_FORM = /\.(?:zero|one|two|few|many|other)$/;
 
 /** Whether `entry` covers `key`: a group ("tasks.") covers what is in it, a key covers itself and its plural forms. */

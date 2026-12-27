@@ -8,9 +8,9 @@
 use super::*;
 use crate::frontend::state::ProcessChromeMeasurement;
 use crate::frontend::units::{ByteUnit, ByteUnitExt, GIGA};
-use argus_view_logic::vitals::{self as sizing, CardFit, GAP};
 use charts::{Line, Look, Overlay, Scale};
 use gpui_kit::gpui::{linear_color_stop, linear_gradient, transparent_black};
+use vigie_view_logic::vitals::{self as sizing, CardFit, GAP};
 
 mod resize;
 
@@ -529,7 +529,7 @@ impl Desktop {
         // The busiest GPU; the first one listed while they are equally busy.
         let gpu =
             hw.gpus.iter().fold(
-                None::<&argus_core::hardware::GpuStats>,
+                None::<&vigie_core::hardware::GpuStats>,
                 |busiest, g| match busiest {
                     Some(b) if g.util <= b.util => Some(b),
                     _ => Some(g),
@@ -695,7 +695,7 @@ impl Desktop {
                 figure_tip: Some(label(&format!("performance.gpu.utilSource.{source}"))),
             });
         }
-        if let Some(n) = argus_view_logic::monitor_projection::busiest_npu(hw) {
+        if let Some(n) = vigie_view_logic::monitor_projection::busiest_npu(hw) {
             let util = n.util.filter(|v| v.is_finite());
             cards.push(Card {
                 id: "npu",

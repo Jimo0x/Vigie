@@ -2,11 +2,11 @@
 //! writes the running executable. Run by the task manager replacement,
 //! that is an interface copy in the privileged service's folder: it never gets
 //! updates, and the next enable or restore of the replacement deletes it. So a
-//! copy names the installed argus.exe instead.
+//! copy names the installed vigie.exe instead.
 
 use std::path::{Path, PathBuf};
 
-use argus_core::{os_message, tr};
+use vigie_core::{os_message, tr};
 use windows::Win32::Foundation::WIN32_ERROR;
 use windows::Win32::System::Registry::{
     HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_SET_VALUE, REG_BINARY, REG_SZ, RRF_RT_REG_SZ,
@@ -17,7 +17,7 @@ use windows::core::{PCWSTR, w};
 const RUN: PCWSTR = w!(r"Software\Microsoft\Windows\CurrentVersion\Run");
 const APPROVED: PCWSTR =
     w!(r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run");
-/// The entry starts Argus in the tray.
+/// The entry starts Vigie in the tray.
 const ARGS: &str = "--hidden";
 
 fn wide(s: &str) -> Vec<u16> {
@@ -78,12 +78,12 @@ fn approve(name: &str) {
     }
 }
 
-/// `argus-taskmgr-ui.exe`, as the replacement names its copy, or the name a
+/// `vigie-taskmgr-ui.exe`, as the replacement names its copy, or the name a
 /// replaced copy keeps.
 pub fn is_interface_copy(path: &Path) -> bool {
     path.file_name()
         .and_then(|n| n.to_str())
-        .is_some_and(argus_service::taskmgr::is_interface_name)
+        .is_some_and(vigie_service::taskmgr::is_interface_name)
 }
 
 /// The program and the arguments of a `Run` command (`"<exe>" [args]`).
@@ -103,7 +103,7 @@ fn command(program: &Path, args: &str) -> String {
     }
 }
 
-/// The argus.exe the installer put in place: per machine, so recorded under
+/// The vigie.exe the installer put in place: per machine, so recorded under
 /// HKLM, which only administrators can change.
 pub(crate) fn installed(product: &str) -> Option<PathBuf> {
     let key = wide(&format!(
@@ -132,7 +132,7 @@ pub fn running_as_copy() -> bool {
     std::env::current_exe().is_ok_and(|exe| is_interface_copy(&exe))
 }
 
-/// Turns the entry on from an interface copy: for the installed argus.exe,
+/// Turns the entry on from an interface copy: for the installed vigie.exe,
 /// or not at all.
 pub fn enable_installed(product: &str) -> Result<(), String> {
     let exe = installed(product).ok_or_else(|| tr!("host.autostartNotInstalled"))?;
@@ -146,7 +146,7 @@ pub fn enable_path(product: &str, exe: &Path) -> Result<(), String> {
 pub fn enable_admin(app: &crate::native_runtime::Host, path: &Path) -> Result<(), String> {
     let args = format!(
         "{} {ARGS}",
-        argus_service::admin::launcher_arguments(&app.config().identifier)
+        vigie_service::admin::launcher_arguments(&app.config().identifier)
     );
     write(
         HKEY_CURRENT_USER,
@@ -159,18 +159,18 @@ pub fn enable_admin(app: &crate::native_runtime::Host, path: &Path) -> Result<()
     Ok(())
 }
 
-/// Retarget only an existing Argus entry, preserving StartupApproved state.
+/// Retarget only an existing Vigie entry, preserving StartupApproved state.
 pub fn follow_admin(app: &crate::native_runtime::Host, previous_source: Option<&Path>) {
     let product = &app.package_info().name;
     if read(HKEY_CURRENT_USER, RUN, product).is_none() {
         return;
     }
-    let target = argus_service::admin::launcher(&app.config().identifier)
+    let target = vigie_service::admin::launcher(&app.config().identifier)
         .or_else(|| previous_source.map(Path::to_path_buf));
     if let Some(path) = target {
         let args = format!(
             "{} {ARGS}",
-            argus_service::admin::launcher_arguments(&app.config().identifier)
+            vigie_service::admin::launcher_arguments(&app.config().identifier)
         );
         if let Err(code) = write(
             HKEY_CURRENT_USER,
@@ -219,8 +219,8 @@ mod tests {
     #[test]
     fn interface_copies_are_told_by_name() {
         for copy in [
-            r"C:\Program Files\Argus Privileged\argus-taskmgr-ui.exe",
-            r"C:\Program Files\Argus Privileged\argus-taskmgr-ui.old-2.exe",
+            r"C:\Program Files\Vigie Privileged\vigie-taskmgr-ui.exe",
+            r"C:\Program Files\Vigie Privileged\vigie-taskmgr-ui.old-2.exe",
         ] {
             assert!(is_interface_copy(Path::new(copy)), "{copy}");
             assert!(
@@ -229,39 +229,39 @@ mod tests {
             );
         }
         assert!(!is_interface_copy(Path::new(
-            r"C:\Program Files\Argus\argus.exe"
+            r"C:\Program Files\Vigie\vigie.exe"
         )));
         assert!(!is_interface_copy(Path::new(
-            r"C:\Program Files\Argus Privileged\argus-taskmgr-ui-x.exe"
+            r"C:\Program Files\Vigie Privileged\vigie-taskmgr-ui-x.exe"
         )));
         assert!(!is_interface_copy(Path::new(
-            r"C:\Program Files\Argus Privileged\argus-taskmgr-launcher.exe"
+            r"C:\Program Files\Vigie Privileged\vigie-taskmgr-launcher.exe"
         )));
     }
 
     #[test]
     fn the_installed_path_comes_from_the_uninstall_entry() {
-        let installed = Some(PathBuf::from(r"C:\Program Files\Argus\argus.exe"));
+        let installed = Some(PathBuf::from(r"C:\Program Files\Vigie\vigie.exe"));
         // The installer writes the folder quoted.
         assert_eq!(
-            install_path(r#""C:\Program Files\Argus""#, "argus.exe"),
+            install_path(r#""C:\Program Files\Vigie""#, "vigie.exe"),
             installed
         );
         assert_eq!(
-            install_path(r#" "C:\Program Files\Argus\" "#, "argus.exe"),
+            install_path(r#" "C:\Program Files\Vigie\" "#, "vigie.exe"),
             installed
         );
         assert_eq!(
-            install_path(r"C:\Program Files\Argus", "argus.exe"),
+            install_path(r"C:\Program Files\Vigie", "vigie.exe"),
             installed
         );
         for (location, binary) in [
-            ("", "argus.exe"),
-            (r#""""#, "argus.exe"),
-            (r"C:\Program Files\Argus", ""),
-            (r"C:\Program Files\Argus", r"..\other.exe"),
-            (r"C:\Program Files\Argus", "bin/argus.exe"),
-            (r"C:\Program Files\Argus Privileged", "argus-taskmgr-ui.exe"),
+            ("", "vigie.exe"),
+            (r#""""#, "vigie.exe"),
+            (r"C:\Program Files\Vigie", ""),
+            (r"C:\Program Files\Vigie", r"..\other.exe"),
+            (r"C:\Program Files\Vigie", "bin/vigie.exe"),
+            (r"C:\Program Files\Vigie Privileged", "vigie-taskmgr-ui.exe"),
         ] {
             assert_eq!(install_path(location, binary), None, "{location} {binary}");
         }
@@ -278,46 +278,46 @@ mod tests {
                 }
             }
         }
-        let scratch = Scratch(wide(&format!(r"Software\ArgusTest-{}", std::process::id())));
+        let scratch = Scratch(wide(&format!(r"Software\VigieTest-{}", std::process::id())));
         let key = PCWSTR(scratch.0.as_ptr());
         let long = "x".repeat(300);
         for value in [
-            r#""C:\Program Files\Argus\argus.exe" --hidden"#,
+            r#""C:\Program Files\Vigie\vigie.exe" --hidden"#,
             "",
             long.as_str(),
         ] {
-            write(HKEY_CURRENT_USER, key, "Argus", value).unwrap();
+            write(HKEY_CURRENT_USER, key, "Vigie", value).unwrap();
             assert_eq!(
-                read(HKEY_CURRENT_USER, key, "Argus").as_deref(),
+                read(HKEY_CURRENT_USER, key, "Vigie").as_deref(),
                 Some(value)
             );
         }
         assert_eq!(read(HKEY_CURRENT_USER, key, "Missing"), None);
         drop(scratch);
-        let key = wide(&format!(r"Software\ArgusTest-{}", std::process::id()));
-        assert_eq!(read(HKEY_CURRENT_USER, PCWSTR(key.as_ptr()), "Argus"), None);
+        let key = wide(&format!(r"Software\VigieTest-{}", std::process::id()));
+        assert_eq!(read(HKEY_CURRENT_USER, PCWSTR(key.as_ptr()), "Vigie"), None);
     }
 
     #[test]
     fn run_commands_split_into_program_and_arguments() {
         assert_eq!(
-            split(r#""C:\Program Files\Argus\argus.exe" --hidden"#),
-            Some((r"C:\Program Files\Argus\argus.exe", "--hidden"))
+            split(r#""C:\Program Files\Vigie\vigie.exe" --hidden"#),
+            Some((r"C:\Program Files\Vigie\vigie.exe", "--hidden"))
         );
         assert_eq!(
-            split(r#""C:\Argus\argus.exe""#),
-            Some((r"C:\Argus\argus.exe", ""))
+            split(r#""C:\Vigie\vigie.exe""#),
+            Some((r"C:\Vigie\vigie.exe", ""))
         );
-        assert_eq!(split(r"C:\Program Files\Argus\argus.exe --hidden"), None);
+        assert_eq!(split(r"C:\Program Files\Vigie\vigie.exe --hidden"), None);
         assert_eq!(split(r#""C:\unterminated --hidden"#), None);
         assert_eq!(split("rundll32"), None);
         assert_eq!(
-            command(Path::new(r"C:\Program Files\Argus\argus.exe"), "--hidden"),
-            r#""C:\Program Files\Argus\argus.exe" --hidden"#
+            command(Path::new(r"C:\Program Files\Vigie\vigie.exe"), "--hidden"),
+            r#""C:\Program Files\Vigie\vigie.exe" --hidden"#
         );
         assert_eq!(
-            command(Path::new(r"C:\Argus\argus.exe"), ""),
-            r#""C:\Argus\argus.exe""#
+            command(Path::new(r"C:\Vigie\vigie.exe"), ""),
+            r#""C:\Vigie\vigie.exe""#
         );
     }
 }

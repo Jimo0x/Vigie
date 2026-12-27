@@ -1,7 +1,7 @@
 //! The process page's distribution view: the machine's load as area.
 //!
 //! The list answers what a program is doing; this answers what is taking the
-//! machine. Its blocks are the list's own rows (`argus_view_logic::treemap`),
+//! machine. Its blocks are the list's own rows (`vigie_view_logic::treemap`),
 //! so pressing one selects a row, and the search and the filters apply to
 //! both alike.
 //!
@@ -14,8 +14,8 @@ use gpui_kit::gpui::StatefulInteractiveElement;
 
 use super::layout::anchor_probe;
 
-use argus_view_logic::treemap as layout;
-use argus_view_logic::treemap::tiles::{self, Metric, Share};
+use vigie_view_logic::treemap as layout;
+use vigie_view_logic::treemap::tiles::{self, Metric, Share};
 
 /// The inside margin of a block that carries text, its ring included.
 const PAD: f32 = 5.;

@@ -262,7 +262,7 @@ pub(super) fn get_adapter(
         if adapter_selection::is_excluded(desc.as_ref().ok(), excluded) {
             if !recovery_logs_quiet() {
                 log::info!(
-                    target: "argus::graphics",
+                    target: "vigie::graphics",
                     "DirectX adapter skipped; index={adapter_index}; vendor_id=0x{:04X}",
                     desc.as_ref().map_or(0, |desc| desc.VendorId),
                 );
@@ -294,7 +294,7 @@ pub(super) fn try_adapter(
     let quiet = recovery_logs_quiet();
     if !quiet && let Ok(desc) = desc {
         log::info!(
-            target: "argus::graphics",
+            target: "vigie::graphics",
             "DirectX adapter initialization; index={adapter_index}; vendor_id=0x{:04X}; device_id=0x{:04X}; software={software}",
             desc.VendorId,
             desc.DeviceId,
@@ -304,19 +304,19 @@ pub(super) fn try_adapter(
     // the device if it does.
     let mut context: Option<ID3D11DeviceContext> = None;
     let mut feature_level = D3D_FEATURE_LEVEL::default();
-    log::info!(target: "argus_startup", "phase=graphics.device; instance={adapter_index}; begin");
+    log::info!(target: "vigie_startup", "phase=graphics.device; instance={adapter_index}; begin");
     let result = get_device(
         &adapter,
         Some(&mut context),
         Some(&mut feature_level),
         debug_layer_available,
     );
-    log::info!(target: "argus_startup", "phase=graphics.device; instance={adapter_index}; end; success={}", result.is_ok());
+    log::info!(target: "vigie_startup", "phase=graphics.device; instance={adapter_index}; end; success={}", result.is_ok());
     match result {
         Ok(device) => {
             if !quiet {
                 log::info!(
-                    target: "argus::graphics",
+                    target: "vigie::graphics",
                     "DirectX adapter selected; index={adapter_index}; feature_level=0x{:04X}; display_outputs={}",
                     feature_level.0 as u32,
                     device_fallback::display_outputs(&adapter),
@@ -328,13 +328,13 @@ pub(super) fn try_adapter(
             if !quiet {
                 if let Some(error) = error.downcast_ref::<windows::core::Error>() {
                     log::warn!(
-                        target: "argus::graphics",
+                        target: "vigie::graphics",
                         "DirectX adapter initialization failed; index={adapter_index}; code=0x{:08X}",
                         error.code().0 as u32,
                     );
                 } else {
                     log::warn!(
-                        target: "argus::graphics",
+                        target: "vigie::graphics",
                         "DirectX adapter initialization failed; index={adapter_index}; required feature unavailable",
                     );
                 }

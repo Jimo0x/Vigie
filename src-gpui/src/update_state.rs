@@ -76,7 +76,7 @@ pub struct UpdateStatus {
     pub source: Option<String>,
     /// Not an installation (the standalone exe): updates are downloaded by hand.
     pub portable: bool,
-    /// Checks ended since Argus started, whatever they came to: a check
+    /// Checks ended since Vigie started, whatever they came to: a check
     /// asked for has ended once this passes its value at the request, even
     /// when the states in between were merged away. Set as the status is
     /// told (`Inner::told`).

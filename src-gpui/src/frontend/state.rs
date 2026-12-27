@@ -81,7 +81,7 @@ pub(in crate::frontend) struct ProcessPageState {
     pub regular_chrome: Rc<Cell<Option<ProcessChromeMeasurement>>>,
     pub selected: HashMap<Page, String>,
     /// Process rows picked together with the selected one (`picks`).
-    pub picks: argus_view_logic::selection::Picks,
+    pub picks: vigie_view_logic::selection::Picks,
     /// A row that can still receive the second press of a double click.
     pub details_hold: Option<row_click::DetailsHold>,
     pub details_mode: DetailsMode,
@@ -106,25 +106,25 @@ impl ProcessPageState {
     /// Whether the search box narrows the list: it names at least one active
     /// term (`a|b`, `pid:100`), not just separators, spaces, or incomplete `field:`.
     pub fn searching(&self) -> bool {
-        !argus_view_logic::search_filter::is_blank(
-            argus_view_logic::search_filter::SearchScope::Processes,
+        !vigie_view_logic::search_filter::is_blank(
+            vigie_view_logic::search_filter::SearchScope::Processes,
             &self.query,
         )
     }
 
     /// Same check scoped to a specific list page.
     pub fn searching_in(&self, page: Page) -> bool {
-        argus_view_logic::search_filter::SearchScope::for_page(page)
-            .is_some_and(|scope| !argus_view_logic::search_filter::is_blank(scope, &self.query))
+        vigie_view_logic::search_filter::SearchScope::for_page(page)
+            .is_some_and(|scope| !vigie_view_logic::search_filter::is_blank(scope, &self.query))
     }
 }
 
 /// Secondary list pages state: services, startup entries, and network connections.
 pub(in crate::frontend) struct NetworkListState {
     pub services: Option<lists::ServiceList>,
-    pub startup: Option<Arc<Vec<Arc<argus_core::startup::StartupItem>>>>,
+    pub startup: Option<Arc<Vec<Arc<vigie_core::startup::StartupItem>>>>,
     /// Connection list as last read, shared with row builds off the UI thread.
-    pub connections: Option<Arc<Vec<Arc<argus_core::connections::Connection>>>>,
+    pub connections: Option<Arc<Vec<Arc<vigie_core::connections::Connection>>>>,
     /// Precomputed `(listen, established, udp)` counts for the Network page footer.
     pub connection_counts: (usize, usize, usize),
     /// Reads of the connection list that changed it.
@@ -400,9 +400,9 @@ pub(in crate::frontend) struct OverlayModalState {
     /// Whether the hotkey action in flight is disabling the global shortcut.
     pub hotkey_off: bool,
     /// Last requested privileged service action (`install`, `update`, `uninstall`, etc.).
-    pub privilege_action: Option<argus_service::ManageServiceAction>,
+    pub privilege_action: Option<vigie_service::ManageServiceAction>,
     /// Last requested Task Manager replacement action (`enable` / `restore`).
-    pub taskmgr_action: Option<argus_service::taskmgr::ManageTaskmgrAction>,
+    pub taskmgr_action: Option<vigie_service::taskmgr::ManageTaskmgrAction>,
     /// Whether a damaged service registration warning toast was already shown this run.
     pub privilege_damage_noticed: bool,
     /// Whether an unexpected service stop warning toast was already shown this run.
@@ -413,9 +413,9 @@ pub(in crate::frontend) struct OverlayModalState {
     /// Sample timestamp when the last privileged service action finished.
     pub privilege_acted_at: Option<i64>,
     /// Imported preferences waiting for settings persistence before replacement.
-    pub pending_import_prefs: Option<argus_app::preferences::Preferences>,
+    pub pending_import_prefs: Option<vigie_app::preferences::Preferences>,
     /// Pre-import in-memory preferences kept for rollback if writing fails.
-    pub import_prefs_backup: Option<argus_app::preferences::Preferences>,
+    pub import_prefs_backup: Option<vigie_app::preferences::Preferences>,
     /// The installed families the font dialog lists.
     pub fonts: FontCatalog,
     /// The language plugins' card.
@@ -467,10 +467,10 @@ pub(in crate::frontend) struct ColorPickerState {
 #[derive(Default)]
 pub(in crate::frontend) struct FontCatalog {
     /// Display names of the saved choices before the picker is opened.
-    pub names: RefCell<HashMap<String, (argus_core::i18n::Revision, String)>>,
+    pub names: RefCell<HashMap<String, (vigie_core::i18n::Revision, String)>>,
     pub families: Option<(
-        argus_core::i18n::Revision,
-        Rc<Vec<argus_view_logic::fonts::Family>>,
+        vigie_core::i18n::Revision,
+        Rc<Vec<vigie_view_logic::fonts::Family>>,
     )>,
     pub reading: Option<Task<()>>,
     pub scroll: UniformListScrollHandle,

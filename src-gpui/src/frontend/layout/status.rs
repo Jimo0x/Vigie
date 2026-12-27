@@ -1,9 +1,9 @@
 //! Clickable system readings between the version and the refresh controls.
 
 use super::*;
-use argus_core::Snapshot;
-use argus_view_logic::status;
 use units::{ByteUnit, GIGA, MEGA};
+use vigie_core::Snapshot;
+use vigie_view_logic::status;
 
 const UPTIME: &str = "status-uptime";
 const MEMORY: &str = "status-memory";
@@ -219,7 +219,7 @@ impl Desktop {
                     format!("{}%", percent.round()),
                 )));
             }
-            if let Some(n) = argus_view_logic::monitor_projection::busiest_npu(hw) {
+            if let Some(n) = vigie_view_logic::monitor_projection::busiest_npu(hw) {
                 row = row.children(add(Figure::new(
                     NPU,
                     "common.resource.npu",
@@ -255,7 +255,7 @@ impl Desktop {
                 return;
             };
             let targets = status::unresponsive(snapshot);
-            let reveal = |p: &argus_core::ProcessRow| {
+            let reveal = |p: &vigie_core::ProcessRow| {
                 FrontendAction::RevealProcess(json!({
                     "pid": p.pid, "createTime": p.create_time.0, "selectOnly": true
                 }))

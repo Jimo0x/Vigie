@@ -7,11 +7,11 @@ use super::super::*;
 use super::{Modal, ModalKind};
 use crate::frontend::cores::{self, choice_name, part_name, threads};
 use crate::frontend::layout::anchor_probe;
-use argus_core::actions::CoreLimits;
-use argus_view_logic::cores::{
+use gpui_kit::component::dialog::Dialog;
+use vigie_core::actions::CoreLimits;
+use vigie_view_logic::cores::{
     Extent, Layout, Means, NARROWEST, Part, Picker, Preset, RangeError, Step, ranges, shared,
 };
-use gpui_kit::component::dialog::Dialog;
 use widgets::{ButtonExt, Tone};
 
 /// The text box with the chosen numbers.
@@ -1194,7 +1194,7 @@ impl Desktop {
                     div()
                         .flex_1()
                         .min_w_0()
-                        .child(argus_core::i18n::format(key, &[("cores", &ranges(&other))])),
+                        .child(vigie_core::i18n::format(key, &[("cores", &ranges(&other))])),
                 )
                 .child(choice)
         });

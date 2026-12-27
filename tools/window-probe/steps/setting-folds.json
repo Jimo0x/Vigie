@@ -5,7 +5,7 @@
     {"note": "Window motion on, whatever the system's: off, it would fold the Task Manager fade away too (window-motion.json)."},
     {"control": {"page": "settings", "settingsSection": "ai", "windowMotion": "on", "pointerOutside": true, "data": {
       "settings": {"aiAccess": false},
-      "aiAccess": {"listening": false, "failure": null, "program": "C:\\Program Files\\Argus\\argus.exe", "args": ["--mcp"], "last": null}
+      "aiAccess": {"listening": false, "failure": null, "program": "C:\\Program Files\\Vigie\\vigie.exe", "args": ["--mcp"], "last": null}
     }}, "wait": 500, "inspect": "layout", "label": "ai-off",
       "expect": {"sections.folded.settings": ["aiAccessStatus", "aiAccessPrompt", "aiAccessClient"]}, "capture": "ai-off-dark"},
     {"note": "On: the three cards unfold one after another."},

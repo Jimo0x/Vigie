@@ -1,8 +1,8 @@
 //! Privileges: running as administrator, the privileged service, the kernel
 //! sensors and the task manager replacement, with what each card offers.
-use argus_core::hardware::SensorState;
-use argus_service::taskmgr::TaskmgrState;
-use argus_service::{ManageServiceAction, RepairAction, ServiceState};
+use vigie_core::hardware::SensorState;
+use vigie_service::taskmgr::TaskmgrState;
+use vigie_service::{ManageServiceAction, RepairAction, ServiceState};
 
 use super::super::section_rail::SectionCard;
 use super::*;
@@ -120,12 +120,12 @@ pub(in crate::frontend) struct AdministratorView {
 /// `status` is the host's `admin::Status` (none before it arrives or after it
 /// failed); `loading` while it is being read, `busy` while a change runs.
 pub(in crate::frontend) fn administrator_view(
-    status: Option<&argus_service::admin::Status>,
+    status: Option<&vigie_service::admin::Status>,
     loading: bool,
     busy: bool,
     onboarding: bool,
 ) -> AdministratorView {
-    let flag = |of: fn(&argus_service::admin::Status) -> bool| status.is_some_and(of);
+    let flag = |of: fn(&vigie_service::admin::Status) -> bool| status.is_some_and(of);
     let (supported, enabled, ready, eligible) = (
         flag(|s| s.supported),
         flag(|s| s.enabled),
@@ -218,7 +218,7 @@ impl Desktop {
             Some(status)
                 if matches!(
                     status.error,
-                    Some(argus_service::ServiceIssue::ClientMismatch)
+                    Some(vigie_service::ServiceIssue::ClientMismatch)
                 ) =>
             {
                 Some(CardError::new(
@@ -404,7 +404,7 @@ impl Desktop {
     /// account anew, which is confirmed with what an installation grants.
     pub(in crate::frontend) fn manage_service(
         &mut self,
-        action: argus_service::ManageServiceAction,
+        action: vigie_service::ManageServiceAction,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -412,17 +412,17 @@ impl Desktop {
             return;
         }
         let (title, mut body, confirm) = match action {
-            argus_service::ManageServiceAction::Install => (
+            vigie_service::ManageServiceAction::Install => (
                 label("settings.privilege.install.title"),
                 label("settings.privilege.install.body"),
                 "settings.privilege.install.action",
             ),
-            argus_service::ManageServiceAction::Repair => (
+            vigie_service::ManageServiceAction::Repair => (
                 label("settings.privilege.repair.title"),
                 label("settings.privilege.repair.body"),
                 "settings.privilege.repair.confirm",
             ),
-            argus_service::ManageServiceAction::Uninstall => (
+            vigie_service::ManageServiceAction::Uninstall => (
                 label("settings.privilege.uninstall.title"),
                 tr!(
                     "settings.privilege.uninstall.body",
@@ -432,20 +432,20 @@ impl Desktop {
                 ),
                 "settings.privilege.uninstall.confirm",
             ),
-            argus_service::ManageServiceAction::Update
-            | argus_service::ManageServiceAction::Start => {
+            vigie_service::ManageServiceAction::Update
+            | vigie_service::ManageServiceAction::Start => {
                 self.service_action(action, window, cx);
                 return;
             }
         };
-        let alt = if action == argus_service::ManageServiceAction::Install && self.portable() {
+        let alt = if action == vigie_service::ManageServiceAction::Install && self.portable() {
             body.push_str("\n\n");
             body.push_str(&label("settings.privilege.install.portableWarning"));
             self.portable_installer_alt()
         } else {
             None
         };
-        let danger = action == argus_service::ManageServiceAction::Uninstall;
+        let danger = action == vigie_service::ManageServiceAction::Uninstall;
         let run = move |this: &mut Desktop, window: &mut Window, cx: &mut Context<Desktop>| {
             this.service_action(action, window, cx)
         };
@@ -458,9 +458,9 @@ impl Desktop {
     /// or removed. The onboarding shows the state itself.
     pub(in crate::frontend) fn notice_service_damage(
         &mut self,
-        status: &argus_service::ServiceStatus,
+        status: &vigie_service::ServiceStatus,
     ) {
-        if status.state != argus_service::ServiceState::Broken
+        if status.state != vigie_service::ServiceState::Broken
             || self.overlay.privilege_damage_noticed
             || self
                 .overlay
@@ -487,7 +487,7 @@ impl Desktop {
         );
     }
 
-    /// Says once per run that the privileged service stopped while Argus used
+    /// Says once per run that the privileged service stopped while Vigie used
     /// it, with a way to its card: the kernel sensors went from readings to
     /// "service unavailable" (`before`, then the sample just taken), not
     /// through a service action of this window's, and the service manager
@@ -520,7 +520,7 @@ impl Desktop {
         } else {
             if lost {
                 self.overlay.privilege_stop_check = Some(smol::unblock(|| {
-                    stopped(argus_service::status().ok().map(|status| status.state))
+                    stopped(vigie_service::status().ok().map(|status| status.state))
                 }));
             }
             let Some(check) = self.overlay.privilege_stop_check.as_mut() else {
@@ -562,7 +562,7 @@ impl Desktop {
     /// Runs a service action without asking (the onboarding acts in place).
     pub(in crate::frontend) fn service_action(
         &mut self,
-        action: argus_service::ManageServiceAction,
+        action: vigie_service::ManageServiceAction,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -596,7 +596,7 @@ impl Desktop {
             self.held.settings.sensor_setup_pending,
             self.held.privilege.get().map(|status| status.state),
         );
-        let status = view.status.map(argus_core::i18n::text);
+        let status = view.status.map(vigie_core::i18n::text);
         let error = self.overlay.errors.get("sensors").cloned().or_else(|| {
             view.runtime_error
                 .map(|(key, help)| CardError::new(label(key), Some(help)))
@@ -844,7 +844,7 @@ impl Desktop {
                 .inert(busy || checking || opening)
                 .on_click(cx.listener(|this, _, window, cx| {
                     this.manage_task_manager(
-                        argus_service::taskmgr::ManageTaskmgrAction::Enable,
+                        vigie_service::taskmgr::ManageTaskmgrAction::Enable,
                         window,
                         cx,
                     )
@@ -864,7 +864,7 @@ impl Desktop {
                 .inert(busy || checking || opening)
                 .on_click(cx.listener(|this, _, window, cx| {
                     this.manage_task_manager(
-                        argus_service::taskmgr::ManageTaskmgrAction::Restore,
+                        vigie_service::taskmgr::ManageTaskmgrAction::Restore,
                         window,
                         cx,
                     )
@@ -935,14 +935,14 @@ impl Desktop {
     /// Enables the replacement after asking; restoring asks nothing.
     pub(in crate::frontend) fn manage_task_manager(
         &mut self,
-        action: argus_service::taskmgr::ManageTaskmgrAction,
+        action: vigie_service::taskmgr::ManageTaskmgrAction,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         if self.overlay.busy.contains("taskmgr") {
             return;
         }
-        let enable = action == argus_service::taskmgr::ManageTaskmgrAction::Enable;
+        let enable = action == vigie_service::taskmgr::ManageTaskmgrAction::Enable;
         let run = move |this: &mut Desktop, window: &mut Window, cx: &mut Context<Desktop>| {
             this.task_manager_action(action, window, cx)
         };
@@ -973,7 +973,7 @@ impl Desktop {
     /// Enables or restores the replacement without asking.
     pub(in crate::frontend) fn task_manager_action(
         &mut self,
-        action: argus_service::taskmgr::ManageTaskmgrAction,
+        action: vigie_service::taskmgr::ManageTaskmgrAction,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -1055,7 +1055,7 @@ impl Desktop {
         (view, error, controls)
     }
 
-    /// Running Argus as administrator through the one-time grant.
+    /// Running Vigie as administrator through the one-time grant.
     pub(in crate::frontend) fn administrator_card(
         &self,
         window: &mut Window,
@@ -1150,7 +1150,7 @@ impl Desktop {
     }
 
     /// Turns the administrator start on or off, or repairs it. Outside the
-    /// onboarding the host restarts Argus at once with the new permissions.
+    /// onboarding the host restarts Vigie at once with the new permissions.
     fn set_administrator(
         &mut self,
         enabled: bool,
@@ -1212,7 +1212,7 @@ impl Desktop {
 /// A connected development service may deliberately keep running its
 /// earlier build while the UI is rebuilt in the same watcher session.
 fn service_update_key(
-    status: &argus_service::ServiceStatus,
+    status: &vigie_service::ServiceStatus,
     app: &str,
     development: bool,
 ) -> &'static str {
@@ -1230,7 +1230,7 @@ fn service_update_key(
 
 /// What the removal's confirmation says about the task manager entry, by the
 /// state the card shows: the removal restores Windows Task Manager only where
-/// Argus's value is in the entry, and keeps another program's configuration
+/// Vigie's value is in the entry, and keeps another program's configuration
 /// as it is. Unread, it says what is done in either case.
 fn uninstall_lead(replacement: Option<TaskmgrState>) -> &'static str {
     match replacement {
@@ -1278,12 +1278,12 @@ mod tests {
         stopped, uninstall_lead,
     };
     use crate::help::Help;
-    use argus_core::hardware::SensorState;
-    use argus_service::ServiceState;
+    use vigie_core::hardware::SensorState;
+    use vigie_service::ServiceState;
 
     #[test]
     fn only_a_connected_matching_development_service_has_an_optional_update() {
-        let mut status = argus_service::ServiceStatus::default();
+        let mut status = vigie_service::ServiceStatus::default();
         status.state = ServiceState::Running;
         status.authorized = true;
         status.version = Some("1.0.0".into());
@@ -1297,14 +1297,14 @@ mod tests {
         status.incompatible = true;
         assert_eq!(service_update_key(&status, "1.0.0", true), update);
         status.incompatible = false;
-        status.error = Some(argus_service::ServiceIssue::ClientMismatch);
+        status.error = Some(vigie_service::ServiceIssue::ClientMismatch);
         assert_eq!(service_update_key(&status, "1.0.0", true), update);
     }
 
     #[test]
     fn the_removal_says_what_becomes_of_the_task_manager_entry() {
-        use argus_service::taskmgr::TaskmgrState::*;
-        // Argus's value is in the entry: the removal restores it first.
+        use vigie_service::taskmgr::TaskmgrState::*;
+        // Vigie's value is in the entry: the removal restores it first.
         for state in [Enabled, RecoveryNeeded] {
             assert_eq!(
                 uninstall_lead(Some(state)),
@@ -1332,7 +1332,7 @@ mod tests {
 
     #[test]
     fn only_the_service_manager_confirms_a_stop() {
-        use argus_service::ServiceState::*;
+        use vigie_service::ServiceState::*;
         // A request that outlived its time while the service kept running.
         for state in [
             Some(Running),
@@ -1371,8 +1371,8 @@ mod tests {
             50_000
         ));
     }
-    use argus_service::AdminError;
-    use argus_service::admin::Status;
+    use vigie_service::AdminError;
+    use vigie_service::admin::Status;
 
     fn status(enabled: bool, ready: bool, elevated: bool, error: Option<AdminError>) -> Status {
         Status {

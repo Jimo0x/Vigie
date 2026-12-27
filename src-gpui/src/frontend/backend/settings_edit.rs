@@ -13,7 +13,7 @@
 use std::collections::VecDeque;
 use std::time::Duration;
 
-use argus_core::rules::ProcessRule;
+use vigie_core::rules::ProcessRule;
 
 use crate::app_command::{AppCommand, RequestMeta};
 use crate::settings::{Settings, UpdateChannel, UpdateRoute};
@@ -225,7 +225,7 @@ pub(in crate::frontend) fn rule_for<'a>(
 ) -> Option<&'a ProcessRule> {
     rules
         .iter()
-        .find(|rule| argus_view_logic::model::same_executable_name(&rule.name, name))
+        .find(|rule| vigie_view_logic::model::same_executable_name(&rule.name, name))
 }
 
 /// The rule for the program `name` to show at once, in place of adding one

@@ -1,6 +1,6 @@
 [package]
-name = "argus-plugin-cli"
-description = "Makes, checks and updates Argus language plugins, by the rules Argus itself uses."
+name = "vigie-plugin-cli"
+description = "Makes, checks and updates Vigie language plugins, by the rules Vigie itself uses."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -8,11 +8,11 @@ license.workspace = true
 publish = false
 
 [[bin]]
-name = "argus-plugin"
+name = "vigie-plugin"
 path = "src/main.rs"
 
 [dependencies]
-argus-app = { path = "../../crates/argus-app" }
-argus-plugin = { path = "../../crates/argus-plugin" }
-argus-view-logic = { path = "../../crates/argus-view-logic" }
+vigie-app = { path = "../../crates/vigie-app" }
+vigie-plugin = { path = "../../crates/vigie-plugin" }
+vigie-view-logic = { path = "../../crates/vigie-view-logic" }
 

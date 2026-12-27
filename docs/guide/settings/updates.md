@@ -1,106 +1,104 @@
-# 更新
+# Updates
 
-本页说明设置页**更新**分组的设置项、新版本的提示与安装过程、更新后显示的内容与 Star 提醒，以及从旧版升级时的数据处理。
+This page describes the settings in the **Updates** section on the Settings page, how new versions are announced and installed, post-update release notes, the Star reminder, and how data is handled when upgrading from older versions.
 
-Argus 从 GitHub Releases 获取新版本。自动线路支持 `update.argustask.com` 上的官方清单和 `dl.argustask.com` 上的版本化安装包。
+> [!IMPORTANT]
+> Vigie has no signing key yet, so the update check is off and the settings below have no effect. Download new versions from [GitHub Releases](https://github.com/Jimo0x/Vigie/releases).
 
-本分组包含以下设置项：
+This section contains the following settings:
 
-- **自动检查更新**：默认开启。启动约 1 分钟后检查一次，此后每天检查一次；检查失败时 6 小时后重试。首次使用时，完成或跳过引导之前不自动检查，在引导中切换更新通道也不检查。关闭后仅在单击**检查更新**时检查，切换更新通道也不再立即检查。
-- **有新版本时发送通知**：默认开启。窗口隐藏在托盘或未处于前台时，以 Windows 通知提示新版本，每个版本一次；关闭后仅在窗口显示时于右下角提示。通知由托盘图标发出，[隐藏托盘图标](../resident-mode.md#隐藏托盘图标)期间此项变淡，新版本同样改为打开窗口后提示。关闭**自动检查更新**时此项也变淡，并注明只在单击**检查更新**后提示新版本。两种情况下开关的值均保留。
-- **更新后显示更新内容**：默认开启。更新完成后首次打开窗口时显示新版本的更新内容，每个版本仅显示一次；关闭后改为右下角的提示。同一行的**查看本版本更新**可随时打开当前版本的更新内容。
-- **更新通道**：**稳定版**（默认）仅接收正式版本。**测试版**同时接收预发布版本，如 `1.2.0-beta.1`。切回稳定版后，下一次更新须高于已安装版本。
-- **下载线路**：**自动**（默认，依次尝试 GitHub、Argus 官方镜像和加速代理）、**仅连接 GitHub** 或**仅使用加速代理**。
-- **加速代理**：默认为 gh-proxy.com，另内置 gh-proxy.org，也可填写自定义代理，即添加在 GitHub 地址之前的前缀，须使用 https。
+- **Check for updates automatically**: On by default. Checks once about 1 minute after startup, then once a day; retries after 6 hours if a check fails. On first use, no automatic check runs until onboarding is completed or skipped, and switching the update channel during onboarding does not check either. When off, checks run only when clicking **Check for updates**, and switching the update channel no longer checks immediately.
+- **Notify me when an update is available**: On by default. Shows a Windows notification once per version while the window is hidden in the tray or not in front; when off, notices appear only in the bottom-right corner while the window is visible. Notifications are sent through the tray icon, so while [Hiding the tray icon](../resident-mode.md#hiding-the-tray-icon) is active, this toggle dims and new versions are announced inside the window once opened. When **Check for updates automatically** is off, this toggle also dims and notes that new versions are announced only after clicking **Check for updates**. In both cases the toggle keeps its value.
+- **Show what's new after updating**: On by default. Displays the new version's release notes once when the window first opens after an update; when off, shows only a notice in the bottom-right corner. **See this version's changes** on the same row reopens the current version's release notes anytime.
+- **Update channel**: **Stable** (default) receives stable releases only. **Beta** also receives pre-releases such as `1.2.0-beta.1`. After switching back from Beta to Stable, the next update occurs only once a stable release is newer than the installed version.
+- **Download source**: **Automatic** (default, trying GitHub, then GitHub proxies), **GitHub only**, or **GitHub proxy only**.
+- **GitHub proxy**: Defaults to `gh-proxy.com`, with `gh-proxy.org` and `ghfast.top` also built in, or a custom proxy prefix placed before GitHub URLs (must use `https`).
+- **Star reminder**: On by default. Shows a card in the bottom-right corner of the window at most once a day inviting you to star Vigie on GitHub.
 
-## 版本类型
+## Build types
 
-**更新**分组中，当前版本后的类型来自实际程序：开发版独立标识，本地测试构建和预发布版本显示为测试版，正式发行显示为稳定版。更新通道决定后续检查的版本来源，切换通道会保留当前程序的版本类型。
+In the **Updates** section, the build type beside the current version reflects the running binary: development builds are labeled separately, local test builds and pre-releases show as Beta, and official releases show as Stable. **Update channel** controls which channel future checks query without changing the current build's label.
 
-安装版支持应用内更新，包括通过管理员启动或任务管理器替换打开的副本。免安装版发现新版本时显示更新内容，单击**前往下载**手动替换程序。开发构建跳过更新检查。
+The installed version supports in-app updates, including instances opened via administrator startup or Task Manager replacement. When the portable version detects a new release, it shows the release notes and provides **Download** to replace the files manually. Development builds skip update checks.
 
-## 加速代理与签名校验
+## Proxies and signature verification
 
 > [!NOTE]
-> 第三方加速代理可获知本机 IP 地址和请求的文件。
+> Third-party GitHub proxies can see this PC's IP address and the files it requests.
 
-所有下载线路都使用相同的校验规则。Argus 只安装高于当前版本的更新。安装包必须同时通过 Minisign（Ed25519）和 ML-DSA-65 后量子签名校验，且两份签名绑定的版本号都要与更新清单一致。任一签名缺失或无效，Argus 都会拒绝安装。
+Vigie verifies the installer signature and the version number bound to it, installing only packages that pass verification and are newer than the current version; release notes must also pass verification before being displayed. For signature mechanics and post-quantum signing rollout stages, see Commits and releases.
 
-更新说明单独校验。两份签名都通过后，Argus 才会显示相应的说明。说明校验失败时，仍可安装通过校验的更新包。旧版的校验规则见[分阶段启用](../../development/release.md#分阶段启用)。
+## Update notifications
 
-## 新版本的提示
+When a new version is found, Vigie downloads it in the background; once downloaded and signature-verified, it announces the update in the status bar, in the bottom-right corner or via a Windows notification, and in the system tray.
 
-发现新版本后，Argus 在后台下载；下载完成并通过签名校验后，在状态栏、窗口右下角或 Windows 通知以及托盘中提示。
+On a subsequent check, if a previously downloaded version has been withdrawn, Vigie removes its install entry. If a replacement version is published, Vigie downloads it; if downloading fails, you can retry later.
 
-再次检查时，如果已下载的版本被撤回，Argus 会撤下对应的安装入口。如果发布方提供了替代版本，Argus 会下载该版本；下载失败时可稍后重试。
+### Status bar version number
 
-### 状态栏的版本号
+The version number on the left end of the status bar changes to an accent-colored "Install x.y.z", visible on every page with a tooltip on hover. During downloads, this area shows download progress. The portable version does not download automatically and instead shows "New version x.y.z".
 
-状态栏左端的版本号改为强调色的“安装 x.y.z”，各页面均可见，指针悬停时显示说明。下载期间该处显示下载进度。免安装版不自动下载，发现新版本时显示“新版本 x.y.z”。
+Right-click the badge and choose **Don't remind me about this version** to dismiss it; afterward, only a dot indicator remains on **Settings** in the navigation bar and on the **Updates** section.
 
-右键单击该处可选择**此版本不再提醒**，之后仅在导航栏的**设置**和设置页的**更新**分组上显示提示点。
+### Bottom-right toast and Windows notifications
 
-### 右下角提示与 Windows 通知
+While the window is in front, a one-time notice in the bottom-right corner reads "Vigie x.y.z is ready to install". While the window is hidden in the tray or not in front, Vigie sends a Windows notification instead; clicking it shows the window and opens the update dialog.
 
-窗口处于前台时，右下角提示一次“Argus x.y.z 已准备就绪”。窗口隐藏在托盘或未处于前台时，改为发送一条 Windows 通知，单击通知显示窗口并打开更新对话框。
+**Notify me when an update is available** can be toggled both here and in the **Stay up to date** step of the welcome guide. When off, notices appear in the bottom-right corner while the window is shown, or wait until the next time the window opens if Vigie is in the tray. While the welcome guide is open, the notice waits until the guide closes.
 
-**有新版本时发送通知**在此分组与首次启动引导的**保持最新**一步中均可开关。关闭后，窗口显示时在右下角提示，隐藏在托盘时留到下次显示窗口时提示。首次启动引导打开时，在引导结束后提示。
+Each version triggers a notice once, and choosing **Don't remind me about this version** suppresses it; the update dialog never pops up automatically at startup.
 
-每个版本仅提示一次，选择**此版本不再提醒**后不再提示；启动时不弹出对话框。
+Notifications are sent through Vigie's tray icon with the Vigie name and icon, and can be turned off individually under Windows **Settings → System → Notifications**; during Do not disturb, they go straight to the notification center. Once Vigie exits, clicking an older notification left in the notification center does not reopen Vigie.
 
-通知由 Argus 的托盘图标发出，以 Argus 的名称和图标显示，可在 Windows 的**设置 → 系统 → 通知**中单独关闭；免打扰期间通知直接进入通知中心。Argus 退出后，单击通知中心里留下的旧通知不再打开 Argus。
+### System tray indicators
 
-### 托盘的提示
+The tray icon displays an accent dot, the hover card highlights the new version number, the quick panel displays an **Update** entry at the top, and the tray menu adds **Update to x.y.z…**. When the hover card is turned off, the system tooltip adds a note that the new version is ready.
 
-托盘图标显示强调色圆点，悬停卡片标出新版本号，快捷面板顶部显示更新入口，托盘菜单增加**更新到 x.y.z**。关闭悬停卡片时，系统提示增加“新版本 x.y.z 已就绪”。
+## Update dialog
 
-## 更新对话框
+Once a new version is found, the status card in the **Updates** section shows a **See what's new** button. Click that button, the status bar update badge, **Update** in the quick panel, the tray menu entry, or **Check for updates** on the About page to open the update dialog; if the welcome guide is open, the dialog waits until the guide finishes.
 
-发现新版本后，**更新**分组的状态卡片显示**查看更新内容**按钮。单击该按钮、状态栏的更新标记、快捷面板的**更新**、托盘菜单项或关于页的**检查更新**，可打开更新对话框；首次启动引导打开时，对话框在引导结束后打开。
+The dialog shows what changed between the current and new versions, the installer size, the signature verification result, and the install action. Entries for each version are grouped by category—such as new features, fixes, performance, and upgrade notes—with distinct colors and counts, and new features presented as cards.
 
-对话框中可阅读当前版本与新版本的差异，查看安装包大小、签名校验结果并安装。每个版本的条目按新功能、修复、性能、升级提示等类别分组，以颜色区分并标出条数，新功能以卡片列出。
+When spanning multiple versions, a summary bar above the list totals each category; the latest version starts expanded while others can be toggled individually or with **Expand all** and **Collapse all**. In the post-update What's new dialog, every version starts expanded. Release notes appear in the active display language, falling back from Traditional Chinese to Simplified Chinese and from other languages to English when a translation is missing.
 
-跨越多个版本时，列表上方汇总各类条目的数量；最新版本默认展开，其余版本可单击或通过**展开所有**、**折叠所有**切换。更新后显示的更新内容中，各版本默认展开。更新内容按界面语言显示对应译文，缺失时繁体中文回退简体中文，其他语言回退英文。
+The release notes end with **View the full changelog on the website**, which opens the website's changelog page in the UI language, listing the changes in every version.
 
-更新内容的末尾是**前往官网查看全部更新日志**，按界面语言打开官网的更新日志页，可查看所有版本的更新内容。
+## Checking for updates from the About page
 
-## 从关于页检查更新
+**Check for updates** on the About page sits below **What's new** and, like the button of the same name in the **Updates** section, checks once immediately; while checking, its icon becomes a spinner. When the check finishes:
 
-关于页的**检查更新**位于**更新内容**下方，与**更新**分组中的同名按钮一样立即检查一次，检查期间图标变为转圈。检查结束后：
+- If Vigie is up to date, a notice appears in the bottom-right corner of the window.
+- If the check fails, a notice in the bottom-right corner gives the reason.
+- If a new version is found, the update dialog opens directly; when the window is hidden or another dialog is already open, Vigie uses the [update notifications](#update-notifications) instead.
 
-- 已是最新版本时，在窗口右下角提示。
-- 检查失败时，在窗口右下角提示失败原因。
-- 发现新版本时，直接打开更新对话框；窗口隐藏或已有其他对话框打开时，改为[新版本的提示](#新版本的提示)。
+When a new version is already known, clicking the button opens the update dialog directly without checking again. Development builds skip update checks and do not show this button.
 
-已有新版本时，单击该按钮直接打开更新对话框，不再检查。开发构建跳过更新检查，不显示此按钮。
+## Installing updates
 
-## 安装更新
+Click **Restart and update** to start installation; administrator permission is required. Vigie exits during installation while the installer displays only a progress bar, then automatically restarts Vigie as a standard user on the same page. Updates started from a tray-hidden state keep Vigie in the tray after restarting. Declining the administrator prompt cancels installation, and the update remains available to install later.
 
-单击**重启并更新**开始安装，需要管理员授权。安装期间 Argus 将退出，安装程序仅显示进度条；完成后自动以标准权限重新启动 Argus，并回到原来的页面。从托盘隐藏状态开始的更新，重新启动后仍保留在托盘。取消管理员授权时不安装，更新仍可稍后安装。
+When the privileged service is installed, the installer updates the service within the same administrator authorization. When Task Manager replacement is enabled, replacement stays active and its UI and launcher are updated to the new version as well. If the installer cannot update the service, Vigie asks whether to update it on the first launch after upgrading; see [Permissions](permissions.md).
 
-已安装特权服务时，安装程序在同一次管理员授权中一并更新服务。启用了任务管理器替换时，替换保持开启，所用的界面和启动器也随之更新到新版本。安装程序未能更新服务时，更新后首次启动时询问是否更新服务，见[权限](permissions.md)。
+Installers are cached in `%LOCALAPPDATA%\dev.vigie.taskmanager\updates`, validated on restart, re-verified before installation, and cleaned up once installation completes.
 
-安装包缓存在 `%LOCALAPPDATA%\dev.argus.taskmanager\updates`，重启时校验缓存，安装前再次验签，安装完成后清理缓存。
+If another program holds the Vigie executable open, the installer displays the locking process, error code, and diagnostic log path; close the blocking program and click **Retry** to continue, or click **Cancel** to keep the older version.
 
-程序文件被其他软件占用时，安装器会显示占用进程、错误码及诊断日志路径；退出相关程序后单击**重试**即可继续，单击**取消**保留旧程序。
+## Post-update release notes
 
-## 更新后显示的内容
+When the window first opens after an update, Vigie displays the previous and new version numbers along with all changes in between. Tray launches, the welcome guide, and Task Manager replacement launches defer the dialog until an appropriate moment. When **Show what's new after updating** is off, a brief toast in the bottom-right corner appears instead.
 
-更新后首次打开窗口时，Argus 显示更新前后的版本号及其间的变化。托盘启动、首次引导或任务管理器替换入口会将说明延后到合适的显示时机。关闭**更新后显示更新内容**后，右下角改为简短提示。
+To read the notes again anytime, click **See this version's changes**, **What's new** on the About page, or the version number at the left end of the status bar.
 
-需要重读时，单击**查看本版本更新**、关于页的**更新内容**或状态栏左端的版本号。
+## Star reminder
 
-## Star 提醒
+**Star reminder** is on by default and shows a card in the bottom-right corner of the window at most once a day inviting you to star Vigie on GitHub (making no network requests). Click **Star on GitHub** or **Don't remind me** to turn it off; you can re-enable it anytime from the toggle in this section.
 
-Argus 每天至多在窗口右下角显示一次卡片，邀请在 GitHub 上为 Argus 点亮 Star。显示卡片时不访问网络。
+## Upgrading from older versions and data
 
-单击**不再提醒**会直接关闭卡片，今后不再显示。单击**前往 GitHub** 也会停止后续提醒。单击卡片右上角的**关闭**仅关闭本次提醒。
-
-## 旧版升级与数据
-
-从 v0.8.0 及之后版本升级时，应用设置、界面偏好、日志与历史文件均保留。更早的版本不再支持直接升级，需要先升级到 v0.9.2，再升级到最新版本。
+Direct upgrades from v0.8.0 and later preserve app settings, interface preferences, logs, and history files. For earlier versions, upgrade to v0.9.2 first, then install the latest version.
 
 > [!WARNING]
-> 降级到旧版 Argus 前，先备份 `%APPDATA%\dev.argus.taskmanager\settings.json` 与历史目录：旧版无法读取新版历史与进程观察文件，且旧版保存设置时会丢弃新版新增的配置项（如新增的监控阈值）。
+> Before downgrading to an older version of Vigie, back up `%APPDATA%\dev.vigie.taskmanager\settings.json` and the history folder: older versions cannot read newer history and process observation files, and saving settings in an older version drops configuration keys added in newer releases (such as newly added monitor thresholds).
 
-实现细节见[原生宿主](../../architecture/host.md)。
+For implementation details, see [Native host](../../architecture/host.md).

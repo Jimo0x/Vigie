@@ -211,7 +211,7 @@ mod tests {
     #[test]
     fn the_installer_that_starts_is_the_one_checked() {
         let scratch = Scratch::new("update-launch");
-        let name = "Argus_1.2.3_x64-setup.exe";
+        let name = "Vigie_1.2.3_x64-setup.exe";
         scratch.installer("real", name, b"checked");
         scratch.installer("other", name, b"swapped");
         let link = scratch.0.join("link");
@@ -238,7 +238,7 @@ mod tests {
     #[test]
     fn folders_that_are_links_are_refused() {
         let scratch = Scratch::new("update-folders");
-        let name = "Argus_1.2.3_x64-setup.exe";
+        let name = "Vigie_1.2.3_x64-setup.exe";
         let real = fs::canonicalize(scratch.installer("real", name, b"checked")).unwrap();
         no_links_on(&real).unwrap();
         junction(&scratch.0.join("link"), &scratch.0.join("real"));
@@ -257,37 +257,37 @@ mod tests {
     /// leads to the same place and still names the installer.
     #[test]
     fn the_shell_gets_the_real_path_in_its_usual_form() {
-        let name = std::ffi::OsStr::new("Argus_1.2.3_x64-setup.exe");
+        let name = std::ffi::OsStr::new("Vigie_1.2.3_x64-setup.exe");
         let usual = |real: &str| launch_path(Path::new(real), name);
         for (real, expected) in [
             (
-                r"\\?\C:\Users\a\AppData\Local\dev.argus.taskmanager\updates\Argus_1.2.3_x64-setup.exe",
-                r"C:\Users\a\AppData\Local\dev.argus.taskmanager\updates\Argus_1.2.3_x64-setup.exe",
+                r"\\?\C:\Users\a\AppData\Local\dev.vigie.taskmanager\updates\Vigie_1.2.3_x64-setup.exe",
+                r"C:\Users\a\AppData\Local\dev.vigie.taskmanager\updates\Vigie_1.2.3_x64-setup.exe",
             ),
             // AppData moved to another drive, or kept on a network share.
             (
-                r"\\?\D:\Local\updates\Argus_1.2.3_x64-setup.exe",
-                r"D:\Local\updates\Argus_1.2.3_x64-setup.exe",
+                r"\\?\D:\Local\updates\Vigie_1.2.3_x64-setup.exe",
+                r"D:\Local\updates\Vigie_1.2.3_x64-setup.exe",
             ),
             (
-                r"\\?\UNC\server\share\Local\updates\Argus_1.2.3_x64-setup.exe",
-                r"\\server\share\Local\updates\Argus_1.2.3_x64-setup.exe",
+                r"\\?\UNC\server\share\Local\updates\Vigie_1.2.3_x64-setup.exe",
+                r"\\server\share\Local\updates\Vigie_1.2.3_x64-setup.exe",
             ),
             (
-                r"\\?\C:\updates\argus_1.2.3_X64-SETUP.EXE",
-                r"C:\updates\argus_1.2.3_X64-SETUP.EXE",
+                r"\\?\C:\updates\vigie_1.2.3_X64-SETUP.EXE",
+                r"C:\updates\vigie_1.2.3_X64-SETUP.EXE",
             ),
         ] {
             assert_eq!(usual(real).as_deref(), Some(Path::new(expected)), "{real}");
         }
         for real in [
             // Another name: the shell would take it for another type of file.
-            r"\\?\C:\updates\Argus_1.2.3_x64-setup.scr",
+            r"\\?\C:\updates\Vigie_1.2.3_x64-setup.scr",
             // In the usual form the folder "a." is "a", another folder.
-            r"\\?\C:\a.\updates\Argus_1.2.3_x64-setup.exe",
+            r"\\?\C:\a.\updates\Vigie_1.2.3_x64-setup.exe",
             // No usual form.
-            r"\\?\Volume{6ec3ebe2-0000-0000-0000-100000000000}\updates\Argus_1.2.3_x64-setup.exe",
-            r"C:\updates\Argus_1.2.3_x64-setup.exe",
+            r"\\?\Volume{6ec3ebe2-0000-0000-0000-100000000000}\updates\Vigie_1.2.3_x64-setup.exe",
+            r"C:\updates\Vigie_1.2.3_x64-setup.exe",
         ] {
             assert_eq!(usual(real), None, "{real}");
         }
@@ -298,7 +298,7 @@ mod tests {
     #[test]
     fn an_installer_turned_into_a_link_is_not_started() {
         let scratch = Scratch::new("update-tagged");
-        let path = scratch.installer("real", "Argus_1.2.3_x64-setup.exe", b"checked");
+        let path = scratch.installer("real", "Vigie_1.2.3_x64-setup.exe", b"checked");
         let file = open_installer(&path);
         // A third-party tag no filter handles, set through a handle that
         // only writes attributes: share modes do not keep that out.

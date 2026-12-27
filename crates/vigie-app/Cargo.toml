@@ -1,0 +1,29 @@
+[package]
+name = "vigie-app"
+description = "Shared Vigie application services for the desktop host"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+# No doc examples: scripts/tests/rust-test-targets.test.mjs holds the crate to that.
+[lib]
+doctest = false
+
+[dependencies]
+vigie-core = { path = "../vigie-core" }
+vigie-plugin = { path = "../vigie-plugin" }
+anyhow = "1"
+serde = { version = "1", features = ["derive", "rc"] }
+serde_json = "1"
+log = "0.4"
+sha2 = "0.11.1"
+time = { version = "0.3", features = ["parsing", "local-offset"] }
+zeroize = "1.9"
+
+[target.'cfg(windows)'.dependencies]
+vigie-service = { path = "../vigie-service" }
+windows.workspace = true
+
+[dev-dependencies]
+vigie-fuzz = { path = "../vigie-fuzz" }

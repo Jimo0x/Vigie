@@ -110,7 +110,7 @@ pub(super) struct Contents<'a> {
 fn envelope(field: &Field, bits: bool) -> Vec<Cow<'static, str>> {
     if field.kind == CellKind::Power {
         // Every level, in the interface language.
-        return argus_core::power::LEVELS
+        return vigie_core::power::LEVELS
             .iter()
             .map(|level| Cow::Owned(label(&format!("processes.power.{level}"))))
             .collect();
@@ -1123,7 +1123,7 @@ impl AutoWidths {
     /// name, and its mark for a missing file after it.
     fn service_name_width(
         &mut self,
-        entry: &argus_core::services::ServiceInfo,
+        entry: &vigie_core::services::ServiceInfo,
         system: &gpui_kit::gpui::WindowTextSystem,
         cx: &App,
     ) -> f32 {
@@ -1132,7 +1132,7 @@ impl AutoWidths {
 
     fn startup_name_width(
         &mut self,
-        entry: &argus_core::startup::StartupItem,
+        entry: &vigie_core::startup::StartupItem,
         system: &gpui_kit::gpui::WindowTextSystem,
         cx: &App,
     ) -> f32 {
@@ -1366,9 +1366,9 @@ mod fuzz {
 
     #[test]
     fn fuzz_column_widths() {
-        argus_fuzz::Fuzz::values("host-column-widths").run(|input| {
-            let mut s = argus_fuzz::Source::new(input);
-            let natural = |s: &mut argus_fuzz::Source| {
+        vigie_fuzz::Fuzz::values("host-column-widths").run(|input| {
+            let mut s = vigie_fuzz::Source::new(input);
+            let natural = |s: &mut vigie_fuzz::Source| {
                 let typical = s.near(600.);
                 Natural {
                     typical,
@@ -1400,7 +1400,7 @@ mod fuzz {
                 widths.iter().chain(&reach).all(|w| w.is_finite()),
                 "{widths:?} {reach:?}"
             );
-            let list = s.list(300, argus_fuzz::Source::f32);
+            let list = s.list(300, vigie_fuzz::Source::f32);
             std::hint::black_box((
                 typical(list),
                 settled(Some(s.f32()), s.f32()),

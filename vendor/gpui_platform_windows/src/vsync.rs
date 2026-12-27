@@ -33,7 +33,7 @@ impl VSyncProvider {
             .context("Failed to get DWM interval")
             .log_err()
             .unwrap_or(DEFAULT_VSYNC_INTERVAL);
-        let use_compositor = std::env::var_os("ARGUS_GPUI_USE_DWM_FLUSH").is_none();
+        let use_compositor = std::env::var_os("VIGIE_GPUI_USE_DWM_FLUSH").is_none();
         let compositor_wait: Option<Box<dyn Fn(u32) -> u32>> = if use_compositor
             && stalled_compositor_clock_injected()
         {
@@ -53,7 +53,7 @@ impl VSyncProvider {
                 interval,
                 compositor_wait,
                 Box::new(|| unsafe { DwmFlush().is_ok() }),
-                std::env::var_os("ARGUS_GPUI_DIAGNOSTICS").is_some(),
+                std::env::var_os("VIGIE_GPUI_DIAGNOSTICS").is_some(),
             ),
         }
     }
@@ -96,7 +96,7 @@ fn get_dwm_interval() -> Result<Duration> {
     );
     if interval.is_none() {
         log::warn!(
-            target: "argus::graphics",
+            target: "vigie::graphics",
             "Invalid DWM timing; qpc_period={}; qpc_frequency={}; refresh_numerator={}; refresh_denominator={}; fallback_us={}",
             qpc_period,
             *QPC_TICKS_PER_SECOND,

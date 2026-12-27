@@ -2,10 +2,10 @@
 //! names of its parts, the page of a process menu that chooses between them,
 //! and the strip that shows a choice.
 use super::*;
-use argus_core::ProcessRow;
-use argus_core::actions::{CoreChange, CoreLimits, Processors};
-use argus_view_logic::cores::{Layout, Lit, Means, Part, Preset, ranges, shared};
-use argus_view_logic::model::Row;
+use vigie_core::ProcessRow;
+use vigie_core::actions::{CoreChange, CoreLimits, Processors};
+use vigie_view_logic::cores::{Layout, Lit, Means, Part, Preset, ranges, shared};
+use vigie_view_logic::model::Row;
 
 /// What a menu item has to do with the processor's cores.
 #[derive(Clone)]
@@ -202,7 +202,7 @@ pub(super) fn menu_page(layout: &Rc<Layout>, members: &[&ProcessRow], base: &Val
                 ("processes.cores.currentAffinity", Means::Affinity)
             };
             let numbers = layout.numbers(means.of(limits));
-            choose.checked(true).detail(argus_core::i18n::format(
+            choose.checked(true).detail(vigie_core::i18n::format(
                 key,
                 &[("cores", &brief(&numbers))],
             ))
@@ -339,12 +339,12 @@ impl Desktop {
 mod tests {
     use super::{CoreItem, menu_page};
     use crate::frontend::{FrontendAction, MenuItem};
-    use argus_core::ProcessRow;
-    use argus_core::actions::{CoreChange, CoreLimits, Processors};
-    use argus_core::hardware::{CpuInfo, CpuThread};
-    use argus_view_logic::cores::Layout;
     use serde_json::json;
     use std::rc::Rc;
+    use vigie_core::ProcessRow;
+    use vigie_core::actions::{CoreChange, CoreLimits, Processors};
+    use vigie_core::hardware::{CpuInfo, CpuThread};
+    use vigie_view_logic::cores::Layout;
 
     /// Two cores of two threads, then `efficient` ones of one.
     fn layout(efficient: u8) -> Rc<Layout> {

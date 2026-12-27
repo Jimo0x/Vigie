@@ -1,7 +1,7 @@
 {
   "about": "核对进程页的网络收发合计与速率单位。用表头菜单切换各项资源的百分比和数值，通过 inspectMenu 与 inspect columns 核对分方向列、独立勾选、搜索时的整机分母、缺测和恢复默认列。",
   "window": [1400, 700],
-  "run": { "parity": { "ARGUS_TABLE_ROWS": "component" } },
+  "run": { "parity": { "VIGIE_TABLE_ROWS": "component" } },
   "steps": [
     { "note": "Bytes: the received and sent totals sit above their labels, beside the combined network total." },
     {"control":{"page":"processes","view":"list","details":"closed","motion":"off","uiMotion":"off","pointerOutside":true,"preference":{"netUnit":"bytes","processColumns":{"selected":["name","pid","cpu","mem","diskRead","diskWrite","net","netReceived","netSent"],"autoWidth":true,"fullWidth":false}}},"wait":600,"inspect":"columns","label":"bytes","capture":"bytes","expect":{"state.totals.net":"2.8 MB/s","state.totals.netReceived":"2.4 MB/s","state.totals.netSent":"371 KB/s"}},

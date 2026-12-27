@@ -10,10 +10,10 @@ use super::dialogs::{CoreHost, CorePicker};
 use super::tool_window::ToolWindow;
 use super::*;
 use crate::frontend::backend::settings_edit::{self, SettingsEdit};
-use argus_core::rules::{ProcessRule, RuleCores, Unfit};
-use argus_view_logic::cores::{Layout, Picker};
-use argus_view_logic::rules as logic;
 use gpui_kit::component::ActiveTheme as _;
+use vigie_core::rules::{ProcessRule, RuleCores, Unfit};
+use vigie_view_logic::cores::{Layout, Picker};
+use vigie_view_logic::rules as logic;
 
 mod editor;
 mod list;
@@ -147,10 +147,10 @@ pub(in crate::frontend) fn new_rule(name: impl Into<String>) -> ProcessRule {
 /// as Windows starts one.
 pub(in crate::frontend) fn take_over(
     rule: &mut ProcessRule,
-    process: &argus_core::ProcessRow,
-    cpu: &argus_core::hardware::CpuInfo,
+    process: &vigie_core::ProcessRow,
+    cpu: &vigie_core::hardware::CpuInfo,
 ) {
-    use argus_core::actions::{IoPriority, MemoryPriority};
+    use vigie_core::actions::{IoPriority, MemoryPriority};
     rule.priority = model::priority_class(process)
         .filter(|priority| *priority != "normal")
         .and_then(|priority| serde_json::from_value(json!(priority)).ok());
@@ -308,7 +308,7 @@ impl Desktop {
         let Some(handle) = self.rules.window() else {
             return;
         };
-        // Hidden in the tray, Argus leaves no window behind; the rules stay
+        // Hidden in the tray, Vigie leaves no window behind; the rules stay
         // open over a window that is only minimized.
         let main = self.host.get_window("main");
         if main.is_some_and(|main| !main.is_visible().unwrap_or(true)) {

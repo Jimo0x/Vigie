@@ -249,7 +249,7 @@ fn get_scale_factor_for_monitor(monitor: HMONITOR) -> Result<f32> {
         if seen.len() < 16 && !seen.contains(&pair) {
             seen.push(pair);
             log::warn!(
-                target: "argus::graphics",
+                target: "vigie::graphics",
                 "Anisotropic monitor DPI; dpi_x={dpi_x}; dpi_y={dpi_y}"
             );
         }

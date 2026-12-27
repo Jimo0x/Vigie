@@ -5,7 +5,6 @@ mod native;
 mod policy;
 mod state;
 
-use argus_core::diagnostics::memory::{self, Estimate};
 use gpui_windows::memory_stats::{self, DeviceEvent};
 use policy::{Batch, MINUTE, Periodic, Policy, Reading};
 pub(crate) use state::{follow, message, monitors, page, window};
@@ -16,6 +15,7 @@ use std::{
     },
     time::{Duration, Instant},
 };
+use vigie_core::diagnostics::memory::{self, Estimate};
 
 const MIB: usize = 1 << 20;
 
@@ -137,13 +137,13 @@ pub(crate) fn start(started: Instant, host: impl Fn() -> HostStats + Send + 'sta
     });
     let reader = worker.clone();
     let result = std::thread::Builder::new()
-        .name("argus-memory".into())
+        .name("vigie-memory".into())
         .spawn(move || {
             run(&reader, host);
             let _ = tx.send(());
         });
     if let Err(error) = result {
-        argus_core::diagnostics::warn("memory worker", argus_core::diagnostics::io(&error));
+        vigie_core::diagnostics::warn("memory worker", vigie_core::diagnostics::io(&error));
         return;
     }
     let _ = WORKER.set(worker);
@@ -199,7 +199,7 @@ fn run(worker: &Worker, host: impl Fn() -> HostStats) {
                 state::current(),
                 memory_stats::frame_counts(),
             );
-            log::info!(target: "argus_diagnostics", "{line}");
+            log::info!(target: "vigie_diagnostics", "{line}");
         };
         if let Some(batch) = batch
             && let Some(suppressed) = policy.short(now)
@@ -229,7 +229,7 @@ fn run(worker: &Worker, host: impl Fn() -> HostStats) {
         };
         let record = format::Record::collect(process, rust, state::current(), &mut video, host());
         for line in record.lines(reason, now.as_secs(), &previous, policy.take_suppressed()) {
-            log::info!(target: "argus_diagnostics", "{line}");
+            log::info!(target: "vigie_diagnostics", "{line}");
         }
         previous = record.totals;
         if exiting {
@@ -246,11 +246,11 @@ mod tests {
     #[ignore = "uses the process logger and worker; run this test alone"]
     fn worker_writes_baseline_transition_and_exit_to_a_temporary_log() {
         use super::{Estimate, HostStats, finish, message, notify, publish_ui, start, window};
-        use argus_app::sampler::WindowState;
         use std::{
             sync::atomic::{AtomicUsize, Ordering::Relaxed},
             time::{Duration, Instant},
         };
+        use vigie_app::sampler::WindowState;
         use windows::Win32::{
             Foundation::{HWND, LPARAM, WPARAM},
             UI::WindowsAndMessaging::{
@@ -260,7 +260,7 @@ mod tests {
         };
 
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("argus.log");
+        let path = dir.path().join("vigie.log");
         crate::logging::init(dir.path().to_owned(), false).unwrap();
         let data = [
             ("connections", 300, 1),

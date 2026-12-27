@@ -1,6 +1,7 @@
 {
   "onboardingVersion": 1,
   "onboardingSteps": [
+    "language",
     "welcome",
     "display",
     "background",

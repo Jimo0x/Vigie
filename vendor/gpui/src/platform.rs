@@ -1,10 +1,10 @@
 mod app_menu;
-mod argus_graphics;
+mod vigie_graphics;
 mod keyboard;
 mod keystroke;
 mod platform_info;
 
-pub use argus_graphics::*;
+pub use vigie_graphics::*;
 
 #[cfg(all(target_os = "linux", feature = "wayland"))]
 #[expect(missing_docs)]
@@ -1324,7 +1324,7 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
     /// Must not invoke callbacks ([`crate::Window::set_content_zoom`]
     /// refreshes the window). Platforms without support ignore it.
     fn set_content_zoom(&self, _zoom: f32) {}
-    /// Argus patch: the colour expected behind a translucent window, `None`
+    /// Vigie patch: the colour expected behind a translucent window, `None`
     /// (the default) when there is none to expect. With one, text is blended
     /// by colour channel as on an opaque window, and what the window lets
     /// through on the edges of a stroke is taken to have this colour. Must
@@ -2067,7 +2067,7 @@ impl<Backend: AtlasBackend> AtlasState<Backend> {
                 let Some((size, bytes)) = build()? else {
                     return Ok(None);
                 };
-                // Argus patch: coverage frames are images too.
+                // Vigie patch: coverage frames are images too.
                 let is_image = match entry.key() {
                     AtlasKey::Image(_) => true,
                     #[cfg(target_os = "windows")]
@@ -2158,7 +2158,7 @@ impl AtlasBackend for HeadlessAtlasBackend {
         let bytes_per_pixel = match kind {
             AtlasTextureKind::Monochrome => 1,
             AtlasTextureKind::Polychrome | AtlasTextureKind::Subpixel => 4,
-            // Argus patch: coverage frames are BGRA.
+            // Vigie patch: coverage frames are BGRA.
             #[cfg(target_os = "windows")]
             AtlasTextureKind::Coverage => 4,
         };
@@ -3183,12 +3183,12 @@ pub enum WindowAppearance {
 /// Whether the Windows host and renderer should use an opaque HWND swap chain.
 #[cfg(target_os = "windows")]
 pub fn windows_opaque_window_requested() -> bool {
-    *argus_graphics::OPAQUE_WINDOW.get_or_init(|| {
+    *vigie_graphics::OPAQUE_WINDOW.get_or_init(|| {
         std::env::args_os()
             .skip(1)
             .any(|arg| arg == "--opaque-window")
             || [
-                "ARGUS_GPUI_OPAQUE_WINDOW",
+                "VIGIE_GPUI_OPAQUE_WINDOW",
                 "GPUI_DISABLE_DIRECT_COMPOSITION",
             ]
             .iter()
@@ -3206,7 +3206,7 @@ pub fn windows_software_rendering_requested() -> bool {
 static WINDOWS_SYSTEM_POINTER_IGNORED: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 
-/// Argus patch: leaves the system's pointer (mouse, pen, touch) out of every
+/// Vigie patch: leaves the system's pointer (mouse, pen, touch) out of every
 /// window, for an application that drives its windows with synthetic input
 /// only (`Window::dispatch_event`), such as a test instance on a desktop
 /// someone is using. The pointer then neither hovers, clicks, scrolls nor

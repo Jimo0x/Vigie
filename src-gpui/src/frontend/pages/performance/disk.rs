@@ -1,10 +1,10 @@
 //! Disk performance overview view and disk title/medium helpers.
 use super::super::super::*;
 use super::{Device, HALF_MIN, fmt_capacity, missing};
-use argus_view_logic::disk_health_sheet::disk_kind;
 use charts::{ChartHeight, Line, Look, MetricFormat, RateScale, Scale};
+use vigie_view_logic::disk_health_sheet::disk_kind;
 
-pub(super) fn disk_title(info: &argus_core::hardware::DiskInfo) -> String {
+pub(super) fn disk_title(info: &vigie_core::hardware::DiskInfo) -> String {
     if info.volumes.is_empty() {
         tr!("performance.disk.title", index = info.index)
     } else {

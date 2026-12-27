@@ -722,7 +722,7 @@ impl Drop for WindowsWindow {
         if self.inner.destroyed.get() {
             return;
         }
-        // Argus patch: shutdown still destroys the window if the deferred
+        // Vigie patch: shutdown still destroys the window if the deferred
         // close below has not run by then (see `window_shutdown.rs`).
         if let Some(platform) = self.inner.platform.upgrade() {
             platform.unregister_dropped_window(self.inner.hwnd);
@@ -850,7 +850,7 @@ impl PlatformWindow for WindowsWindow {
     }
 
     fn mouse_position(&self) -> Point<Pixels> {
-        // Argus patch: windows that leave the system's pointer out do not
+        // Vigie patch: windows that leave the system's pointer out do not
         // read it either (`windows_system_pointer_ignored`): the window
         // refreshes its pointer from here when it is created, moved to
         // another scale or resized, and the real cursor would hover it.

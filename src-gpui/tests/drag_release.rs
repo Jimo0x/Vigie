@@ -1,4 +1,4 @@
-//! Internal drags of the vendored GPUI (`app/argus_drag.rs`): besides mouse
+//! Internal drags of the vendored GPUI (`app/vigie_drag.rs`): besides mouse
 //! up, a drag ends when a move arrives with no button held (the button went
 //! up in another window, such as a screenshot tool's) and when its window
 //! stops being active. Either counts as a cancelled drag.

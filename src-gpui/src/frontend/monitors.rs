@@ -10,15 +10,15 @@ use crate::native_runtime::{Fixed, Stretch};
 use crate::settings::{
     DeskLayout, DeskStyle, DesktopMonitor, Metric, Reading, TaskbarStyle, ValueFormat,
 };
-use argus_view_logic::desk_blocks::{Block, blocks, dragged_columns, dragged_width};
-use argus_view_logic::units::ByteUnit;
 use desk::{Curve, Drawn, Inks, Shown};
 use std::collections::BTreeSet;
+use vigie_view_logic::desk_blocks::{Block, blocks, dragged_columns, dragged_width};
+use vigie_view_logic::units::ByteUnit;
 
 mod desk;
 
-pub(in crate::frontend) use argus_view_logic::heat::{Heat, Level};
-pub(in crate::frontend) use argus_view_logic::monitor_projection::*;
+pub(in crate::frontend) use vigie_view_logic::heat::{Heat, Level};
+pub(in crate::frontend) use vigie_view_logic::monitor_projection::*;
 
 /// The colour of a metric's bar: its device's.
 pub(in crate::frontend) fn metric_color(metric: Metric, p: Palette) -> Hsla {
@@ -908,7 +908,7 @@ impl Desktop {
             self.bits(),
             &self.held.settings.thresholds,
         );
-        argus_view_logic::monitor_projection::mark_sensor_gaps(
+        vigie_view_logic::monitor_projection::mark_sensor_gaps(
             &mut shown,
             self.snapshot.as_deref(),
             self.missing_sensor_gap(),
@@ -1046,7 +1046,7 @@ impl Desktop {
             ..Default::default()
         };
         let opened_with = settings.clone();
-        // While Argus starts to the tray, the monitor may be the first
+        // While Vigie starts to the tray, the monitor may be the first
         // window to present.
         let creating = crate::graphics_startup::hold();
         let opened = gpui_kit::open_window(options, cx, move |window, cx| {
@@ -1091,9 +1091,9 @@ impl Desktop {
         let (window, view) = match opened {
             Ok(opened) => opened,
             Err(error) => {
-                argus_core::diagnostics::warn(
+                vigie_core::diagnostics::warn(
                     "desktop monitor creation",
-                    argus_core::diagnostics::error_chain(error.as_ref()),
+                    vigie_core::diagnostics::error_chain(error.as_ref()),
                 );
                 return;
             }

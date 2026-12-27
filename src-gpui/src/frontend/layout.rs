@@ -918,7 +918,7 @@ impl Desktop {
     ) -> AnyElement {
         let p = self.nav.palette;
         let navigation_at_top = self.navigation_at_top(window);
-        let window_brand: SharedString = argus_app::config::app_title().into();
+        let window_brand: SharedString = vigie_app::config::app_title().into();
         let owner = cx.entity().downgrade();
         let height = theme::dimension("toolbarHeight");
         let start = div()
@@ -1689,7 +1689,7 @@ impl Desktop {
             self.nav.font_size,
             theme::font_epoch(),
             navigation_at_top,
-            argus_core::i18n::revision(),
+            vigie_core::i18n::revision(),
             // The history page's live button names what a click does.
             self.nav.page == Page::History && self.history_follows(),
             metric.unwrap_or_default()
@@ -1815,7 +1815,7 @@ impl Desktop {
             (
                 "svc-start",
                 "PlayIcon",
-                argus_core::services::ServiceAction::Start,
+                vigie_core::services::ServiceAction::Start,
                 "start",
                 "common.start",
                 pending || selected.is_some_and(|s| s.state == "running"),
@@ -1823,7 +1823,7 @@ impl Desktop {
             (
                 "svc-stop",
                 "StopIcon",
-                argus_core::services::ServiceAction::Stop,
+                vigie_core::services::ServiceAction::Stop,
                 "stop",
                 "common.stop",
                 pending || !selected.is_some_and(|s| s.can_stop),
@@ -1831,7 +1831,7 @@ impl Desktop {
             (
                 "svc-restart",
                 "RestartIcon",
-                argus_core::services::ServiceAction::Restart,
+                vigie_core::services::ServiceAction::Restart,
                 "restart",
                 "common.restart",
                 pending || !selected.is_some_and(|s| s.can_stop),
@@ -2313,7 +2313,7 @@ impl Desktop {
 impl Render for Desktop {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let render_started = (self.options.test
-            && std::env::var_os("ARGUS_GPUI_VIEW_TRACE").is_some())
+            && std::env::var_os("VIGIE_GPUI_VIEW_TRACE").is_some())
         .then(Instant::now);
         self.nav
             .render_count
@@ -2397,7 +2397,7 @@ impl Render for Desktop {
         let composer = self.search_composer(window, cx);
         self.schedule_chart_tick(window, cx);
         let result = div()
-            .id("argus-root")
+            .id("vigie-root")
             .relative()
             .size_full()
             .flex()

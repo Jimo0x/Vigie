@@ -167,8 +167,8 @@ product_icons! {
 /// SVG is served with this stroke width instead.
 const STROKE_WIDTH: &str = "1.875";
 /// Where the restyled icons are served: stroked, and filled as well.
-const STROKED: &str = "argus/stroked/";
-const FILLED: &str = "argus/filled/";
+const STROKED: &str = "vigie/stroked/";
+const FILLED: &str = "vigie/filled/";
 
 /// The asset path of a product icon in the interface's stroke. A name ending
 /// in `FilledIcon` fills the outline too.
@@ -228,7 +228,7 @@ pub fn spin_arrow(up: bool, color: Hsla, scale: f32, cx: &App) -> Option<Arc<Ren
 pub struct Assets;
 impl AssetSource for Assets {
     fn load(&self, path: &str) -> anyhow::Result<Option<Cow<'static, [u8]>>> {
-        if path == "argus/logo.svg" {
+        if path == "vigie/logo.svg" {
             return Ok(Some(Cow::Borrowed(include_bytes!(
                 "../../../resources/logo.svg"
             ))));
@@ -248,8 +248,8 @@ impl AssetSource for Assets {
     fn list(&self, path: &str) -> anyhow::Result<Vec<SharedString>> {
         let mut paths = ProductIcons.list(path)?;
         paths.extend(gpui_kit::assets::Assets.list(path)?);
-        if "argus/logo.svg".starts_with(path) {
-            paths.push("argus/logo.svg".into());
+        if "vigie/logo.svg".starts_with(path) {
+            paths.push("vigie/logo.svg".into());
         }
         for prefix in [STROKED, FILLED] {
             paths.extend(

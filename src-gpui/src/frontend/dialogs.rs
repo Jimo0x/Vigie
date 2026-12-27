@@ -204,7 +204,7 @@ impl Desktop {
             }
             "privilege" => {
                 if let Some(action) =
-                    argus_service::ManageServiceAction::parse(text(&args, "action"))
+                    vigie_service::ManageServiceAction::parse(text(&args, "action"))
                 {
                     self.manage_service(action, window, cx);
                 }
@@ -212,7 +212,7 @@ impl Desktop {
             }
             "taskmgr" => {
                 if let Some(action) =
-                    argus_service::taskmgr::ManageTaskmgrAction::parse(text(&args, "action"))
+                    vigie_service::taskmgr::ManageTaskmgrAction::parse(text(&args, "action"))
                 {
                     self.manage_task_manager(action, window, cx);
                 }
@@ -379,19 +379,19 @@ impl Desktop {
             "update" => (String::new(), String::new(), None),
             "license" => (
                 "GNU Affero General Public License".into(),
-                argus_core::packed_text!("LICENSE").into(),
+                vigie_core::packed_text!("LICENSE").into(),
                 None,
             ),
             "notices" => (
                 label("settings.about.notices.dialog"),
-                argus_core::packed_text!("THIRD-PARTY-NOTICES.txt").into(),
+                vigie_core::packed_text!("THIRD-PARTY-NOTICES.txt").into(),
                 None,
             ),
             "shortcuts" => (label("settings.shortcuts.title"), String::new(), None),
             "fonts" => (
                 label(match args["role"].as_str() {
                     Some("taskbar") => "components.taskbar.font.title",
-                    Some(role) if role == argus_view_logic::fonts::FontRole::Mono.as_str() => {
+                    Some(role) if role == vigie_view_logic::fonts::FontRole::Mono.as_str() => {
                         "settings.appearance.monoTitle"
                     }
                     _ => "settings.appearance.familyTitle",
@@ -578,7 +578,7 @@ impl Desktop {
         }
         let _ = id;
         if kind == "inspector" {
-            self.read_inspector(argus_core::inspector::Kind::Handles, window, cx);
+            self.read_inspector(vigie_core::inspector::Kind::Handles, window, cx);
         }
         if let Some(input) = self.overlay.forms.get("value").filter(|_| !stacking) {
             input.update(cx, |state, cx| state.focus(window, cx));
@@ -1083,7 +1083,7 @@ impl Desktop {
     /// A process's own icon, or the generic app glyph.
     pub(in crate::frontend) fn process_icon(
         &self,
-        process: Option<&argus_core::ProcessRow>,
+        process: Option<&vigie_core::ProcessRow>,
         size: f32,
         cx: &App,
     ) -> AnyElement {

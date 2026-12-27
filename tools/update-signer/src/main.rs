@@ -1,19 +1,19 @@
 //! Release-only signer. Keys come from the release job's environment, never command arguments.
 //!
-//!   argus-update-signer <version> <file>...
+//!   vigie-update-signer <version> <file>...
 //!       Writes <file>.sig for each file, the minisign signature
-//!       (ARGUS_SIGNING_PRIVATE_KEY and its password), and <file>.pqsig, the
-//!       ML-DSA-65 signature, when ARGUS_PQ_SIGNING_KEY is set. The file's name
-//!       says what it is (argus_update_signature::Artifact::of_file_name).
-//!   argus-update-signer pq-keygen <secret key file>
+//!       (VIGIE_SIGNING_PRIVATE_KEY and its password), and <file>.pqsig, the
+//!       ML-DSA-65 signature, when VIGIE_PQ_SIGNING_KEY is set. The file's name
+//!       says what it is (vigie_update_signature::Artifact::of_file_name).
+//!   vigie-update-signer pq-keygen <secret key file>
 //!       Makes an ML-DSA-65 key: writes the secret key to a new file and prints
 //!       the public key for resources/app.json (`updater.pqPubkeys`).
-//!   argus-update-signer pq-public <secret key file>
+//!   vigie-update-signer pq-public <secret key file>
 //!       Prints the public key and key id of a secret key file.
 use anyhow::{Context, Result};
-use argus_update_signature::{Artifact, SecretKey};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use std::{fs, io::Cursor, path::Path};
+use vigie_update_signature::{Artifact, SecretKey};
 
 fn signed(data: &[u8], key: &minisign::SecretKey, version: &str) -> Result<String> {
     semver::Version::parse(version)?;
@@ -35,7 +35,7 @@ fn pq_signed(data: &[u8], key: &SecretKey, version: &str, path: &Path) -> Result
 }
 
 fn pq_key() -> Result<Option<SecretKey>> {
-    match std::env::var("ARGUS_PQ_SIGNING_KEY") {
+    match std::env::var("VIGIE_PQ_SIGNING_KEY") {
         Ok(text) if !text.trim().is_empty() => SecretKey::decode(&text)
             .map(Some)
             .context("invalid post-quantum signing key"),
@@ -45,10 +45,10 @@ fn pq_key() -> Result<Option<SecretKey>> {
 
 fn sign_release(version: &str, files: &[String]) -> Result<()> {
     let encoded =
-        std::env::var("ARGUS_SIGNING_PRIVATE_KEY").context("release signing key unavailable")?;
+        std::env::var("VIGIE_SIGNING_PRIVATE_KEY").context("release signing key unavailable")?;
     let text = String::from_utf8(STANDARD.decode(encoded.trim())?)
         .context("invalid signing key encoding")?;
-    let password = std::env::var("ARGUS_SIGNING_PRIVATE_KEY_PASSWORD").unwrap_or_default();
+    let password = std::env::var("VIGIE_SIGNING_PRIVATE_KEY_PASSWORD").unwrap_or_default();
     let key = minisign::SecretKeyBox::from_string(&text)?.into_secret_key(Some(password))?;
     let pq_key = pq_key()?;
     for file in files {
@@ -101,7 +101,7 @@ fn main() -> Result<()> {
         }
         [version, files @ ..] if !files.is_empty() => sign_release(version, files),
         _ => anyhow::bail!(
-            "usage: argus-update-signer VERSION FILE... | pq-keygen SECRET_FILE | pq-public SECRET_FILE"
+            "usage: vigie-update-signer VERSION FILE... | pq-keygen SECRET_FILE | pq-public SECRET_FILE"
         ),
     }
 }
@@ -128,11 +128,11 @@ mod tests {
 
     #[test]
     fn post_quantum_signatures_name_the_release_file() {
-        use argus_update_signature::{Arch, PublicKey, verify};
+        use vigie_update_signature::{Arch, PublicKey, verify};
         let key = SecretKey::from_seed([9; 32]);
         let trusted = [PublicKey::decode(&key.public_key()).unwrap()];
         let payload = b"native installer test payload";
-        let installer = Path::new("bundle/Argus_1.2.3_arm64-setup.exe");
+        let installer = Path::new("bundle/Vigie_1.2.3_arm64-setup.exe");
         let signature = pq_signed(payload, &key, "1.2.3", installer).unwrap();
         let arm64 = Artifact::Installer(Arch::Arm64);
         assert!(verify(&trusted, arm64, "1.2.3", payload, &signature).is_ok());
@@ -143,7 +143,7 @@ mod tests {
             assert!(verify(&trusted, Artifact::ReleaseNotes, "1.2.3", payload, &notes).is_ok());
         }
         // Only files the updater reads get one, and only for a release version.
-        assert!(pq_signed(payload, &key, "1.2.3", Path::new("Argus_1.2.3_x64.exe")).is_err());
+        assert!(pq_signed(payload, &key, "1.2.3", Path::new("Vigie_1.2.3_x64.exe")).is_err());
         assert!(pq_signed(payload, &key, "latest", installer).is_err());
     }
 }

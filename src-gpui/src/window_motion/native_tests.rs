@@ -34,7 +34,7 @@ fn with_window(test: impl FnOnce(HWND) + Send + 'static) {
     let _alone = ONE_AT_A_TIME
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
-    let name: Vec<u16> = format!("ArgusWindowMotion-{}", std::process::id())
+    let name: Vec<u16> = format!("VigieWindowMotion-{}", std::process::id())
         .encode_utf16()
         .chain(Some(0))
         .collect();
@@ -66,7 +66,7 @@ fn with_window(test: impl FnOnce(HWND) + Send + 'static) {
     let result = std::thread::spawn(move || unsafe {
         SetThreadDesktop(HDESK(desktop_raw as _)).unwrap();
         let module = GetModuleHandleW(None).unwrap();
-        let class = w!("ArgusWindowMotionTest");
+        let class = w!("VigieWindowMotionTest");
         RegisterClassW(&WNDCLASSW {
             lpfnWndProc: Some(window_proc),
             hInstance: module.into(),
@@ -76,7 +76,7 @@ fn with_window(test: impl FnOnce(HWND) + Send + 'static) {
         let hwnd = CreateWindowExW(
             WINDOW_EX_STYLE(0),
             class,
-            w!("Argus window motion test"),
+            w!("Vigie window motion test"),
             WS_OVERLAPPEDWINDOW,
             80,
             80,
@@ -306,12 +306,12 @@ fn disabling_window_motion_releases_native_commands_and_cleans_an_active_fade() 
 #[ignore = "creates windows on an inactive desktop"]
 fn window_placement_survives_hiding_and_reopening() {
     use crate::window_state;
-    use argus_app::preferences::{WindowPlacement, save_window, window};
+    use vigie_app::preferences::{WindowPlacement, save_window, window};
 
     // A save renames the file into place, which other programs' use of the
     // shared %TEMP% can refuse: the file has a folder of its own.
     let folder =
-        std::env::temp_dir().join(format!("argus-window-placement-{}", std::process::id()));
+        std::env::temp_dir().join(format!("vigie-window-placement-{}", std::process::id()));
     std::fs::create_dir_all(&folder).unwrap();
     let file = folder.join("preferences.json");
     let rect = [90, 80, 890, 680];

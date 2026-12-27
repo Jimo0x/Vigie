@@ -146,9 +146,9 @@ thread_local! {
         const { RefCell::new(Vec::new()) };
 }
 
-pub(super) fn retained_rasters(cx: &App) -> argus_core::diagnostics::memory::Estimate {
+pub(super) fn retained_rasters(cx: &App) -> vigie_core::diagnostics::memory::Estimate {
     let mut size =
-        argus_core::diagnostics::memory::Estimate::new(0, super::sprites::reserved_bytes());
+        vigie_core::diagnostics::memory::Estimate::new(0, super::sprites::reserved_bytes());
     CACHES.with_borrow(|entries| {
         for (cache, _) in entries {
             if let Some(cache) = cache.upgrade()
@@ -236,7 +236,7 @@ pub(in crate::frontend) fn release_all(window: &mut Window, cx: &mut App) {
 }
 
 fn cache(plot: &TimePlot, window: &mut Window, cx: &mut App) -> Entity<Cache> {
-    window.use_keyed_state("argus-curve-texture", cx, |window, cx| {
+    window.use_keyed_state("vigie-curve-texture", cx, |window, cx| {
         let handle = window.window_handle();
         let surface = Rc::downgrade(&plot.image_surface);
         let owner = cx.entity().entity_id();
@@ -327,7 +327,7 @@ pub(super) fn prepare(
             // revision. It has no moving primitive and needs no raster worker.
             static DIAGNOSTICS: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
             if !cache.empty
-                && *DIAGNOSTICS.get_or_init(|| std::env::var_os("ARGUS_GPUI_DIAGNOSTICS").is_some())
+                && *DIAGNOSTICS.get_or_init(|| std::env::var_os("VIGIE_GPUI_DIAGNOSTICS").is_some())
             {
                 println!(
                     "{}",
@@ -501,9 +501,9 @@ pub(super) fn paint(plot: &TimePlot, bounds: Bounds<Pixels>, window: &mut Window
                     surface.handle = handle;
                 }
                 Err(error) => {
-                    argus_core::diagnostics::warn(
+                    vigie_core::diagnostics::warn(
                         "chart texture paint",
-                        argus_core::diagnostics::error_chain(error.as_ref()),
+                        vigie_core::diagnostics::error_chain(error.as_ref()),
                     );
                 }
             }
@@ -1173,12 +1173,12 @@ mod tests {
     /// Curves of any readings, a damaged day's included, at any size.
     #[test]
     fn fuzz_chart_rasters() {
-        argus_fuzz::Fuzz::values("host-chart-rasters")
+        vigie_fuzz::Fuzz::values("host-chart-rasters")
             .cases(200)
             .run(|input| {
-                let mut s = argus_fuzz::Source::new(input);
+                let mut s = vigie_fuzz::Source::new(input);
                 let extreme = s.u8().is_multiple_of(3);
-                let value = |s: &mut argus_fuzz::Source| {
+                let value = |s: &mut vigie_fuzz::Source| {
                     if extreme {
                         s.f64()
                     } else {

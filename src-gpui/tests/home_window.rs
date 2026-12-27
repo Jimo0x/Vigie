@@ -1,5 +1,5 @@
 //! An entity kept in one window by the vendored GPUI
-//! (`app/argus_home_window.rs`): another window that draws it neither takes
+//! (`app/vigie_home_window.rs`): another window that draws it neither takes
 //! its updates over nor ends them as it closes.
 use gpui_test::{
     AppContext, Context, Entity, IntoElement, ParentElement, Render, TestAppContext,

@@ -7,8 +7,8 @@ use super::super::settings::short_time;
 use super::*;
 use crate::frontend::widgets::{ButtonExt, Tone};
 use crate::platform::file_picker::Pick;
-use argus_app::commands::HistoryUsageView;
-use argus_core::history::{HistoryDetail, RecordGroups, WriteFailure};
+use vigie_app::commands::HistoryUsageView;
+use vigie_core::history::{HistoryDetail, RecordGroups, WriteFailure};
 
 /// What keeps the records from their folder, as the notice and the card say it.
 fn not_saved_key(failure: WriteFailure) -> &'static str {
@@ -36,7 +36,7 @@ const MERGED: f64 = 0.13;
 /// Whether a group of readings is recorded.
 type Recorded = fn(&RecordGroups) -> bool;
 /// What can be left out, in the order shown: whether it is read through the
-/// privileged service when Argus runs with standard rights, and whether it
+/// privileged service when Vigie runs with standard rights, and whether it
 /// is recorded.
 const GROUPS: [(&str, bool, Recorded); 12] = [
     ("cpuExtra", false, |record| record.cpu_extra),
@@ -160,7 +160,7 @@ impl Desktop {
         cards.push(self.history_saved_card(usage, cx));
     }
 
-    /// Whether readings that need the privileged service are read: Argus runs
+    /// Whether readings that need the privileged service are read: Vigie runs
     /// as administrator, or the service runs and lets it in.
     fn history_service_ready(&self) -> bool {
         self.held.info.elevated

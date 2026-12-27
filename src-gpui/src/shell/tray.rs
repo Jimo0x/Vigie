@@ -14,7 +14,7 @@ pub(super) struct Update {
     pub badge: bool,
     pub generation: u64,
     pub closed: bool,
-    /// The icon is taken off the tray (`tray_visible` off) while Argus runs on.
+    /// The icon is taken off the tray (`tray_visible` off) while Vigie runs on.
     pub hidden: bool,
     /// What the icon shows (`tray_icon`).
     pub look: TrayIcon,
@@ -95,7 +95,7 @@ impl Worker {
             Mutex::new(State {
                 update: initial,
                 meter: Meter::default(),
-                standby: argus_core::standby::active().is_none(),
+                standby: vigie_core::standby::active().is_none(),
                 revision: 1,
                 runner_epoch: 1,
                 synced: false,
@@ -105,9 +105,9 @@ impl Worker {
         ));
         let worker = shared.clone();
         std::thread::Builder::new()
-            .name("argus-tray".into())
+            .name("vigie-tray".into())
             .spawn(move || {
-                argus_core::privilege::lower_current_thread_priority();
+                vigie_core::privilege::lower_current_thread_priority();
                 let mut applied = 0;
                 let mut seen_epoch = 0;
                 let mut last_step = Instant::now();
@@ -389,7 +389,7 @@ mod tests {
     }
 
     fn sample(cpu: u8, memory: u8) -> Sample {
-        let mut snapshot = argus_core::Snapshot::default();
+        let mut snapshot = vigie_core::Snapshot::default();
         snapshot.system.cpu = f32::from(cpu);
         snapshot.system.mem_used = u64::from(memory);
         snapshot.system.mem_total = 100;
@@ -679,7 +679,7 @@ mod tests {
         assert!(writes.recv_timeout(PATIENCE).unwrap().hidden);
         assert!(writes.recv_timeout(Duration::from_millis(150)).is_err());
         // Readings and notifications wake nothing while it is hidden.
-        worker.reading("Argus\nCPU 7%", sample(7, 30));
+        worker.reading("Vigie\nCPU 7%", sample(7, 30));
         worker.notify("update", "text");
         assert!(writes.recv_timeout(Duration::from_millis(120)).is_err());
         // Shown again: the latest reading, no notification from before.
@@ -688,7 +688,7 @@ mod tests {
         assert!(!shown.hidden);
         assert_eq!(
             (shown.title.as_str(), shown.load),
-            ("Argus\nCPU 7%", Some(7))
+            ("Vigie\nCPU 7%", Some(7))
         );
         assert!(shown.notification.is_none());
         worker.shutdown(Duration::from_secs(1));
@@ -701,7 +701,7 @@ mod tests {
         let mut refused = false;
         let worker = Worker::spawn(
             Update {
-                title: "Argus\nCPU 2% · Mem 45%".into(),
+                title: "Vigie\nCPU 2% · Mem 45%".into(),
                 look: TrayIcon::Logo,
                 ..Update::default()
             },
@@ -716,12 +716,12 @@ mod tests {
         // The initial write fails, so an unchanged reading retries.
         assert_eq!(
             writes.recv_timeout(PATIENCE).unwrap(),
-            "Argus\nCPU 2% · Mem 45%"
+            "Vigie\nCPU 2% · Mem 45%"
         );
-        worker.reading("Argus\nCPU 2% · Mem 45%", sample(2, 45));
+        worker.reading("Vigie\nCPU 2% · Mem 45%", sample(2, 45));
         assert_eq!(
             writes.recv_timeout(PATIENCE).unwrap(),
-            "Argus\nCPU 2% · Mem 45%"
+            "Vigie\nCPU 2% · Mem 45%"
         );
         // Once the worker has recorded that the shell took it, identical Logo
         // readings (even with varying CPU/memory) do not wake it.
@@ -731,15 +731,15 @@ mod tests {
             std::thread::sleep(Duration::from_millis(1));
         }
         for (cpu, mem) in [(2, 45), (5, 46), (12, 47)] {
-            worker.reading("Argus\nCPU 2% · Mem 45%", sample(cpu, mem));
+            worker.reading("Vigie\nCPU 2% · Mem 45%", sample(cpu, mem));
         }
-        worker.title("Argus\nCPU 2% · Mem 45%");
+        worker.title("Vigie\nCPU 2% · Mem 45%");
         assert!(writes.recv_timeout(Duration::from_millis(120)).is_err());
         // Changing the tooltip wakes it immediately.
-        worker.reading("Argus\nCPU 3% · Mem 45%", sample(3, 45));
+        worker.reading("Vigie\nCPU 3% · Mem 45%", sample(3, 45));
         assert_eq!(
             writes.recv_timeout(PATIENCE).unwrap(),
-            "Argus\nCPU 3% · Mem 45%"
+            "Vigie\nCPU 3% · Mem 45%"
         );
         worker.shutdown(Duration::from_secs(1));
     }

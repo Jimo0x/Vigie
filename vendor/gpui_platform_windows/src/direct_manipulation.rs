@@ -16,7 +16,7 @@ use windows::Win32::{
 use crate::frame_clock::FrameDemand;
 use crate::*;
 
-// Argus patch: the fingers lifting into inertia end the scroll stream.
+// Vigie patch: the fingers lifting into inertia end the scroll stream.
 #[path = "direct_manipulation_lift.rs"]
 mod lift;
 
@@ -259,7 +259,7 @@ impl DirectManipulationEventHandler {
         self.gesture_kind.set(GestureKind::None);
     }
 
-    /// Argus patch: ends a scroll's touch as its inertia begins; the
+    /// Vigie patch: ends a scroll's touch as its inertia begins; the
     /// inertia's deltas follow as `Moved`, and `end_gesture` ends it again.
     fn lift(&self) {
         if self.gesture_kind.get() == GestureKind::Scroll {
@@ -308,7 +308,7 @@ impl IDirectManipulationViewportEventHandler_Impl for DirectManipulationEventHan
             self.end_gesture();
         }
 
-        // Argus patch: the fingers lifted and the content coasts on.
+        // Vigie patch: the fingers lifted and the content coasts on.
         if lift::lifts_into_inertia(previous, current) {
             self.lift();
         }

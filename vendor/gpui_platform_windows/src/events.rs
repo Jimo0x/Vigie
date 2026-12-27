@@ -31,7 +31,7 @@ pub(crate) const WM_GPUI_KEYBOARD_LAYOUT_CHANGED: u32 = WM_GPUI_FORCE_UPDATE_WIN
 pub(crate) const WM_GPUI_GPU_DEVICE_LOST: u32 = WM_GPUI_KEYBOARD_LAYOUT_CHANGED + 1;
 pub(crate) const WM_GPUI_DISPLAYS_CHANGED: u32 = WM_GPUI_GPU_DEVICE_LOST + 1;
 pub(crate) const WM_GPUI_PRESENTABILITY_CHANGED: u32 = WM_GPUI_DISPLAYS_CHANGED + 1;
-// Argus patch: idle device trimming, visibility and deferred power broadcasts.
+// Vigie patch: idle device trimming, visibility and deferred power broadcasts.
 pub(crate) const WM_GPUI_TRIM_IDLE_DEVICE: u32 = WM_GPUI_PRESENTABILITY_CHANGED + 1;
 pub(crate) const WM_GPUI_VISIBILITY_CHANGED: u32 = WM_GPUI_TRIM_IDLE_DEVICE + 1;
 pub(crate) const WM_GPUI_POWER_BROADCAST: u32 = WM_GPUI_VISIBILITY_CHANGED + 1;
@@ -108,7 +108,7 @@ impl WindowsWindowInner {
         wparam: WPARAM,
         lparam: LPARAM,
     ) -> LRESULT {
-        // Argus patch: an application that drives its windows with synthetic
+        // Vigie patch: an application that drives its windows with synthetic
         // input leaves the system's pointer out (`windows_system_pointer_ignored`).
         if gpui::windows_system_pointer_ignored()
             && let Some(result) = ignored_pointer_result(msg)
@@ -488,7 +488,7 @@ impl WindowsWindowInner {
                 .hovered_status_change
                 .set(Some(callback));
         }
-        // Argus patch: nothing stays hovered once the pointer left (`pointer_leave.rs`).
+        // Vigie patch: nothing stays hovered once the pointer left (`pointer_leave.rs`).
         self.dispatch_pointer_left();
 
         Some(0)
@@ -668,7 +668,7 @@ impl WindowsWindowInner {
         unsafe { ScreenToClient(handle, &mut cursor_point).ok().log_err() };
         let input = PlatformInput::Scroll(ScrollEvent {
             position: logical_point(cursor_point.x as f32, cursor_point.y as f32, scale_factor),
-            // Argus patch: lines, or pages under "one screen at a time".
+            // Vigie patch: lines, or pages under "one screen at a time".
             delta: wheel_pages::wheel_delta(notches, wheel_scroll_amount, modifiers.shift),
             modifiers,
             touch_phase: TouchPhase::Moved,
@@ -1256,7 +1256,7 @@ impl WindowsWindowInner {
         {
             let handled = match (wparam.0 as u32, last_pressed) {
                 (HTMINBUTTON, HTMINBUTTON) if self.is_minimizable => {
-                    // Argus patch: minimize as the system caption button does, through
+                    // Vigie patch: minimize as the system caption button does, through
                     // SC_MINIMIZE, so a window subclass can animate it.
                     unsafe {
                         PostMessageW(
@@ -1522,7 +1522,7 @@ impl WindowsWindowInner {
             if last.is_none_or(|at| at.elapsed() >= std::time::Duration::from_secs(60)) {
                 *last = Some(std::time::Instant::now());
                 log::warn!(
-                    target: "argus::graphics",
+                    target: "vigie::graphics",
                     "DirectX window recovery deferred; renderer currently borrowed"
                 );
             }

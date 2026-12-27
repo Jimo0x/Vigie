@@ -1,4 +1,4 @@
-//! Argus patch: hardware graphics adapter enumeration and preferred-adapter
+//! Vigie patch: hardware graphics adapter enumeration and preferred-adapter
 //! selection for Direct3D 11.
 use std::collections::HashSet;
 
@@ -191,7 +191,7 @@ pub(super) fn select_adapter(
         gpui::WindowsGraphicsRequest::Software => {
             get_adapter(dxgi_factory, debug_layer_available, true, excluded).or_else(|_| {
                 log::warn!(
-                    target: "argus::graphics",
+                    target: "vigie::graphics",
                     "DirectX software adapter unavailable; using the hardware adapters",
                 );
                 get_adapter(dxgi_factory, debug_layer_available, false, excluded)
@@ -226,7 +226,7 @@ pub(super) fn select_adapter(
                 }
             }
             log::warn!(
-                target: "argus::graphics",
+                target: "vigie::graphics",
                 "DirectX preferred adapter unavailable; vendor_id=0x{:04X}; device_id=0x{:04X}; using the hardware adapters",
                 preferred.vendor_id,
                 preferred.device_id,
@@ -242,15 +242,15 @@ pub(super) fn select_adapter(
 pub fn log_renderer_change(request: gpui::WindowsGraphicsRequest) {
     match request {
         gpui::WindowsGraphicsRequest::Auto => log::info!(
-            target: "argus::graphics",
+            target: "vigie::graphics",
             "DirectX renderer change started; software=false; mode=auto",
         ),
         gpui::WindowsGraphicsRequest::Software => log::info!(
-            target: "argus::graphics",
+            target: "vigie::graphics",
             "DirectX renderer change started; software=true; mode=software",
         ),
         gpui::WindowsGraphicsRequest::Adapter(target) => log::info!(
-            target: "argus::graphics",
+            target: "vigie::graphics",
             "DirectX renderer change started; software=false; mode=adapter; vendor_id=0x{:04X}; device_id=0x{:04X}",
             target.vendor_id,
             target.device_id,

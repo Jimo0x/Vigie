@@ -31,7 +31,7 @@ pub enum WheelCurve {
     #[default]
     Spring,
     /// No glide: the offset lands on the target in the next frame, as a
-    /// wheel without smooth scrolling scrolls. Argus takes it for reduced
+    /// wheel without smooth scrolling scrolls. Vigie takes it for reduced
     /// motion. The target is still extended by notches that come before
     /// that frame, and lands on device pixels and exact edges as a glide's
     /// last step does.
@@ -443,5 +443,5 @@ pub(super) fn advance(
     });
 }
 
-// The curves are tested from Argus (`src-gpui/tests/wheel_glide.rs`): GPUI's own
+// The curves are tested from Vigie (`src-gpui/tests/wheel_glide.rs`): GPUI's own
 // tests need its development dependencies, which this workspace leaves out.

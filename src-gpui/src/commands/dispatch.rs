@@ -78,7 +78,7 @@ impl OnMain {
             OnMain::Done(reply) => reply,
             OnMain::Saving { reply, unsaved, .. } => {
                 host.settings().save(&unsaved).map_err(|error| {
-                    HostActionError::Message(argus_core::os_message::io_error(&error))
+                    HostActionError::Message(vigie_core::os_message::io_error(&error))
                 })?;
                 reply
             }
@@ -156,10 +156,10 @@ pub fn execute(host: &Host, command: AppCommand) -> Result<AppReply, HostActionE
             Ok(AppReply::Signature(commands::check_signature(app, &path)))
         }
         AppCommand::InspectProcess(request) => Ok(AppReply::Inspection(
-            argus_service::inspector::query(request),
+            vigie_service::inspector::query(request),
         )),
         AppCommand::SmuTableSample => Ok(AppReply::SmuTableSample(Box::new(
-            argus_service::smu_table_sample(),
+            vigie_service::smu_table_sample(),
         ))),
         AppCommand::DiskDetails { index } => Ok(AppReply::DiskDetails(Box::new(
             commands::disk_details(index),
@@ -398,14 +398,6 @@ pub fn execute(host: &Host, command: AppCommand) -> Result<AppReply, HostActionE
         }
         AppCommand::OpenLatestRelease => {
             commands::open_latest_release()?;
-            Ok(AppReply::Unit)
-        }
-        AppCommand::OpenCommunity => {
-            commands::open_community()?;
-            Ok(AppReply::Unit)
-        }
-        AppCommand::OpenChannel => {
-            commands::open_channel()?;
             Ok(AppReply::Unit)
         }
         AppCommand::OpenLogDir => {

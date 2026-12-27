@@ -1,14 +1,14 @@
 //! Configuration export and import: saving non-local settings and interface
 //! preferences to a portable `.json` file, and replacing the current
-//! configuration after validation and confirmation before restarting Argus.
+//! configuration after validation and confirmation before restarting Vigie.
 use super::super::section_rail::SectionCard;
 use super::*;
 use crate::app_command::{AppCommand, RequestMeta};
 use crate::frontend::file_picker::file_name_part;
 use crate::frontend::widgets::ButtonExt;
 use crate::platform::file_picker::Pick;
-use argus_app::settings::transfer::{self, ImportedConfig};
 use time::OffsetDateTime;
+use vigie_app::settings::transfer::{self, ImportedConfig};
 
 fn suggested_export_name(stem: &str, now: OffsetDateTime) -> String {
     let stem = file_name_part(stem);
@@ -251,7 +251,7 @@ fn exported_at(imported: &ImportedConfig) -> String {
 #[cfg(test)]
 mod tests {
     use super::{exported_at, suggested_export_name};
-    use argus_core::i18n::{Locale, text_in};
+    use vigie_core::i18n::{Locale, text_in};
 
     #[test]
     fn suggested_filenames_keep_local_time_and_avoid_reserved_path_characters() {
@@ -278,13 +278,13 @@ mod tests {
         crate::catalog::register();
         let time = |stamp: &str| {
             let file = serde_json::json!({
-                "argusConfig": 1,
+                "vigieConfig": 1,
                 "appVersion": "0.9.1",
                 "exportedAt": stamp,
                 "settings": {},
                 "preferences": {},
             });
-            let imported = argus_app::settings::transfer::parse(file.to_string().as_bytes());
+            let imported = vigie_app::settings::transfer::parse(file.to_string().as_bytes());
             exported_at(&imported.unwrap())
         };
         let missing = crate::frontend::theme::label("format.missing");
@@ -304,10 +304,10 @@ mod fuzz {
     #[test]
     fn fuzz_import_dialog_time() {
         let file = |stamp: &str| {
-            serde_json::json!({"argusConfig": 1, "appVersion": "0.9.1", "exportedAt": stamp, "settings": {}, "preferences": {}})
+            serde_json::json!({"vigieConfig": 1, "appVersion": "0.9.1", "exportedAt": stamp, "settings": {}, "preferences": {}})
                 .to_string()
         };
-        argus_fuzz::Fuzz::new(
+        vigie_fuzz::Fuzz::new(
             "host-import-time",
             [
                 "2026-12-10T12:00:00+08:00",
@@ -326,7 +326,7 @@ mod fuzz {
         .longest(40)
         .run(|input| {
             let bytes = file(&String::from_utf8_lossy(input));
-            let imported = argus_app::settings::transfer::parse(bytes.as_bytes()).unwrap();
+            let imported = vigie_app::settings::transfer::parse(bytes.as_bytes()).unwrap();
             std::hint::black_box(super::exported_at(&imported));
         });
     }

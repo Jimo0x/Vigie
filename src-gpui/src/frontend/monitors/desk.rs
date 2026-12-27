@@ -20,7 +20,7 @@ pub(in crate::frontend) use blocks::{
 };
 pub(in crate::frontend) use matrix::widths as matrix_widths;
 
-pub(in crate::frontend) use argus_view_logic::monitor_projection::{
+pub(in crate::frontend) use vigie_view_logic::monitor_projection::{
     CURVE_SAMPLES, Curve, groups, panel_width, pieces,
 };
 
@@ -184,7 +184,7 @@ fn text_width(
     }
     let font_px = theme::font(size);
     let key = super::super::charts::hash_of((
-        argus_core::i18n::shown_tag(),
+        vigie_core::i18n::shown_tag(),
         f32::from(font_px).to_bits(),
         window.scale_factor().to_bits(),
         display,

@@ -394,7 +394,7 @@ pub(crate) fn remaining_refresh_sleep(interval: Duration, elapsed: Duration) -> 
 
 pub(crate) fn note_compositor_clock_retired(timeout_ms: u32, diagnostics: bool) {
     log::info!(
-        target: "argus::graphics",
+        target: "vigie::graphics",
         "Compositor clock timed out; switching frame clock to DwmFlush; timeout_ms={}; timeouts={}",
         timeout_ms,
         RETIRE_AFTER_TIMEOUTS,
@@ -410,21 +410,21 @@ pub(crate) fn note_compositor_clock_retired(timeout_ms: u32, diagnostics: bool) 
 /// hidden and get no frames (`frames_reach_compositor` in the renderer).
 pub(crate) fn note_compositor(running: bool) {
     if running {
-        log::info!(target: "argus::graphics", "Desktop compositor is running again");
+        log::info!(target: "vigie::graphics", "Desktop compositor is running again");
     } else {
-        log::warn!(target: "argus::graphics", "Desktop compositor is not running; windows shown through it pause drawing");
+        log::warn!(target: "vigie::graphics", "Desktop compositor is not running; windows shown through it pause drawing");
     }
 }
 
 /// Debug builds of isolated test instances (`--test`) only: with
-/// `ARGUS_GPUI_TEST_STALL_COMPOSITOR_CLOCK=1`, simulates a compositor clock
-/// that stalls until its timeout on every wait (Argus issue 269).
+/// `VIGIE_GPUI_TEST_STALL_COMPOSITOR_CLOCK=1`, simulates a compositor clock
+/// that stalls until its timeout on every wait (Vigie issue 269).
 pub(crate) fn stalled_compositor_clock_injected() -> bool {
     #[cfg(debug_assertions)]
     {
         static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
         *ENABLED.get_or_init(|| {
-            std::env::var_os("ARGUS_GPUI_TEST_STALL_COMPOSITOR_CLOCK").is_some()
+            std::env::var_os("VIGIE_GPUI_TEST_STALL_COMPOSITOR_CLOCK").is_some()
                 && std::env::args().any(|arg| arg == "--test")
         })
     }

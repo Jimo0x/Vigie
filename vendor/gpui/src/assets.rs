@@ -2,8 +2,8 @@ use crate::{DevicePixels, Pixels, Result, SharedString, Size, size};
 use smallvec::SmallVec;
 
 use image::{Delay, Frame};
-#[path = "assets/argus_coverage.rs"]
-mod argus_coverage;
+#[path = "assets/vigie_coverage.rs"]
+mod vigie_coverage;
 use std::{
     borrow::Cow,
     fmt,
@@ -49,7 +49,7 @@ pub struct RenderImage {
     pub(crate) scale_factor: f32,
     data: SmallVec<[Frame; 1]>,
     #[cfg(target_os = "windows")]
-    coverage: Option<Box<argus_coverage::CoverageImage>>,
+    coverage: Option<Box<vigie_coverage::CoverageImage>>,
 }
 
 impl PartialEq for RenderImage {

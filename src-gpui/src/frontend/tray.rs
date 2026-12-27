@@ -2,7 +2,7 @@
 //! tray icon, the quick panel a right click opens, and the taskbar monitor's
 //! panel a right click on the monitor opens (`monitor`). All use one window,
 //! made ahead of time (when the pointer first reaches the tray icon, when
-//! the main window goes to the tray, or when Argus starts there) and kept
+//! the main window goes to the tray, or when Vigie starts there) and kept
 //! hidden between uses: making a window costs far more than showing one
 //! (a new renderer, swap chain and glyph atlas; in development builds the
 //! shaders are compiled too), and a right click must answer at once. They
@@ -933,10 +933,10 @@ impl Flyout {
         ];
         let size = theme::font(12.);
         thread_local! {
-            static CARD_NAME_WIDTH: Cell<Option<(argus_core::i18n::Revision, u32, Pixels)>> =
+            static CARD_NAME_WIDTH: Cell<Option<(vigie_core::i18n::Revision, u32, Pixels)>> =
                 const { Cell::new(None) };
         }
-        let key = (argus_core::i18n::revision(), f32::from(size).to_bits());
+        let key = (vigie_core::i18n::revision(), f32::from(size).to_bits());
         let name_width = CARD_NAME_WIDTH.with(|slot| match slot.get() {
             Some((language, bits, width)) if language == key.0 && bits == key.1 => width,
             _ => {
@@ -1022,7 +1022,7 @@ impl Flyout {
                     .gap(px(8.))
                     .mb(px(12.))
                     .child(widgets::logo(16.))
-                    .child(div().font_weight(FontWeight::SEMIBOLD).child("Argus"))
+                    .child(div().font_weight(FontWeight::SEMIBOLD).child("Vigie"))
                     .when_some(r.update.clone(), |d, version| {
                         d.child(
                             div()
@@ -1259,7 +1259,7 @@ impl Flyout {
                         div()
                             .text_size(theme::font(14.))
                             .font_weight(FontWeight::SEMIBOLD)
-                            .child("Argus"),
+                            .child("Vigie"),
                     )
                     .child(
                         div()
@@ -1557,7 +1557,7 @@ impl Desktop {
     pub(in crate::frontend) fn tray_test_state(&self, cx: &App) -> Value {
         let sampling_shown = self.host.get_window("main").is_some_and(|window| {
             window.hwnd().is_ok_and(|hwnd| {
-                crate::shell::sampling_state(hwnd) == argus_app::sampler::WindowState::Shown
+                crate::shell::sampling_state(hwnd) == vigie_app::sampler::WindowState::Shown
             })
         });
         let Some(open) = &self.tray.open else {
@@ -1636,10 +1636,10 @@ impl Desktop {
         let bits = self.prefs.get::<String>("netUnit", "bytes".into()) == "bits";
         let mem_total = (sys.mem_total as f64).max(1.);
         let mem_used = sys.mem_used as f64;
-        let npu = argus_view_logic::monitor_projection::busiest_npu(hw);
+        let npu = vigie_view_logic::monitor_projection::busiest_npu(hw);
         let gpu =
             hw.gpus.iter().fold(
-                None::<&argus_core::hardware::GpuStats>,
+                None::<&vigie_core::hardware::GpuStats>,
                 |busiest, g| match busiest {
                     Some(b) if g.util <= b.util => Some(b),
                     _ => Some(g),
@@ -1747,7 +1747,7 @@ impl Desktop {
                 device: npu.map(|n| format!("npu:{}", n.id)).unwrap_or_default(),
             },
         ];
-        let mut top: [Option<&argus_core::ProcessRow>; 3] = [None; 3];
+        let mut top: [Option<&vigie_core::ProcessRow>; 3] = [None; 3];
         for p in snapshot.processes.iter().filter(|p| p.pid > 0) {
             for slot in 0..top.len() {
                 if top[slot].is_none_or(|cur| p.cpu.total_cmp(&cur.cpu).is_gt()) {
@@ -1836,7 +1836,7 @@ impl Desktop {
             inactive_frame_interval: None,
             ..Default::default()
         };
-        // Made while Argus starts to the tray, the flyout may be the first
+        // Made while Vigie starts to the tray, the flyout may be the first
         // window to create a swap chain and, once shown, to present.
         let creating = crate::graphics_startup::hold();
         let opened = gpui_kit::open_window(options, cx, move |window, cx| {
@@ -1868,9 +1868,9 @@ impl Desktop {
         let (flyout_window, flyout) = match opened {
             Ok(opened) => opened,
             Err(error) => {
-                argus_core::diagnostics::warn(
+                vigie_core::diagnostics::warn(
                     "tray flyout creation",
-                    argus_core::diagnostics::error_chain(error.as_ref()),
+                    vigie_core::diagnostics::error_chain(error.as_ref()),
                 );
                 return;
             }
@@ -1902,7 +1902,7 @@ impl Desktop {
 
     /// The shell asks for the flyout window ahead of use: now when a flyout
     /// may be asked for in a moment, otherwise a little later, when the
-    /// window has gone to the tray or Argus has just started there.
+    /// window has gone to the tray or Vigie has just started there.
     pub(in crate::frontend) fn schedule_tray_warm(
         &mut self,
         soon: bool,
@@ -1929,7 +1929,7 @@ impl Desktop {
         .detach();
     }
 
-    /// Gives the flyout window back, unless a flyout shows: Argus has been
+    /// Gives the flyout window back, unless a flyout shows: Vigie has been
     /// hidden long enough to return its memory (`memory.releaseHidden`).
     pub(in crate::frontend) fn release_tray(
         &mut self,

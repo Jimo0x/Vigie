@@ -1,5 +1,5 @@
-mod argus_text;
-pub use argus_text::*;
+mod vigie_text;
+pub use vigie_text::*;
 
 use crate::{
     ActiveTooltip, AnyView, App, Bounds, DispatchPhase, Element, ElementId, GlobalElementId,
@@ -212,7 +212,7 @@ impl Element for Text {
         window: &mut Window,
         _cx: &mut App,
     ) -> Self::PrepaintState {
-        // Argus patch: not `SharedString`'s prepaint, which reports the text
+        // Vigie patch: not `SharedString`'s prepaint, which reports the text
         // (`Window::report_a11y_text`): with an id, this element is the
         // text's node, and without one it is inaccessible on purpose.
         request_layout.prepaint(bounds, self.text.as_ref(), window)
@@ -275,7 +275,7 @@ impl Element for &'static str {
         _cx: &mut App,
     ) {
         text_layout.prepaint(bounds, self, window);
-        // Argus patch: plain strings have no id to report themselves with.
+        // Vigie patch: plain strings have no id to report themselves with.
         window.report_a11y_text(self, bounds);
     }
 
@@ -343,7 +343,7 @@ impl Element for SharedString {
         _cx: &mut App,
     ) {
         text_layout.prepaint(bounds, self.as_ref(), window);
-        // Argus patch: plain strings have no id to report themselves with.
+        // Vigie patch: plain strings have no id to report themselves with.
         window.report_a11y_text(self, bounds);
     }
 
@@ -563,7 +563,7 @@ impl Element for StyledText {
         _cx: &mut App,
     ) {
         self.layout.prepaint(bounds, &self.text, window);
-        // Argus patch: styled text has no id to report itself with.
+        // Vigie patch: styled text has no id to report itself with.
         window.report_a11y_text(&self.text, bounds);
     }
 
@@ -602,10 +602,10 @@ pub(super) struct TextLayoutInner {
     /// How far the first line's baseline lies below the top.
     pub(super) baseline: Option<Pixels>,
     pub(super) bounds: Option<Bounds<Pixels>>,
-    /// Argus patch: the alignment the lines are painted with, as prepaint
+    /// Vigie patch: the alignment the lines are painted with, as prepaint
     /// found it (`row_offset`).
     pub(super) align: crate::TextAlign,
-    /// Argus patch: whether this frame took the measurement over
+    /// Vigie patch: whether this frame took the measurement over
     /// (`TextLayout::keep_reused_lines`).
     pub(super) reused: bool,
 }
@@ -765,7 +765,7 @@ impl TextMeasure {
                 if shaped.is_some_and(|width| width <= truncate_width) {
                     (text.clone(), Cow::Borrowed(runs.as_slice()))
                 } else {
-                    argus_text::truncate_shaped_line(
+                    vigie_text::truncate_shaped_line(
                         line_wrapper(),
                         text.clone(),
                         shaped,
@@ -804,7 +804,7 @@ impl TextMeasure {
             size.width = size.width.max(line_size.width).ceil();
         }
         let baseline =
-            argus_text::first_baseline(&lines, line_height, &text_style.font(), font_size, window);
+            vigie_text::first_baseline(&lines, line_height, &text_style.font(), font_size, window);
         if final_layout || element_state.0.borrow().is_none() {
             element_state.0.borrow_mut().replace(TextLayoutInner {
                 lines,
@@ -900,7 +900,7 @@ impl TextLayout {
             element_state.bounds = Some(bounds);
             element_state.align = crate::painted_align(&window.text_align());
         }
-        // Argus patch: see `keep_reused_lines` and `audit`.
+        // Vigie patch: see `keep_reused_lines` and `audit`.
         self.keep_reused_lines(window);
         self.audit(text, window);
     }
@@ -992,7 +992,7 @@ impl TextLayout {
                 line_start_ix += line.len() + 1;
             } else {
                 let mut position_within_line = position - line_origin;
-                // Argus patch: each row is painted where its alignment puts it.
+                // Vigie patch: each row is painted where its alignment puts it.
                 let row = (position_within_line.y / line_height).max(0.) as usize;
                 position_within_line.x -=
                     crate::row_offset(&line.layout, row, bounds.size.width, element_state.align);
@@ -1031,7 +1031,7 @@ impl TextLayout {
             } else {
                 let ix_within_line = index - line_start_ix;
                 let mut position = line.position_for_index(ix_within_line, line_height)?;
-                // Argus patch: see `index_for_position`.
+                // Vigie patch: see `index_for_position`.
                 let row = (position.y / line_height).round() as usize;
                 position.x +=
                     crate::row_offset(&line.layout, row, bounds.size.width, element_state.align);
@@ -1110,7 +1110,7 @@ impl TextLayout {
 
         for wrapped in self.0.borrow().as_ref().unwrap().lines.iter() {
             let mut seen = 0;
-            // Argus patch: each row from its first character, not its
+            // Vigie patch: each row from its first character, not its
             // boundary glyph (`row_start_indices`).
             for index in wrapped.layout.row_start_indices() {
                 let index = index.max(seen);

@@ -1,7 +1,7 @@
 use super::*;
-use argus_core::monitors::TaskbarStyle;
-use argus_view_logic::taskbar_layout::Cell;
 use std::sync::MutexGuard;
+use vigie_core::monitors::TaskbarStyle;
+use vigie_view_logic::taskbar_layout::Cell;
 
 thread_local! {
     static RESIZES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
@@ -103,7 +103,7 @@ impl Fixture {
     }
 
     fn new(vertical: bool) -> Self {
-        let root = w!("ArgusTestClassicTaskbar");
+        let root = w!("VigieTestClassicTaskbar");
         let strip = w!("WorkerW");
         let buttons = w!("MSTaskListWClass");
         for class in [root, strip] {
@@ -204,7 +204,7 @@ impl Fixture {
             self.host,
             &state,
             Instant::now(),
-            argus_core::i18n::shown_tag(),
+            vigie_core::i18n::shown_tag(),
         );
     }
 
@@ -884,7 +884,7 @@ fn classic_bar_turned_off_and_on_beside_another_program_comes_back_where_it_was(
         set: None,
     };
     assert!(other.own > 2 * bar.gap());
-    // The other program there first, as when Argus starts after it.
+    // The other program there first, as when Vigie starts after it.
     other.check(&bar);
     let alone = bar.span();
     assert_eq!(alone, (natural.0, natural.1 - other.own));

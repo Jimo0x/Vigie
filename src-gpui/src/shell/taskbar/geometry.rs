@@ -273,7 +273,7 @@ pub(super) fn note_tray_edge(window: i32, uia: i32, end: i32) {
         last: None,
     });
     if LOG.lock().unwrap().admit(window, uia, Instant::now()) {
-        log::info!(target: "argus_taskbar", "taskbar tray edge: window={}; uia={}",
+        log::info!(target: "vigie_taskbar", "taskbar tray edge: window={}; uia={}",
             end - window, end - uia);
     }
 }

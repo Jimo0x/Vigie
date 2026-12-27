@@ -5,13 +5,13 @@ use super::series::{DAY, HOUR, MINUTE, Points, SECOND, min_span};
 use super::transition::{Crossfade, OverlayFade, Reveal, ease_in_out, fade_in};
 use crate::frontend::held::{GivenPoints, Heard};
 use crate::frontend::theme::ease_out as ease;
-use argus_core::history::{HistoryFrame, HistoryTable};
-use argus_core::watch::WatchView;
 use gpui_kit::gpui::{Bounds, Pixels, Point};
 use serde_json::{Value, json};
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
+use vigie_core::history::{HistoryFrame, HistoryTable};
+use vigie_core::watch::WatchView;
 
 /// Direct input (wheel, keys) and layout changes (ranges, lanes) ease over these.
 pub(super) const FAST: Duration = Duration::from_millis(167);
@@ -479,9 +479,9 @@ pub(in crate::frontend) struct HistoryState {
     /// Restored from the preferences once.
     pub(super) restored: bool,
     /// Theme and language the readings' names and colours were made for.
-    pub(super) catalogue_key: (bool, argus_core::i18n::Revision),
+    pub(super) catalogue_key: (bool, vigie_core::i18n::Revision),
     /// The sampler shares each adapter's immutable info across snapshots.
-    pub(super) catalogue_gpus: Vec<std::sync::Arc<argus_core::hardware::GpuInfo>>,
+    pub(super) catalogue_gpus: Vec<std::sync::Arc<vigie_core::hardware::GpuInfo>>,
     pub(super) catalogue_npus: Vec<String>,
     /// When each query was last sent, and what the table's answer is for.
     pub(super) channels_asked: Option<Instant>,
@@ -615,9 +615,9 @@ pub(super) struct Told {
 }
 
 impl Told {
-    pub(super) fn add(&mut self, process: &argus_core::ProcessRow) {
-        use argus_core::signatures::State;
-        use argus_view_logic::name_marks;
+    pub(super) fn add(&mut self, process: &vigie_core::ProcessRow) {
+        use vigie_core::signatures::State;
+        use vigie_view_logic::name_marks;
         let any = |told: &mut Option<bool>, now: bool| *told = Some(*told == Some(true) || now);
         if process.facts.architecture.is_some() {
             any(&mut self.x86, name_marks::x86(process));
@@ -785,8 +785,8 @@ impl HistoryState {
         }
     }
 
-    pub(in crate::frontend) fn retained(&self) -> [argus_core::diagnostics::memory::Estimate; 2] {
-        use argus_core::diagnostics::memory::Estimate;
+    pub(in crate::frontend) fn retained(&self) -> [vigie_core::diagnostics::memory::Estimate; 2] {
+        use vigie_core::diagnostics::memory::Estimate;
         let mut series = Estimate::default();
         for p in self
             .points
@@ -959,7 +959,7 @@ impl Default for HistoryState {
             last_glide_at: None,
             range_name: None,
             restored: false,
-            catalogue_key: (false, argus_core::i18n::Revision::default()),
+            catalogue_key: (false, vigie_core::i18n::Revision::default()),
             catalogue_gpus: Vec::new(),
             catalogue_npus: Vec::new(),
             channels_asked: None,
@@ -1985,8 +1985,8 @@ mod tests {
 
     #[test]
     fn instances_tell_what_was_read_of_any_of_them() {
-        use argus_core::signatures::{Signature, State};
-        let with = |state: Option<State>| argus_core::ProcessRow {
+        use vigie_core::signatures::{Signature, State};
+        let with = |state: Option<State>| vigie_core::ProcessRow {
             signature: state.map(|state| std::sync::Arc::new(Signature::unnamed(state))),
             ..Default::default()
         };

@@ -28,8 +28,8 @@ use thiserror::Error;
 
 use super::{Stateful, StatefulInteractiveElement};
 
-#[path = "img/argus_cached_image.rs"]
-mod argus_cached_image;
+#[path = "img/vigie_cached_image.rs"]
+mod vigie_cached_image;
 
 /// The delay before showing the loading state.
 pub const LOADING_DELAY: Duration = Duration::from_millis(200);

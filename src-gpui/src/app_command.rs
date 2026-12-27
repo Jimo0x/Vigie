@@ -17,20 +17,20 @@ use crate::settings::{
 };
 use crate::tasks::{TaskError, TaskOptions};
 use crate::updater::{InstallError, UpdateStatus};
-use argus_app::preferences::Preferences;
-use argus_app::settings::transfer::{ImportedConfig, TransferError, TransferOp};
-use argus_core::actions::{ActionError, IoPriority, MemoryPriority, Priority, TreeKillReport};
-use argus_core::app_windows::WindowAction;
-use argus_core::connections::Connection;
-use argus_core::details::ProcessDetails;
-use argus_core::filelock::LockReport;
-use argus_core::hardware::disk_details::DiskDetails;
-use argus_core::history;
-use argus_core::rules::{ProcessRule, RuleStats};
-use argus_core::services::{ServiceAction, ServiceInfo, StartType};
-use argus_core::startup::StartupItem;
-use argus_core::watch::{WatchAction, WatchView};
-use argus_service::ServiceStatus;
+use vigie_app::preferences::Preferences;
+use vigie_app::settings::transfer::{ImportedConfig, TransferError, TransferOp};
+use vigie_core::actions::{ActionError, IoPriority, MemoryPriority, Priority, TreeKillReport};
+use vigie_core::app_windows::WindowAction;
+use vigie_core::connections::Connection;
+use vigie_core::details::ProcessDetails;
+use vigie_core::filelock::LockReport;
+use vigie_core::hardware::disk_details::DiskDetails;
+use vigie_core::history;
+use vigie_core::rules::{ProcessRule, RuleStats};
+use vigie_core::services::{ServiceAction, ServiceInfo, StartType};
+use vigie_core::startup::StartupItem;
+use vigie_core::watch::{WatchAction, WatchView};
+use vigie_service::ServiceStatus;
 
 pub use core_request::{CoreEdit, CoreReply, CoreRequest};
 
@@ -121,9 +121,9 @@ impl From<crate::help::Guided> for HostActionError {
     }
 }
 
-impl From<argus_app::commands::AppActionError> for HostActionError {
-    fn from(error: argus_app::commands::AppActionError) -> Self {
-        use argus_app::commands::AppActionError;
+impl From<vigie_app::commands::AppActionError> for HostActionError {
+    fn from(error: vigie_app::commands::AppActionError) -> Self {
+        use vigie_app::commands::AppActionError;
         match error {
             AppActionError::Action(error) => Self::Action(error),
             AppActionError::ServiceOutdated => Self::ServiceOutdated,
@@ -181,7 +181,7 @@ impl HostActionError {
             Self::Hotkey(HotkeyError::SaveFailed) => "saveFailed",
             Self::Transfer { error, .. } => match error {
                 TransferError::TooLarge => "tooLarge",
-                TransferError::NotArgusConfig => "notArgusConfig",
+                TransferError::NotVigieConfig => "notVigieConfig",
                 TransferError::NewerVersion { .. } => "newerVersion",
                 TransferError::Corrupt => "corrupt",
                 TransferError::Io { .. } => "io",
@@ -352,7 +352,7 @@ impl RequestMeta {
     pub fn startup(id: &str, name: Option<String>) -> Self {
         Self {
             target_name: name,
-            scheduled_task: argus_core::startup::is_task_id(id),
+            scheduled_task: vigie_core::startup::is_task_id(id),
             ..Default::default()
         }
     }
@@ -437,7 +437,7 @@ impl BatchOperation {
         on: Option<bool>,
         force: bool,
     ) -> Result<Self, HostActionError> {
-        let invalid = || HostActionError::Message(argus_core::tr!("app.invalidRequest"));
+        let invalid = || HostActionError::Message(vigie_core::tr!("app.invalidRequest"));
         match command {
             "kill_process" => Ok(Self::KillProcess { force }),
             "kill_process_tree" => Ok(Self::KillProcessTree),
@@ -527,7 +527,7 @@ impl BatchReply {
             value: Value,
         }
         let wire: WireBatch = serde_json::from_value(value)
-            .map_err(|_| HostActionError::Message(argus_core::tr!("app.invalidRequest")))?;
+            .map_err(|_| HostActionError::Message(vigie_core::tr!("app.invalidRequest")))?;
         let mut results = Vec::with_capacity(wire.results.len());
         for item in wire.results {
             let pid = item.payload.get("pid").and_then(Value::as_u64).unwrap_or(0) as u32;
@@ -535,12 +535,12 @@ impl BatchReply {
                 if wire.command == "kill_process_tree" {
                     let report: TreeKillReport =
                         serde_json::from_value(item.value).map_err(|_| {
-                            HostActionError::Message(argus_core::tr!("app.invalidRequest"))
+                            HostActionError::Message(vigie_core::tr!("app.invalidRequest"))
                         })?;
                     Ok(BatchItemValue::TreeKill(report))
                 } else if wire.command == "set_priority" {
                     let priority: Priority = serde_json::from_value(item.value).map_err(|_| {
-                        HostActionError::Message(argus_core::tr!("app.invalidRequest"))
+                        HostActionError::Message(vigie_core::tr!("app.invalidRequest"))
                     })?;
                     Ok(BatchItemValue::Priority(priority))
                 } else {
@@ -580,7 +580,7 @@ pub enum AppCommand {
     TaskManagerStatus,
     OpenNativeTaskManager,
     ManageTaskManager {
-        action: argus_service::taskmgr::ManageTaskmgrAction,
+        action: vigie_service::taskmgr::ManageTaskmgrAction,
     },
     SetInterval {
         ms: u64,
@@ -596,7 +596,7 @@ pub enum AppCommand {
     CheckSignature {
         path: String,
     },
-    InspectProcess(argus_core::inspector::Request),
+    InspectProcess(vigie_core::inspector::Request),
     DiskDetails {
         index: u32,
     },
@@ -631,7 +631,7 @@ pub enum AppCommand {
     GetSettings,
     PrivilegedServiceStatus,
     ManagePrivilegedService {
-        action: argus_service::ManageServiceAction,
+        action: vigie_service::ManageServiceAction,
     },
     SetLanguage {
         language: Language,
@@ -785,8 +785,6 @@ pub enum AppCommand {
         help: crate::help::Help,
     },
     OpenLatestRelease,
-    OpenCommunity,
-    OpenChannel,
     OpenLogDir,
     PortableCleanup {
         delete_data: bool,
@@ -929,18 +927,18 @@ impl PendingCommand {
 pub enum AppReply {
     Unit,
     DesktopShell(Option<crate::explorer::Identity>),
-    TaskManagerStatus(argus_service::taskmgr::Status),
+    TaskManagerStatus(vigie_service::taskmgr::Status),
     ProcessDetails(ProcessDetails),
-    Signature(argus_core::Signature),
-    Inspection(argus_core::inspector::Report),
+    Signature(vigie_core::Signature),
+    Inspection(vigie_core::inspector::Report),
     DiskDetails(Box<DiskDetails>),
-    SmuTableSample(Box<argus_core::hardware::SmuTableSample>),
+    SmuTableSample(Box<vigie_core::hardware::SmuTableSample>),
     Text(String),
     OptionalText(Option<String>),
     Settings(SettingsView),
     PrivilegedServiceStatus(ServiceStatus),
-    AdministratorStatus(argus_service::admin::Status),
-    AiAccessStatus(argus_app::automation::AccessStatus),
+    AdministratorStatus(vigie_service::admin::Status),
+    AiAccessStatus(vigie_app::automation::AccessStatus),
     RuleStats(HashMap<String, RuleStats>),
     HistoryRange(Option<(i64, i64)>),
     Series(history::HistorySeries),
@@ -948,11 +946,11 @@ pub enum AppReply {
     HistoryChannels(Vec<history::HistoryChannel>),
     HistoryFrame(Option<history::HistoryFrame>),
     HistoryTable(history::HistoryTable),
-    HistoryUsage(argus_app::commands::HistoryUsageView),
+    HistoryUsage(vigie_app::commands::HistoryUsageView),
     WatchProcess(Option<WatchView>),
     UpdateStatus(UpdateStatus),
     Services(Vec<ServiceInfo>),
-    ServiceDeletion(argus_app::commands::ServiceDeletion),
+    ServiceDeletion(vigie_app::commands::ServiceDeletion),
     Startup(Vec<StartupItem>),
     Connections(Vec<Connection>),
     LockReport(LockReport),
@@ -1045,7 +1043,7 @@ impl AppReply {
 
     /// ACL boundary deserializing `--test` `resolve` JSON payloads into typed replies.
     pub fn from_resolve(command: &str, value: Value) -> Result<Self, HostActionError> {
-        let decode_err = || HostActionError::Message(argus_core::tr!("app.invalidRequest"));
+        let decode_err = || HostActionError::Message(vigie_core::tr!("app.invalidRequest"));
         match command {
             "inspect_process" => serde_json::from_value(value)
                 .map(Self::Inspection)
@@ -1261,8 +1259,6 @@ impl AppCommand {
             Self::OpenHardwareIssue { .. } => "open_hardware_issue",
             Self::OpenHelp { .. } => "open_help",
             Self::OpenLatestRelease => "open_latest_release",
-            Self::OpenCommunity => "open_community",
-            Self::OpenChannel => "open_channel",
             Self::OpenLogDir => "open_log_dir",
             Self::PortableCleanup { .. } => "portable_cleanup",
             Self::RevealPortableAndQuit => "reveal_portable_and_quit",
@@ -1745,7 +1741,7 @@ impl AppCommand {
             key: &str,
         ) -> Result<T, HostActionError> {
             serde_json::from_value(args.get(key).cloned().unwrap_or(Value::Null))
-                .map_err(|_| HostActionError::Message(argus_core::tr!("app.invalidRequest")))
+                .map_err(|_| HostActionError::Message(vigie_core::tr!("app.invalidRequest")))
         }
         fn arg_or_default<T: serde::de::DeserializeOwned + Default>(args: &Value, key: &str) -> T {
             args.get(key)
@@ -1829,7 +1825,7 @@ impl AppCommand {
                 delete_data: arg_or_default(args, "deleteData"),
             },
             _ => {
-                return Err(HostActionError::Message(argus_core::tr!(
+                return Err(HostActionError::Message(vigie_core::tr!(
                     "app.invalidRequest"
                 )));
             }
@@ -1935,7 +1931,7 @@ mod tests {
     #[test]
     fn a_window_action_names_the_window_the_menu_showed() {
         use super::UiCommand;
-        use argus_core::app_windows::WindowAction;
+        use vigie_core::app_windows::WindowAction;
         let (command, meta) = UiCommand::ControlProcessWindow {
             pid: 300,
             create_time: 50,
@@ -1993,20 +1989,20 @@ mod tests {
         // Errors of the collection layer still come through as themselves.
         assert!(matches!(
             HostActionError::from_resolve("delete_service", json!({"kind": "accessDenied"})),
-            HostActionError::Action(argus_core::actions::ActionError::AccessDenied)
+            HostActionError::Action(vigie_core::actions::ActionError::AccessDenied)
         ));
         assert!(matches!(
             HostActionError::from_resolve(
                 "delete_service",
                 json!({"kind": "os", "message": {"code": 0x8007_0020u32}})
             ),
-            HostActionError::Action(argus_core::actions::ActionError::Os { code: 0x8007_0020 })
+            HostActionError::Action(vigie_core::actions::ActionError::Os { code: 0x8007_0020 })
         ));
     }
 
     #[test]
     fn only_a_cause_is_worded_after_the_name_of_what_failed() {
-        use argus_core::actions::ActionError;
+        use vigie_core::actions::ActionError;
         // A code is shown with the system's words, whatever they are here.
         let os = HostActionError::Action(ActionError::Os { code: 0x8007_0020 });
         assert!(os.cause().is_some_and(|text| text.contains("0x80070020")));
@@ -2045,14 +2041,14 @@ mod tests {
 
     #[test]
     fn a_replayed_reply_is_decoded_or_refused_never_dropped() {
-        let administrator = serde_json::to_value(argus_service::admin::Status::default()).unwrap();
+        let administrator = serde_json::to_value(vigie_service::admin::Status::default()).unwrap();
         for command in ["administrator_status", "set_administrator_mode"] {
             assert!(matches!(
                 AppReply::from_resolve(command, administrator.clone()),
                 Ok(AppReply::AdministratorStatus(_))
             ));
         }
-        let task_manager = serde_json::to_value(argus_service::taskmgr::Status::default()).unwrap();
+        let task_manager = serde_json::to_value(vigie_service::taskmgr::Status::default()).unwrap();
         for command in ["task_manager_status", "manage_task_manager"] {
             assert!(matches!(
                 AppReply::from_resolve(command, task_manager.clone()),
@@ -2095,7 +2091,7 @@ mod tests {
             Ok(AppReply::ProcessDetails(details))
                 if details.pid == 7
                     && details.accessible
-                    && details.integrity == Some(argus_core::details::Integrity::High)
+                    && details.integrity == Some(vigie_core::details::Integrity::High)
                     && details.architecture.is_none()
         ));
         assert!(

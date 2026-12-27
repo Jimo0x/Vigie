@@ -577,13 +577,13 @@ pub enum ScrollDelta {
     Pixels(Point<Pixels>),
     /// An inexact scroll delta in lines.
     Lines(Point<f32>),
-    /// Argus patch: an inexact scroll delta in pages of the scroller it
+    /// Vigie patch: an inexact scroll delta in pages of the scroller it
     /// moves, from a wheel set to scroll one screen at a time (see
     /// [`ScrollDelta::pixel_delta_in`]).
     Pages(Point<f32>),
 }
 
-mod argus_pages;
+mod vigie_pages;
 
 impl Default for ScrollDelta {
     fn default() -> Self {
@@ -642,7 +642,7 @@ impl ScrollDelta {
         match self {
             ScrollDelta::Pixels(delta) => *delta,
             ScrollDelta::Lines(delta) => point(line_height * delta.x, line_height * delta.y),
-            ScrollDelta::Pages(pages) => argus_pages::without_extent(*pages, line_height),
+            ScrollDelta::Pages(pages) => vigie_pages::without_extent(*pages, line_height),
         }
     }
 
@@ -685,7 +685,7 @@ impl ScrollDelta {
             }
 
             (ScrollDelta::Pages(a), ScrollDelta::Pages(b)) => {
-                ScrollDelta::Pages(argus_pages::coalesce(a, b))
+                ScrollDelta::Pages(vigie_pages::coalesce(a, b))
             }
 
             _ => other,

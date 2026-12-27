@@ -1,4 +1,4 @@
-//! Featured processes (`argus_view_logic::featured`): a list of their own,
+//! Featured processes (`vigie_view_logic::featured`): a list of their own,
 //! kept apart from the search box. The star in the process page's bar shows
 //! only them, or every process again; the dialog under "More" adds and
 //! removes entries one at a time, and a process's menu adds or removes that
@@ -6,8 +6,8 @@
 use super::dialogs::Modal;
 use super::layout::anchor_probe;
 use super::*;
-use argus_view_logic::featured::{Featured, ONLY, PREFERENCE};
 use gpui_kit::component::dialog::Dialog;
+use vigie_view_logic::featured::{Featured, ONLY, PREFERENCE};
 use widgets::Tone;
 
 /// The star button's anchor; tests reach it there (`clickAnchor`).
@@ -141,7 +141,7 @@ impl Desktop {
     /// or remove it. An app's row stands for every executable in it.
     pub(in crate::frontend) fn featured_menu_item(
         &self,
-        members: &[&argus_core::ProcessRow],
+        members: &[&vigie_core::ProcessRow],
     ) -> MenuItem {
         let featured = self.featured();
         let mut names: Vec<String> = Vec::new();
@@ -199,7 +199,7 @@ impl Desktop {
             return;
         };
         let text = input.read(cx).value().to_string();
-        let names = argus_view_logic::featured::entries(&text);
+        let names = vigie_view_logic::featured::entries(&text);
         if names.is_empty() {
             if text.trim().is_empty() {
                 self.close_overlay(window, cx);

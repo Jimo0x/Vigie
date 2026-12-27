@@ -311,169 +311,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "argus"
-version = "0.9.2"
-dependencies = [
- "anyhow",
- "argus-app",
- "argus-core",
- "argus-fuzz",
- "argus-plugin",
- "argus-service",
- "argus-update-signature",
- "argus-view-logic",
- "base64 0.23.1",
- "digest",
- "embed-resource",
- "futures-util",
- "gpui",
- "gpui-kit",
- "gpui_platform_windows",
- "image",
- "log",
- "minisign-verify",
- "miniz_oxide 0.9.1",
- "raw-window-handle",
- "reqwest 0.13.5",
- "rfd",
- "semver",
- "serde",
- "serde_json",
- "sha2",
- "smol",
- "tempfile",
- "time",
- "tiny-skia",
- "tokio",
- "url",
- "windows 0.101.0",
- "windows-core 0.101.0",
- "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "argus-app"
-version = "0.9.2"
-dependencies = [
- "anyhow",
- "argus-core",
- "argus-fuzz",
- "argus-plugin",
- "argus-service",
- "log",
- "serde",
- "serde_json",
- "sha2",
- "time",
- "windows 0.101.0",
- "zeroize",
-]
-
-[[package]]
-name = "argus-core"
-version = "0.9.2"
-dependencies = [
- "arc-swap",
- "argus-fuzz",
- "log",
- "miniz_oxide 0.9.1",
- "png",
- "serde",
- "serde_json",
- "windows 0.101.0",
-]
-
-[[package]]
-name = "argus-fuzz"
-version = "0.9.2"
-dependencies = [
- "serde_json",
-]
-
-[[package]]
-name = "argus-plugin"
-version = "0.9.2"
-dependencies = [
- "serde",
- "serde_json",
- "sha2",
-]
-
-[[package]]
-name = "argus-plugin-cli"
-version = "0.9.2"
-dependencies = [
- "argus-app",
- "argus-plugin",
- "argus-view-logic",
-]
-
-[[package]]
-name = "argus-service"
-version = "0.9.2"
-dependencies = [
- "argus-core",
- "argus-fuzz",
- "embed-resource",
- "reqwest 0.13.5",
- "serde",
- "serde_json",
- "sha2",
- "windows 0.101.0",
-]
-
-[[package]]
-name = "argus-update-signature"
-version = "0.9.2"
-dependencies = [
- "argus-update-signature",
- "base64 0.23.1",
- "ml-dsa",
- "serde_json",
- "sha2",
- "zeroize",
-]
-
-[[package]]
-name = "argus-update-signer"
-version = "0.9.2"
-dependencies = [
- "anyhow",
- "argus-update-signature",
- "base64 0.23.1",
- "getrandom 0.4.4",
- "minisign",
- "minisign-verify",
- "semver",
-]
-
-[[package]]
-name = "argus-view-logic"
-version = "0.9.2"
-dependencies = [
- "argus-core",
- "argus-fuzz",
- "argus-plugin",
- "base64 0.23.1",
- "log",
- "miniz_oxide 0.9.1",
- "serde",
- "serde_json",
- "time",
-]
-
-[[package]]
-name = "argus-window-probe"
-version = "0.9.2"
-dependencies = [
- "anyhow",
- "half",
- "png",
- "serde_json",
- "windows 0.101.0",
-]
-
-[[package]]
 name = "arraydeque"
 version = "0.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8014,6 +7851,169 @@ name = "version_check"
 version = "0.9.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
+
+[[package]]
+name = "vigie"
+version = "1.0.0"
+dependencies = [
+ "anyhow",
+ "base64 0.23.1",
+ "digest",
+ "embed-resource",
+ "futures-util",
+ "gpui",
+ "gpui-kit",
+ "gpui_platform_windows",
+ "image",
+ "log",
+ "minisign-verify",
+ "miniz_oxide 0.9.1",
+ "raw-window-handle",
+ "reqwest 0.13.5",
+ "rfd",
+ "semver",
+ "serde",
+ "serde_json",
+ "sha2",
+ "smol",
+ "tempfile",
+ "time",
+ "tiny-skia",
+ "tokio",
+ "url",
+ "vigie-app",
+ "vigie-core",
+ "vigie-fuzz",
+ "vigie-plugin",
+ "vigie-service",
+ "vigie-update-signature",
+ "vigie-view-logic",
+ "windows 0.101.0",
+ "windows-core 0.101.0",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "vigie-app"
+version = "1.0.0"
+dependencies = [
+ "anyhow",
+ "log",
+ "serde",
+ "serde_json",
+ "sha2",
+ "time",
+ "vigie-core",
+ "vigie-fuzz",
+ "vigie-plugin",
+ "vigie-service",
+ "windows 0.101.0",
+ "zeroize",
+]
+
+[[package]]
+name = "vigie-core"
+version = "1.0.0"
+dependencies = [
+ "arc-swap",
+ "log",
+ "miniz_oxide 0.9.1",
+ "png",
+ "serde",
+ "serde_json",
+ "vigie-fuzz",
+ "windows 0.101.0",
+]
+
+[[package]]
+name = "vigie-fuzz"
+version = "1.0.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
+name = "vigie-plugin"
+version = "1.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
+name = "vigie-plugin-cli"
+version = "1.0.0"
+dependencies = [
+ "vigie-app",
+ "vigie-plugin",
+ "vigie-view-logic",
+]
+
+[[package]]
+name = "vigie-service"
+version = "1.0.0"
+dependencies = [
+ "embed-resource",
+ "reqwest 0.13.5",
+ "serde",
+ "serde_json",
+ "sha2",
+ "vigie-core",
+ "vigie-fuzz",
+ "windows 0.101.0",
+]
+
+[[package]]
+name = "vigie-update-signature"
+version = "1.0.0"
+dependencies = [
+ "base64 0.23.1",
+ "ml-dsa",
+ "serde_json",
+ "sha2",
+ "vigie-update-signature",
+ "zeroize",
+]
+
+[[package]]
+name = "vigie-update-signer"
+version = "1.0.0"
+dependencies = [
+ "anyhow",
+ "base64 0.23.1",
+ "getrandom 0.4.4",
+ "minisign",
+ "minisign-verify",
+ "semver",
+ "vigie-update-signature",
+]
+
+[[package]]
+name = "vigie-view-logic"
+version = "1.0.0"
+dependencies = [
+ "base64 0.23.1",
+ "log",
+ "miniz_oxide 0.9.1",
+ "serde",
+ "serde_json",
+ "time",
+ "vigie-core",
+ "vigie-fuzz",
+ "vigie-plugin",
+]
+
+[[package]]
+name = "vigie-window-probe"
+version = "1.0.0"
+dependencies = [
+ "anyhow",
+ "half",
+ "png",
+ "serde_json",
+ "windows 0.101.0",
+]
 
 [[package]]
 name = "vswhom"

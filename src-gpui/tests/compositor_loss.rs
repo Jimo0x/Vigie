@@ -105,10 +105,10 @@ struct Readings {
 }
 
 #[test]
-#[ignore = "ends dwm.exe: only on a disposable machine, elevated, with ARGUS_VM_TEST=1"]
+#[ignore = "ends dwm.exe: only on a disposable machine, elevated, with VIGIE_VM_TEST=1"]
 fn an_animated_window_pauses_without_a_compositor() {
     assert_eq!(
-        std::env::var("ARGUS_VM_TEST").as_deref(),
+        std::env::var("VIGIE_VM_TEST").as_deref(),
         Ok("1"),
         "this test ends the desktop compositor; run it on a disposable machine only"
     );

@@ -1,12 +1,12 @@
 //! One cold start per owning process. Sampling and graphics run concurrently,
 //! so the last step is determined by its timestamp, not its column number.
-use argus_service::taskmgr::ready::{Entry, Progress};
 use std::fmt::Write;
 use std::sync::{
     OnceLock,
     atomic::{AtomicBool, AtomicU64, Ordering},
 };
 use std::time::Instant;
+use vigie_service::taskmgr::ready::{Entry, Progress};
 
 static TIMELINE: OnceLock<Timeline> = OnceLock::new();
 

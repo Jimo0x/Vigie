@@ -14,7 +14,7 @@ cbuffer GlobalParams: register(b0) {
     int2 target_origin;
     // The colour expected behind a translucent window, `0xff` above its red,
     // green and blue bytes, and zero when none is set
-    // (argus_subpixel_backdrop.hlsl).
+    // (vigie_subpixel_backdrop.hlsl).
     uint subpixel_backdrop;
 };
 
@@ -1257,7 +1257,7 @@ float4 underline_fragment(UnderlineFragmentInput input): SV_Target {
     return input.color * float4(1., 1., 1., alpha);
 }
 
-#include "argus_sprites.hlsl"
+#include "vigie_sprites.hlsl"
 
 /*
 **
@@ -1324,7 +1324,7 @@ float light_on_dark_contrast(float enhancedContrast, float3 color) {
     return enhancedContrast * multiplier;
 }
 
-// Argus patch: dark text follows Skia's mask gamma, as Chromium draws it on
+// Vigie patch: dark text follows Skia's mask gamma, as Chromium draws it on
 // Windows (gamma 1.2, contrast 0.2; the text luminance quantised to 3 bits and
 // the background assumed to be its perceptual inverse). The DirectWrite
 // correction above drew dark text on light backgrounds measurably heavier.
@@ -1409,11 +1409,11 @@ float3 subpixel_sprite_alpha(MonochromeSpriteFragmentInput input) {
 SubpixelSpriteFragmentOutput subpixel_sprite_fragment(MonochromeSpriteFragmentInput input) {
     float3 alpha = subpixel_sprite_alpha(input);
     SubpixelSpriteFragmentOutput output;
-    // Argus patch: the alpha a pixel takes where the blend writes one
-    // (argus_subpixel_backdrop.hlsl); the blend of an opaque window does not.
+    // Vigie patch: the alpha a pixel takes where the blend writes one
+    // (vigie_subpixel_backdrop.hlsl); the blend of an opaque window does not.
     output.foreground = float4(input.color.rgb, max(alpha.r, max(alpha.g, alpha.b)));
     output.alpha = float4(alpha, 1.0f);
     return output;
 }
 
-#include "argus_subpixel_backdrop.hlsl"
+#include "vigie_subpixel_backdrop.hlsl"

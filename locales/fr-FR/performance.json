@@ -246,7 +246,7 @@
     "limitHistory": "Enregistré",
     "limitLogged": "Enregistré",
     "limitNever": "Non enregistré",
-    "limitHistoryHint": "Peut inclure des événements antérieurs au démarrage d’Argus.",
+    "limitHistoryHint": "Peut inclure des événements antérieurs au démarrage d’Vigie.",
     "columnCoreType": "Type",
     "pCore": "Cœur P",
     "eCore": "Cœur E",
@@ -368,7 +368,7 @@
     "unavailable": "Aucun détail sur le disque.",
     "held": {
       "title": "Lecture automatique suspendue",
-      "reason": "Argus s’est fermé de façon inattendue pendant ou peu après la dernière lecture. Si Windows a planté à ce moment-là, un nouvel essai pourrait provoquer le même problème. La lecture automatique reprend si Argus fonctionne normalement pendant 2 minutes après la lecture.",
+      "reason": "Vigie s’est fermé de façon inattendue pendant ou peu après la dernière lecture. Si Windows a planté à ce moment-là, un nouvel essai pourrait provoquer le même problème. La lecture automatique reprend si Vigie fonctionne normalement pendant 2 minutes après la lecture.",
       "read": "Lire quand même"
     },
     "openFailed": "Ce disque n’a pas pu être ouvert.",
@@ -417,7 +417,7 @@
       "serviceOutdated": "Pour afficher plus de données SMART, mettez à jour le service privilégié dans Paramètres → Autorisations.",
       "smartDisabled": "SMART est désactivé sur cet appareil."
     },
-    "vendorDriver": "Ce disque est géré par le pilote de stockage du fabricant ({driver}). Les requêtes d’état peuvent amener certains de ces pilotes à déstabiliser Windows ; Argus ne lit donc l’état et la température que par le pilote NVMe fourni avec Windows.",
+    "vendorDriver": "Ce disque est géré par le pilote de stockage du fabricant ({driver}). Les requêtes d’état peuvent amener certains de ces pilotes à déstabiliser Windows ; Vigie ne lit donc l’état et la température que par le pilote NVMe fourni avec Windows.",
     "device": "Informations sur le périphérique",
     "model": "Modèle",
     "firmware": "Micrologiciel",
@@ -691,7 +691,7 @@
     "sensors": "Capteurs GPU",
     "average": "Puissance moyenne (1 s)",
     "slowdownTime": "Durée de réduction d’horloge",
-    "sinceStart": "Depuis le démarrage d’Argus",
+    "sinceStart": "Depuis le démarrage d’Vigie",
     "powerCapTime": "Limite de puissance",
     "driverThermalTime": "Limite thermique (pilote)",
     "hardwareThermalTime": "Limite thermique (matériel)"

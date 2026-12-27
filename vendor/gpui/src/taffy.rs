@@ -11,8 +11,8 @@ use slotmap::{DefaultKey, KeyData, SecondaryMap};
 use smallvec::SmallVec;
 use std::{any::Any, fmt::Debug, ops::Range};
 
-#[path = "taffy/argus_mirror.rs"]
-mod argus_mirror;
+#[path = "taffy/vigie_mirror.rs"]
+mod vigie_mirror;
 use taffy::{
     TaffyTree, TraversePartialTree as _,
     geometry::{Point as TaffyPoint, Rect as TaffyRect, Size as TaffySize},
@@ -147,8 +147,8 @@ pub struct TaffyLayoutEngine {
     /// Unrounded absolute border-box top-left per-node coordinate in device pixels.
     absolute_outer_origins: FxHashMap<LayoutId, Point<f32>>,
     computed_layouts: FxHashSet<LayoutId>,
-    /// Argus patch: see `argus_mirror`.
-    mirror: argus_mirror::Mirror,
+    /// Vigie patch: see `vigie_mirror`.
+    mirror: vigie_mirror::Mirror,
     layout_bounds_scratch_space: Vec<LayoutId>,
 }
 
@@ -207,14 +207,14 @@ impl TaffyLayoutEngine {
         let mut taffy = TaffyTree::new();
         taffy.disable_rounding();
         TaffyLayoutEngine {
-            stats: std::env::var_os("ARGUS_GPUI_FRAME_TRACE").map(|_| LayoutStats::default()),
+            stats: std::env::var_os("VIGIE_GPUI_FRAME_TRACE").map(|_| LayoutStats::default()),
             taffy,
             contexts: SecondaryMap::new(),
             cache: LayoutCache::default(),
             absolute_layout_bounds: FxHashMap::default(),
             absolute_outer_origins: FxHashMap::default(),
             computed_layouts: FxHashSet::default(),
-            mirror: argus_mirror::Mirror::default(),
+            mirror: vigie_mirror::Mirror::default(),
             layout_bounds_scratch_space: Vec::new(),
         }
     }
@@ -732,7 +732,7 @@ impl TaffyLayoutEngine {
                     .absolute_outer_origins
                     .get(&parent_id)
                     .expect("parent absolute outer origin should be cached");
-                // Argus patch: see `argus_mirror`.
+                // Vigie patch: see `vigie_mirror`.
                 let mut location = layout_location;
                 if crate::is_right_to_left_interface() {
                     let parent_width = self

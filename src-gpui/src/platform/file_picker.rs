@@ -100,9 +100,9 @@ pub(crate) fn show(
     let own = if elevated {
         Owner::new()
             .inspect_err(|err| {
-                argus_core::diagnostics::warn(
+                vigie_core::diagnostics::warn(
                     "file dialog owner",
-                    argus_core::diagnostics::code(err.code().0 as u32),
+                    vigie_core::diagnostics::code(err.code().0 as u32),
                 );
             })
             .ok()
@@ -133,7 +133,7 @@ pub(crate) fn start(
     let main = crate::shell::hwnd_of(window).0 as isize;
     let (tx, rx) = smol::channel::bounded(1);
     std::thread::Builder::new()
-        .name("argus-file-picker".into())
+        .name("vigie-file-picker".into())
         .spawn(move || {
             let _ = tx.send_blocking(show(dialog, main, elevated, pick));
         })?;

@@ -74,22 +74,22 @@ use uuid::Uuid;
 pub(crate) mod a11y;
 mod native_view;
 mod prompts;
-// Argus patches, in files of their own.
-mod argus_a11y;
-mod argus_frames;
-mod argus_hover;
-mod argus_paint;
-pub(crate) mod argus_mirror;
-mod argus_platform;
-mod argus_replay;
-mod argus_retained;
-mod argus_text_audit;
+// Vigie patches, in files of their own.
+mod vigie_a11y;
+mod vigie_frames;
+mod vigie_hover;
+mod vigie_paint;
+pub(crate) mod vigie_mirror;
+mod vigie_platform;
+mod vigie_replay;
+mod vigie_retained;
+mod vigie_text_audit;
 
 pub use a11y::A11ySubtreeBuilder;
-pub use argus_retained::PaintedPrimitive;
+pub use vigie_retained::PaintedPrimitive;
 #[cfg(target_os = "windows")]
-pub use argus_retained::UploadedChart;
-pub use argus_text_audit::AuditedText;
+pub use vigie_retained::UploadedChart;
+pub use vigie_text_audit::AuditedText;
 use native_view::NativeViewState;
 pub use native_view::{NativeView, NativeViewId};
 
@@ -1265,7 +1265,7 @@ struct ResidentImageTile {
     bytes: usize,
     last_used_frame: u64,
     evict_when_inactive: bool,
-    // Argus patch: the frame's own atlas key (coverage frames differ).
+    // Vigie patch: the frame's own atlas key (coverage frames differ).
     key: AtlasKey,
 }
 
@@ -1625,10 +1625,10 @@ pub struct Window {
     hovered: Rc<Cell<bool>>,
     pub(crate) needs_present: Rc<Cell<bool>>,
     painted_primitive_indices: FxHashMap<usize, Option<usize>>,
-    /// Argus patch: the fills of the element about to paint its style, when
+    /// Vigie patch: the fills of the element about to paint its style, when
     /// its hover style only fills it (`Interactivity::hover_background`).
     pub(crate) pending_hover_background: Option<crate::style::HoverBackground>,
-    /// Argus patch: how many elements being painted allow the hover fills
+    /// Vigie patch: how many elements being painted allow the hover fills
     /// inside them to change in place (`hover_fills_in_place`).
     pub(crate) hover_fills_in_place: usize,
     force_full_render: bool,
@@ -1666,8 +1666,8 @@ pub struct Window {
     #[cfg(feature = "profiler")]
     debug_frame_overlay: crate::debug_overlay::DebugFrameOverlay,
     pub(crate) a11y: A11y,
-    /// Argus patch: see `argus_text_audit`.
-    text_audit: argus_text_audit::TextAudit,
+    /// Vigie patch: see `vigie_text_audit`.
+    text_audit: vigie_text_audit::TextAudit,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -2303,7 +2303,7 @@ impl Window {
                 // branch is unreachable there in practice: only Windows pumps
                 // platform events (and thus requests frames) mid-draw.
                 //
-                // Argus patch: an App update without a draw (a window shown
+                // Vigie patch: an App update without a draw (a window shown
                 // from an action handler draws from `WM_SHOWWINDOW`) defers
                 // the same way. Going on would take the next-frame callbacks
                 // and drop them when the window cannot be updated.
@@ -4431,7 +4431,7 @@ impl Window {
             } else if self.sprite_atlas.take_glyphs_invalidated() {
                 self.glyph_cache.clear();
             }
-            // Argus patch: see `argus_text_audit`.
+            // Vigie patch: see `vigie_text_audit`.
             self.with_text_audit(|window| window.draw_roots(cx));
             #[cfg(feature = "profiler")]
             {
@@ -4811,7 +4811,7 @@ impl Window {
                         );
                         self.platform_window.a11y_tree_update(tree_update);
                     }
-                    // Argus patch: cached views replayed, and the tree lacks
+                    // Vigie patch: cached views replayed, and the tree lacks
                     // their nodes (`A11y::end_frame`).
                     None => self.refresh_for_a11y(cx),
                 }
@@ -5033,7 +5033,7 @@ impl Window {
     }
 
     pub(crate) fn reuse_prepaint(&mut self, range: Range<PrepaintStateIndex>) {
-        // Argus patch: the replay adds no accessibility nodes.
+        // Vigie patch: the replay adds no accessibility nodes.
         self.a11y.note_replay();
         self.next_frame.hitboxes.extend(
             self.rendered_frame.hitboxes[range.start.hitboxes_index..range.end.hitboxes_index]
@@ -5996,7 +5996,7 @@ impl Window {
             return false;
         }
 
-        // Argus patch: a translucent window that knows the colour behind it
+        // Vigie patch: a translucent window that knows the colour behind it
         // blends by colour channel too (`Window::set_subpixel_backdrop`).
         if self.platform_window.background_appearance() != WindowBackgroundAppearance::Opaque
             && self.platform_window.subpixel_backdrop().is_none()
@@ -6197,7 +6197,7 @@ impl Window {
 
         let tile = self
             .sprite_atlas
-            // Argus patch: coverage frames have an atlas key of their own.
+            // Vigie patch: coverage frames have an atlas key of their own.
             .get_or_insert_with(data.atlas_key(frame_index), &mut || {
                 Ok(Some((
                     frame_size,
@@ -6309,8 +6309,8 @@ impl Window {
 
     /// Removes an image from the sprite atlas.
     pub fn drop_image(&mut self, data: Arc<RenderImage>) -> Result<()> {
-        // Argus patch: the image's tiles leave the atlas at once, even while a
-        // frame paints it, as before 0.3.0 (see ARGUS-PATCHES.md).
+        // Vigie patch: the image's tiles leave the atlas at once, even while a
+        // frame paints it, as before 0.3.0 (see VIGIE-PATCHES.md).
         self.image_atlas_cache
             .request_drop(&data, self.sprite_atlas.as_ref(), &[], &[]);
 
@@ -8350,7 +8350,7 @@ impl Window {
         // Take listeners out temporarily so the closures can borrow Window
         // mutably, then restore them afterward.
         //
-        // Argus patch: requests are answered from the targets committed at
+        // Vigie patch: requests are answered from the targets committed at
         // the end of the last frames (`A11y::end_frame`), which hold those
         // of replayed views too.
         if let Some(mut listeners) = self
@@ -12309,7 +12309,7 @@ mod tests {
         assert_eq!(child_render_count.get(), 1);
         assert!(cx.update(|window, _| window.has_image_frame_atlas_entry(image_id, 0)));
 
-        // Argus patch: a dropped image leaves the atlas at once, even while the
+        // Vigie patch: a dropped image leaves the atlas at once, even while the
         // frame on screen paints it, and a cached view replaying it does not
         // bring it back.
         cx.update(|_, cx| cx.drop_image(image.clone(), None));

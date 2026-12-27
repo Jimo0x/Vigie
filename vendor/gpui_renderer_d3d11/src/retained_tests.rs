@@ -33,7 +33,7 @@ fn full_depth_needs_enough_clipped_opaque_ink_above_the_background() {
         )
     };
     let mut scene = Scene::default();
-    let depth = |scene: &Scene| super::argus_renderer::use_full_depth(scene, 100, 100);
+    let depth = |scene: &Scene| super::vigie_renderer::use_full_depth(scene, 100, 100);
     let quad = Quad {
         bounds: area(100.),
         content_mask: ContentMask { bounds: area(100.) },

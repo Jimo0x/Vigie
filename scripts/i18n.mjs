@@ -1,4 +1,4 @@
-// Checks the translations in locales/ against the source (zh-CN) catalogs and
+// Checks the translations in locales/ against the source (en-US) catalogs and
 // the code that uses them; run by `pnpm check` and CI. See docs/development/i18n.md.
 //
 //   node scripts/i18n.mjs           check, exit 1 on errors
@@ -25,7 +25,7 @@ import { policyErrors } from "./lib/plugin-policy.mjs";
 import { terminology, terminologyErrors } from "./lib/terminology.mjs";
 
 const root = join(import.meta.dirname, "..");
-const SOURCE = "zh-CN";
+const SOURCE = "en-US";
 const PLURAL = new Set(["zero", "one", "two", "few", "many", "other"]);
 const HAN = /[㐀-鿿豈-﫿]/;
 
@@ -84,7 +84,7 @@ const source = catalogs.get(SOURCE);
 if (!source) throw new Error(`locales/${SOURCE} is missing`);
 
 const packed = readFileSync(join(root, "build-support/packed-text.rs"), "utf8").match(/LANGUAGES: \[&str; \d+\] = \[([^\]]*)\]/)?.[1].match(/[a-z]{2}-[A-Z]{2}/g) ?? [];
-const nativeLocales = [...readFileSync(join(root, "crates/argus-core/src/i18n.rs"), "utf8").matchAll(/#\[serde\(rename = "([^"]+)"\)\]/g)].map(m => m[1]);
+const nativeLocales = [...readFileSync(join(root, "crates/vigie-core/src/i18n.rs"), "utf8").matchAll(/#\[serde\(rename = "([^"]+)"\)\]/g)].map(m => m[1]);
 for (const [where, tags] of [["packed languages", packed], ["native locales", nativeLocales], ["installer languages", Object.keys(installerLanguages)]]) {
   if (tags.length !== locales.length || !same(new Set(locales), new Set(tags))) error(where, "registered languages differ from locales/");
 }
@@ -102,8 +102,7 @@ for (const [locale, namespaces] of catalogs) {
 
 for (const [ns, keys] of source) {
   for (const [key, text] of keys) {
-    if (typeof text !== "string") error(`locales/${SOURCE}/${ns}.json`, `${key}: the source has no plural forms`);
-    else for (const message of textErrors(text, text, { key: `${ns}.${key}` })) error(`locales/${SOURCE}/${ns}.json`, `${key}: ${message}`);
+    if (typeof text === "string") for (const message of textErrors(text, text, { key: `${ns}.${key}` })) error(`locales/${SOURCE}/${ns}.json`, `${key}: ${message}`);
   }
 }
 
@@ -124,8 +123,8 @@ for (const [locale, namespaces] of catalogs) {
         error(file, `${key} is not in ${SOURCE}`);
         continue;
       }
-      if (typeof original !== "string") continue;
-      const want = placeholders(original);
+      const text0 = typeof original === "string" ? original : original.other;
+      const want = placeholders(text0);
       const forms = typeof value === "string" ? { text: value } : value;
       if (typeof value !== "string") {
         if (!want.has("count")) error(file, `${key}: plural forms need {count} in the source text`);
@@ -140,10 +139,10 @@ for (const [locale, namespaces] of catalogs) {
         // A plural form may spell its count out ("one process").
         if (maySpellCount(locale, form) && want.has("count")) got.add("count");
         if (!same(got, want)) error(file, `${label}: placeholders ${list(got)}, ${SOURCE} has ${list(want)}`);
-        if (tags(text) !== tags(original)) error(file, `${label}: tags differ from ${SOURCE}`);
+        if (tags(text) !== tags(text0)) error(file, `${label}: tags differ from ${SOURCE}`);
         if (!/^(zh|ja)(-|$)/.test(locale) && !(ns === "common" && key.startsWith("languageName.")) && HAN.test(text)) error(file, `${label}: untranslated Chinese text`);
         if (/QZX\d|XZQ|\[ZX\d+XZ\]/.test(text)) error(file, `${label}: translation marker left in text`);
-        for (const message of textErrors(original, text, { key: `${ns}.${key}` })) error(file, `${label}: ${message}`);
+        for (const message of textErrors(text0, text, { key: `${ns}.${key}` })) error(file, `${label}: ${message}`);
       }
     }
   }
@@ -161,32 +160,19 @@ const policy = JSON.parse(readFileSync(join(root, "resources/plugin-policy.json"
 const pluginKeys = [...source].filter(([ns]) => ns !== "installer").flatMap(([ns, keys]) => [...keys.keys()].map((key) => (ns === "native" ? key : `${ns}.${key}`)));
 for (const message of policyErrors(policy, pluginKeys)) error("resources/plugin-policy.json", message);
 
-// Website marketing and demo-only copy use the English message as their key.
-const siteDir = join(root, "website/src/locales");
-const siteSources = new Set();
-for (const name of readdirSync(siteDir).filter(name => name.endsWith(".json"))) {
-  const file = `website/src/locales/${name}`;
-  const messages = JSON.parse(readFileSync(join(siteDir, name), "utf8"));
-  for (const [original, text] of Object.entries(messages)) {
-    if (!siteSources.has(original)) {
-      for (const message of terminologyErrors(original, original)) error(file, `English source ${original}: ${message}`);
-      siteSources.add(original);
-    }
-    for (const message of terminologyErrors(original, text)) error(file, `${original}: ${message}`);
-  }
-}
-
 // ---- Code ----------------------------------------------------------------------------
 
-const rustDirs = ["src-gpui/src", "crates/argus-view-logic/src", "crates/argus-core/src", "crates/argus-service/src", "crates/argus-app/src"];
+const rustDirs = ["src-gpui/src", "crates/vigie-view-logic/src", "crates/vigie-core/src", "crates/vigie-service/src", "crates/vigie-app/src"];
 const rustFiles = rustDirs.flatMap((d) => walk(join(root, d))).filter((f) => f.endsWith(".rs"));
 // The interface and its logic outside GPUI read the desktop catalogs.
-const desktop = (file) => rel(file).startsWith("src-gpui/") || rel(file).startsWith("crates/argus-view-logic/");
-const views = (file) => rel(file).startsWith("src-gpui/src/frontend") || rel(file).startsWith("crates/argus-view-logic/");
+const desktop = (file) => rel(file).startsWith("src-gpui/") || rel(file).startsWith("crates/vigie-view-logic/");
+const views = (file) => rel(file).startsWith("src-gpui/src/frontend") || rel(file).startsWith("crates/vigie-view-logic/");
 
 // Rust lookups: tr!("key") and tr!("key", name = value, …).
-const native = source.get("native") ?? new Map();
-const application = new Map([...source].filter(([ns]) => ns !== "native" && ns !== "installer").flatMap(([ns, keys]) => [...keys].map(([key, value]) => [`${ns}.${key}`, value])));
+// A plural message is looked up by its key; its "other" form has every placeholder.
+const template = (value) => (typeof value === "string" ? value : value.other);
+const native = new Map([...(source.get("native") ?? [])].map(([key, value]) => [key, template(value)]));
+const application = new Map([...source].filter(([ns]) => ns !== "native" && ns !== "installer").flatMap(([ns, keys]) => [...keys].map(([key, value]) => [`${ns}.${key}`, template(value)])));
 for (const key of sharedKeys(native.keys(), application.keys())) error(`locales/${SOURCE}/native.json`, `${key} is also a desktop catalog key; the window would show this text instead`);
 for (const file of rustFiles) {
   const text = readFileSync(file, "utf8");

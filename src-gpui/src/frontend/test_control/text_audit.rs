@@ -193,7 +193,7 @@ struct Template {
 
 impl Catalog {
     fn current() -> Self {
-        Self::from_texts(argus_core::i18n::texts(argus_core::i18n::locale()))
+        Self::from_texts(vigie_core::i18n::texts(vigie_core::i18n::locale()))
     }
 
     fn from_texts(texts: impl Iterator<Item = (&'static str, &'static str)>) -> Self {

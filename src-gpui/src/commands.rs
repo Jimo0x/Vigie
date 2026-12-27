@@ -1,4 +1,4 @@
-//! Host command adapters: wires [`argus_app::commands`] to GPUI/Win32 ports
+//! Host command adapters: wires [`vigie_app::commands`] to GPUI/Win32 ports
 //! (`HostShellPort`, `ServicePrivilegeRouter`, `HostGraphicsPort`) and keeps
 //! host-only operations (hotkeys, autostart, updater, admin/taskmgr bridges).
 
@@ -12,14 +12,14 @@ mod updates;
 use crate::native_runtime::Host;
 use crate::settings::{Settings, TaskbarMonitor, Theme};
 
-use argus_app::commands as app_commands;
-use argus_app::ports::{
+use vigie_app::commands as app_commands;
+use vigie_app::ports::{
     PrivilegeRouter, PrivilegedOperation, PrivilegedReply, PrivilegedRoute, ShellPort,
 };
-use argus_core::actions::ActionError;
-use argus_core::handles::HandleReport;
-use argus_core::{os_message, tr};
-use argus_service::{Operation, Reply, Routed};
+use vigie_core::actions::ActionError;
+use vigie_core::handles::HandleReport;
+use vigie_core::{os_message, tr};
+use vigie_service::{Operation, Reply, Routed};
 
 pub use dispatch::{OnMain, execute, execute_on_main};
 pub use history::{
@@ -53,10 +53,9 @@ pub use settings::{
     set_update_notify, set_whats_new, suspend_hotkey,
 };
 pub use updates::{
-    check_update, install_update, open_channel, open_community, open_download_page,
-    open_hardware_issue, open_help, open_homepage, open_latest_release, open_project_page,
-    open_release_page, open_repository, open_sensor_driver_page, set_update_settings,
-    update_status,
+    check_update, install_update, open_download_page, open_hardware_issue, open_help,
+    open_homepage, open_latest_release, open_project_page, open_release_page, open_repository,
+    open_sensor_driver_page, set_update_settings, update_status,
 };
 
 use crate::shell;
@@ -77,7 +76,7 @@ impl ShellPort for HostShellPort<'_> {
             return Err(tr!("host.fileMissing"));
         }
         // In the file manager that opens folders, File Explorer or a replacement.
-        argus_app::reveal::reveal(path).map_err(|e| os_message::io_error(&e))
+        vigie_app::reveal::reveal(path).map_err(|e| os_message::io_error(&e))
     }
 
     fn open_services_console(&self) -> Result<(), String> {
@@ -104,7 +103,7 @@ impl ShellPort for HostShellPort<'_> {
             .0
             .and_then(Host::hwnd)
             .map_or(0, |hwnd| hwnd.0 as isize);
-        show(dialog, main, argus_core::privilege::is_elevated(), pick)
+        show(dialog, main, vigie_core::privilege::is_elevated(), pick)
             .map(|p| p.to_string_lossy().into_owned())
     }
 
@@ -242,7 +241,7 @@ fn to_service_operation(op: &PrivilegedOperation) -> Operation {
 
 impl PrivilegeRouter for ServicePrivilegeRouter {
     fn is_own_service(&self, name: &str) -> bool {
-        argus_service::is_own_service(name)
+        vigie_service::is_own_service(name)
     }
 
     fn validate_operation(&self, op: &PrivilegedOperation) -> Result<(), ActionError> {
@@ -250,7 +249,7 @@ impl PrivilegeRouter for ServicePrivilegeRouter {
     }
 
     fn route(&self, op: &PrivilegedOperation) -> Result<PrivilegedRoute, String> {
-        let routed = argus_service::route(to_service_operation(op))
+        let routed = vigie_service::route(to_service_operation(op))
             .map_err(|issue| crate::errors::format_service_issue(&issue))?;
         Ok(match routed {
             Routed::Absent => PrivilegedRoute::Absent,
@@ -268,11 +267,11 @@ impl PrivilegeRouter for ServicePrivilegeRouter {
     fn ensure_kernel_sensors_ready(
         &self,
         replace: bool,
-    ) -> Result<(), argus_app::ports::KernelSensorError> {
-        argus_service::driver::ensure_ready(replace).map_err(|error| {
-            argus_app::ports::KernelSensorError {
+    ) -> Result<(), vigie_app::ports::KernelSensorError> {
+        vigie_service::driver::ensure_ready(replace).map_err(|error| {
+            vigie_app::ports::KernelSensorError {
                 message: crate::errors::format_driver_error(&error),
-                reboot_required: matches!(error, argus_service::driver::DriverError::Reboot { .. }),
+                reboot_required: matches!(error, vigie_service::driver::DriverError::Reboot { .. }),
                 replaceable: error.replaceable(),
                 help: crate::errors::driver_error_help(&error).map(crate::help::Help::name),
             }
@@ -280,24 +279,24 @@ impl PrivilegeRouter for ServicePrivilegeRouter {
     }
 
     fn kernel_sensors_diagnostic_status(&self) -> String {
-        argus_service::driver::diagnostic_status()
+        vigie_service::driver::diagnostic_status()
     }
 
     fn find_handle_lockers(&self, paths: Vec<String>) -> HandleReport {
-        argus_service::find_handle_lockers(paths)
+        vigie_service::find_handle_lockers(paths)
     }
 }
 
 fn open_folder(dir: &std::path::Path) -> Result<(), String> {
     std::fs::create_dir_all(dir).map_err(|e| os_message::io_error(&e))?;
-    let explorer = argus_app::explorer::system_explorer().map_err(|_| tr!("host.fileMissing"))?;
-    let quote = argus_app::tasks::quote;
+    let explorer = vigie_app::explorer::system_explorer().map_err(|_| tr!("host.fileMissing"))?;
+    let quote = vigie_app::tasks::quote;
     let command = format!(
         "{} {}",
         quote(&explorer),
         quote(dir.to_str().ok_or_else(|| tr!("host.fileMissing"))?)
     );
-    argus_app::tasks::launch(0, command, false)
+    vigie_app::tasks::launch(0, command, false)
         .map_err(|e| os_message::io_error(&std::io::Error::from_raw_os_error(e.code as i32)))
 }
 
@@ -305,7 +304,7 @@ pub fn quit(app: &Host) {
     app_commands::quit(&HostShellPort(Some(app)));
 }
 
-/// Opens the folder with `argus.log`, for attaching to bug reports.
+/// Opens the folder with `vigie.log`, for attaching to bug reports.
 pub fn open_log_dir(app: &Host) -> Result<(), String> {
     let dir = app
         .path()
@@ -327,8 +326,8 @@ mod tests {
     use crate::native_runtime::Host;
     use crate::settings::SettingsView;
     use crate::{AppState, updater};
-    use argus_core::history as core_history;
     use std::time::Duration;
+    use vigie_core::history as core_history;
 
     fn unwrap_series(reply: AppReply) -> core_history::HistorySeries {
         match reply {
@@ -349,15 +348,15 @@ mod tests {
         use serde_json::json;
         let base = 1_800_000_000_000i64;
         let dir =
-            std::env::temp_dir().join(format!("argus-history-dispatch-{}", std::process::id()));
+            std::env::temp_dir().join(format!("vigie-history-dispatch-{}", std::process::id()));
         core_history::prepare_directory(&dir, None).unwrap();
-        let host = Host::for_test("dev.argus.taskmanager.test.history-dispatch", &dir);
+        let host = Host::for_test("dev.vigie.taskmanager.test.history-dispatch", &dir);
         let mut rec = core_history::HistoryRecorder::new(dir.clone());
         for n in 0..10 {
-            rec.record(&argus_core::Snapshot {
+            rec.record(&vigie_core::Snapshot {
                 seq: n as u64,
                 timestamp: base + n * 1000,
-                system: argus_core::SystemStats {
+                system: vigie_core::SystemStats {
                     cpu: 25.,
                     mem_used: 85,
                     mem_total: 100,
@@ -502,28 +501,28 @@ mod tests {
 
     #[test]
     fn history_settings_move_clear_and_reset_through_sampler_and_dispatch() {
-        use argus_core::watch::{WatchState, WatchView};
         use serde_json::json;
         use std::sync::{Arc, mpsc};
+        use vigie_core::watch::{WatchState, WatchView};
         let root = std::env::temp_dir().join(format!(
-            "argus-history-host-{:?}",
+            "vigie-history-host-{:?}",
             unsafe { windows::Win32::System::Com::CoCreateGuid() }.unwrap()
         ));
         let default = root.join("default");
         let other = root.join("other");
         core_history::prepare_directory(&default, None).unwrap();
-        let meta = argus_core::MetaStore::new();
-        let rules = Arc::new(argus_service::RuleRunner::spawn(false));
+        let meta = vigie_core::MetaStore::new();
+        let rules = Arc::new(vigie_service::RuleRunner::spawn(false));
         let sampler = crate::sampler::Sampler::spawn(
             {
                 let meta = meta.clone();
-                move || argus_core::Collector::new(meta)
+                move || vigie_core::Collector::new(meta)
             },
             rules.clone(),
         );
         let (tx, rx) = mpsc::channel();
         sampler.send(crate::sampler::Control::Subscribe(
-            argus_app::channel::Channel::new(move |s: argus_core::Snapshot| {
+            vigie_app::channel::Channel::new(move |s: vigie_core::Snapshot| {
                 tx.send(
                     s.processes
                         .iter()
@@ -534,7 +533,7 @@ mod tests {
             }),
         ));
         let host = Host::for_test_with(
-            "dev.argus.taskmanager.test.history-options",
+            "dev.vigie.taskmanager.test.history-options",
             &root.join("settings.json"),
             &default,
             true,
@@ -544,7 +543,7 @@ mod tests {
                 sampler,
                 elevated: false,
                 task_manager_start: false,
-                signatures: argus_core::SignatureStore::inactive(),
+                signatures: vigie_core::SignatureStore::inactive(),
                 signature_checks: false,
                 services: Default::default(),
             },
@@ -574,7 +573,7 @@ mod tests {
         sample();
         let created = sample().unwrap();
         ask(AppCommand::WatchProcess {
-            action: argus_core::watch::WatchAction::Start {
+            action: vigie_core::watch::WatchAction::Start {
                 pid: std::process::id(),
                 create_time: created,
                 name: "test".into(),
@@ -585,7 +584,7 @@ mod tests {
         let own_run = || {
             let view: WatchView = serde_json::from_value(
                 ask(AppCommand::WatchProcess {
-                    action: argus_core::watch::WatchAction::Status,
+                    action: vigie_core::watch::WatchAction::Status,
                 })
                 .into_value(),
             )
@@ -687,7 +686,7 @@ mod tests {
             move_records: false,
         })
         .into_value();
-        let actual = shared.join("Argus History");
+        let actual = shared.join("Vigie History");
         assert_eq!(view["historyDir"], json!(actual));
         assert_eq!(
             ask(AppCommand::HistoryUsage).into_value()["dir"],
@@ -707,13 +706,13 @@ mod tests {
     /// too, with the stage that failed but not the entry's name.
     #[test]
     fn a_failed_deletion_is_logged_with_its_cause() {
-        argus_core::diagnostics::capture_helper_failures();
-        let name = format!("Argus missing entry {}", std::process::id());
+        vigie_core::diagnostics::capture_helper_failures();
+        let name = format!("Vigie missing entry {}", std::process::id());
         let result = delete_startup_item(format!("hklmRun|{name}"));
-        let log = argus_core::diagnostics::take_helper_failures();
+        let log = vigie_core::diagnostics::take_helper_failures();
         // Nothing of that name is there, so nothing is deleted either way:
         // without administrator rights the key does not open.
-        if argus_core::privilege::is_elevated() {
+        if vigie_core::privilege::is_elevated() {
             assert!(matches!(
                 result,
                 Err(HostActionError::Action(ActionError::NotFound))
@@ -738,86 +737,6 @@ mod tests {
         assert!(log.iter().all(|line| !line.contains(&name)));
     }
 
-    #[test]
-    fn the_download_page_follows_the_interface_language() {
-        use argus_core::i18n::Locale;
-        // The website keeps Simplified Chinese at its root.
-        assert_eq!(
-            app_commands::website_page("https://argustask.com", Locale::ZhCn, "/download/"),
-            "https://argustask.com/download/"
-        );
-        assert_eq!(
-            app_commands::website_page("https://argustask.com/", Locale::ZhTw, "/download/"),
-            "https://argustask.com/zh-TW/download/"
-        );
-        // The website has no Hebrew pages: Hebrew opens the English ones.
-        assert_eq!(
-            app_commands::website_page("https://argustask.com", Locale::HeIl, "/download/"),
-            app_commands::website_page("https://argustask.com", Locale::EnUs, "/download/")
-        );
-        // Every language the website offers has its own address.
-        let pages = Locale::ALL
-            .iter()
-            .filter(|locale| {
-                !matches!(
-                    locale,
-                    Locale::PtBr | Locale::ItIt | Locale::HeIl | Locale::ArSa
-                )
-            })
-            .map(|locale| {
-                app_commands::website_page("https://argustask.com", *locale, "/download/")
-            })
-            .collect::<std::collections::HashSet<_>>();
-        assert_eq!(pages.len(), Locale::ALL.len() - 4);
-        assert_eq!(
-            app_commands::website_page("https://argustask.com", Locale::KoKr, "/download/"),
-            "https://argustask.com/ko/download/"
-        );
-    }
-
-    #[test]
-    fn the_link_cards_open_only_their_own_pages() {
-        use argus_core::i18n::Locale;
-        let page = |locale, name| {
-            app_commands::project_page("https://argustask.com/", updater::REPO, locale, name)
-        };
-        assert_eq!(
-            page(Locale::EnUs, "changelog").as_deref(),
-            Some("https://argustask.com/en/changelog/")
-        );
-        assert_eq!(
-            page(Locale::ZhCn, "download").as_deref(),
-            Some("https://argustask.com/download/")
-        );
-        // The guide is offered in Chinese and English, as `help` routes it.
-        assert_eq!(
-            page(Locale::ZhCn, "guide").as_deref(),
-            Some("https://argustask.com/docs/guide/")
-        );
-        assert_eq!(
-            page(Locale::ZhTw, "guide").as_deref(),
-            Some("https://argustask.com/docs/guide/")
-        );
-        assert_eq!(
-            page(Locale::JaJp, "guide").as_deref(),
-            Some("https://argustask.com/en/docs/guide/")
-        );
-        assert_eq!(
-            page(Locale::EnUs, "aiAccess").as_deref(),
-            Some("https://argustask.com/en/docs/guide/settings/ai-access/")
-        );
-        for name in ["issues", "discussions", "releases"] {
-            let address = page(Locale::DeDe, name).expect("repository page");
-            assert!(
-                address.starts_with(&format!("{}/", updater::REPO)),
-                "{address}"
-            );
-        }
-        // Nothing else, so a request cannot name an address of its own.
-        assert_eq!(page(Locale::ZhCn, "https://example.com"), None);
-        assert_eq!(page(Locale::ZhCn, ""), None);
-    }
-
     /// The saved settings cannot be read at start: what they decide is held
     /// back for the run, and the settings say why (`unread`). Nothing is
     /// watched, not even asked about of the sampler; the history folder
@@ -828,11 +747,11 @@ mod tests {
     #[test]
     fn settings_unread_at_start_hold_back_what_they_decide() {
         use crate::settings::SettingsStore;
-        use argus_core::watch::WatchAction;
         use std::os::windows::fs::OpenOptionsExt;
+        use vigie_core::watch::WatchAction;
 
         let root = std::env::temp_dir().join(format!(
-            "argus-settings-unread-{}-{}",
+            "vigie-settings-unread-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -856,21 +775,21 @@ mod tests {
             let unread = store.unread();
             let active = store.get().history_dir.unwrap_or_else(|| history.clone());
             let (updates, update_worker) =
-                updater::init_updates("dev.argus.taskmanager.test.settings-unread", unread);
+                updater::init_updates("dev.vigie.taskmanager.test.settings-unread", unread);
             if unread {
                 assert!(!update_worker);
             }
             Host::new(
-                "dev.argus.taskmanager.test.settings-unread".into(),
+                "dev.vigie.taskmanager.test.settings-unread".into(),
                 AppState {
                     sampler: crate::sampler::Sampler::inactive(),
                     elevated: false,
                     task_manager_start: false,
-                    meta: argus_core::meta::MetaStore::inactive(),
-                    signatures: argus_core::SignatureStore::inactive(),
+                    meta: vigie_core::meta::MetaStore::inactive(),
+                    signatures: vigie_core::SignatureStore::inactive(),
                     signature_checks: false,
-                    services: argus_core::services::ServiceCatalog::default(),
-                    rules: std::sync::Arc::new(argus_service::RuleRunner::inactive()),
+                    services: vigie_core::services::ServiceCatalog::default(),
+                    rules: std::sync::Arc::new(vigie_service::RuleRunner::inactive()),
                 },
                 store,
                 crate::hotkey::HotkeyState::default(),
@@ -941,7 +860,7 @@ mod tests {
                 &unread,
                 WatchAction::Start {
                     pid: 42,
-                    create_time: argus_core::ProcessBirthMs::from_raw(1),
+                    create_time: vigie_core::ProcessBirthMs::from_raw(1),
                     name: "example.exe".into()
                 }
             )
@@ -965,7 +884,7 @@ mod tests {
         assert!(!moved.join(day).exists());
         assert_eq!(std::fs::read(history.join(day)).unwrap(), b"default");
         // A regular file as the parent keeps Explorer off the test desktop.
-        use argus_app::commands::HistoryCommandError;
+        use vigie_app::commands::HistoryCommandError;
         for (host, expected) in [
             (&unread, HistoryCommandError::SettingsUnread),
             (&read, HistoryCommandError::Open),

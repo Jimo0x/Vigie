@@ -5,10 +5,10 @@
 //! Font size scales text from a 13 px baseline; spacing and controls keep their pixels.
 //! The families the user chose take the place of the theme's (`theme::choose_font`).
 use super::{prefs::Prefs, theme};
-use argus_view_logic::fonts::{self, FontRole};
 use gpui_kit::{App, Window};
 use serde_json::Value;
 use std::ops::RangeInclusive;
+use vigie_view_logic::fonts::{self, FontRole};
 
 /// `fontFamily`: the interface's family, absent or null for the theme's.
 pub const FONT_FAMILY: &str = FontRole::Interface.key();
@@ -132,7 +132,7 @@ pub const FONT_SEARCH: &str = "fontSearch";
 /// The family in use for `role` in words: the theme's as the default, the
 /// one chosen, or why the one chosen is not in use.
 pub fn described_family(role: FontRole) -> String {
-    use argus_core::tr;
+    use vigie_core::tr;
     match theme::chosen_font(role) {
         theme::Chosen::Default => {
             tr!(

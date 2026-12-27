@@ -1,5 +1,5 @@
 //! Exercise the vendored policy with a deterministic clock.
-#[path = "../../vendor/gpui/src/argus_arena_reclaim.rs"]
+#[path = "../../vendor/gpui/src/vigie_arena_reclaim.rs"]
 mod reclaim;
 use std::time::{Duration, Instant};
 

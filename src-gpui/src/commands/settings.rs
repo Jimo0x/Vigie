@@ -3,11 +3,11 @@ use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::Duration;
 
-use argus_app::commands as app_commands;
-use argus_app::preferences::Preferences;
-use argus_app::settings::transfer::{ImportedConfig, TransferError, TransferOp};
-use argus_core::rules::{ProcessRule, RuleStats};
-use argus_service::ServiceStatus;
+use vigie_app::commands as app_commands;
+use vigie_app::preferences::Preferences;
+use vigie_app::settings::transfer::{ImportedConfig, TransferError, TransferOp};
+use vigie_core::rules::{ProcessRule, RuleStats};
+use vigie_service::ServiceStatus;
 
 use super::{HostShellPort, ServicePrivilegeRouter};
 use crate::AppState;
@@ -50,25 +50,25 @@ pub fn get_settings(app: &Host) -> SettingsView {
 }
 
 pub fn privileged_service_status() -> Result<ServiceStatus, Guided> {
-    argus_service::status().map_err(|issue| crate::errors::service_failure(&issue))
+    vigie_service::status().map_err(|issue| crate::errors::service_failure(&issue))
 }
 
 pub fn manage_privileged_service(
     state: &AppState,
-    action: argus_service::ManageServiceAction,
+    action: vigie_service::ManageServiceAction,
 ) -> Result<ServiceStatus, Guided> {
-    let status = argus_service::manage(action)
+    let status = vigie_service::manage(action)
         .inspect_err(|issue| {
             log::warn!(
                 "privileged service {} failed: {}",
-                argus_core::diagnostics::action(action.as_str()),
+                vigie_core::diagnostics::action(action.as_str()),
                 issue.diagnostic()
             );
         })
         .map_err(|issue| crate::errors::service_failure(&issue))?;
     if matches!(
         action,
-        argus_service::ManageServiceAction::Start | argus_service::ManageServiceAction::Install
+        vigie_service::ManageServiceAction::Start | vigie_service::ManageServiceAction::Install
     ) {
         state.sampler.send(crate::sampler::Control::Refresh);
     }
@@ -88,7 +88,7 @@ pub fn set_language(app: &Host, language: Language) -> (SettingsView, Unsaved) {
 }
 
 /// Makes the language plugin with this id, whose texts already show, the one
-/// Argus starts with; none goes back to the built-in language. Save with
+/// Vigie starts with; none goes back to the built-in language. Save with
 /// [`save_change`].
 pub fn set_language_plugin(app: &Host, id: Option<String>) -> (SettingsView, Unsaved) {
     let stop = id.is_none();
@@ -116,13 +116,13 @@ pub fn save_change(app: &Host, unsaved: &Unsaved, command: &'static str) {
     if let Err(error) = app.settings().save(unsaved) {
         app.emit(HostEvent::SettingsNotSaved {
             command,
-            error: argus_core::os_message::io_error(&error),
+            error: vigie_core::os_message::io_error(&error),
         });
     }
 }
 
 /// The administrator start's state, for settings and onboarding.
-pub fn administrator_status(app: &Host) -> argus_service::admin::Status {
+pub fn administrator_status(app: &Host) -> vigie_service::admin::Status {
     crate::admin::status(app)
 }
 
@@ -132,7 +132,7 @@ pub fn set_administrator_mode(
     enabled: bool,
     defer: bool,
     repair: Option<bool>,
-) -> Result<argus_service::admin::Status, Guided> {
+) -> Result<vigie_service::admin::Status, Guided> {
     crate::admin::set_mode(app, enabled, defer, repair)
 }
 
@@ -195,7 +195,7 @@ pub fn set_ai_access(app: &Host, value: bool) -> Result<SettingsView, String> {
     Ok(settings_view(app))
 }
 
-pub fn ai_access_status(app: &Host) -> argus_app::automation::AccessStatus {
+pub fn ai_access_status(app: &Host) -> vigie_app::automation::AccessStatus {
     crate::automation::status(app)
 }
 
@@ -281,7 +281,7 @@ pub fn set_autostart(app: &Host, enabled: bool) -> Result<SettingsView, String> 
     let product = &app.package_info().name;
     if !enabled {
         autostart::disable(product)?;
-    } else if let Some(path) = argus_service::admin::launcher(&app.config().identifier) {
+    } else if let Some(path) = vigie_service::admin::launcher(&app.config().identifier) {
         autostart::enable_admin(app, &path)?;
     } else if autostart::running_as_copy() {
         // Enabling as usual would name this copy of the task manager replacement.
@@ -312,7 +312,7 @@ pub fn set_kernel_sensors(
     app: &Host,
     enabled: bool,
     replace: bool,
-) -> Result<SettingsView, argus_app::ports::KernelSensorError> {
+) -> Result<SettingsView, vigie_app::ports::KernelSensorError> {
     app_commands::set_kernel_sensors(
         app.settings(),
         &app.app().sampler,
@@ -359,7 +359,7 @@ pub fn apply_imported_settings(
 }
 
 /// Waits for queued preference replacement to reach disk (rolling back
-/// `previous_settings` if it fails), then relaunches Argus.
+/// `previous_settings` if it fails), then relaunches Vigie.
 pub fn finish_config_import(
     app: &Host,
     previous_settings: Settings,
@@ -372,7 +372,7 @@ pub fn finish_config_import(
             Err(std::io::Error::other("preference writer disconnected"))
         }
     };
-    argus_view_logic::prefs::flush(Duration::from_secs(2));
+    vigie_view_logic::prefs::flush(Duration::from_secs(2));
     if let Err(error) = outcome {
         app_commands::rollback_imported_settings(app.settings(), previous_settings);
         return Err(HostActionError::Transfer {

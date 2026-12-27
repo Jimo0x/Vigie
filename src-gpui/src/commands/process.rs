@@ -1,9 +1,9 @@
-use argus_app::commands as app_commands;
-use argus_core::actions::{
+use vigie_app::commands as app_commands;
+use vigie_core::actions::{
     CoreChange, CoreLimits, IoPriority, MemoryPriority, Priority, TreeKillReport,
 };
-use argus_core::app_windows::WindowAction;
-use argus_core::details::ProcessDetails;
+use vigie_core::app_windows::WindowAction;
+use vigie_core::details::ProcessDetails;
 
 use super::{HostShellPort, ServicePrivilegeRouter};
 use crate::AppState;
@@ -30,7 +30,7 @@ pub fn run_task(
 }
 
 /// Opens Control Panel's User Accounts, as Task Manager's "Manage user
-/// accounts" does. Started with the desktop's rights also when Argus is
+/// accounts" does. Started with the desktop's rights also when Vigie is
 /// elevated: Control Panel asks for elevation where a change needs it.
 pub fn open_user_accounts(app: &Host) -> Result<(), crate::tasks::TaskError> {
     let owner = app
@@ -45,7 +45,7 @@ pub fn open_user_accounts(app: &Host) -> Result<(), crate::tasks::TaskError> {
 }
 
 /// Signs a user out of the sessions the process list showed for them. Acts
-/// with Argus's own rights: another user's session needs an elevated Argus.
+/// with Vigie's own rights: another user's session needs an elevated Vigie.
 pub fn sign_out_user(
     state: &AppState,
     user: String,
@@ -55,22 +55,22 @@ pub fn sign_out_user(
     app_commands::sign_out_user(&state.sampler, user, domain, sessions).map_err(Into::into)
 }
 
-pub fn task_manager_status() -> Result<argus_service::taskmgr::Status, String> {
-    argus_service::taskmgr::status().map_err(|error| crate::errors::format_taskmgr_error(&error))
+pub fn task_manager_status() -> Result<vigie_service::taskmgr::Status, String> {
+    vigie_service::taskmgr::status().map_err(|error| crate::errors::format_taskmgr_error(&error))
 }
 
 pub fn open_native_task_manager() -> Result<(), String> {
-    argus_service::taskmgr::open_native()
+    vigie_service::taskmgr::open_native()
         .map_err(|error| crate::errors::format_taskmgr_error(&error))
 }
 
 pub fn manage_task_manager(
-    action: argus_service::taskmgr::ManageTaskmgrAction,
-) -> Result<argus_service::taskmgr::Status, crate::help::Guided> {
-    argus_service::taskmgr::manage(action).map_err(|failure| {
+    action: vigie_service::taskmgr::ManageTaskmgrAction,
+) -> Result<vigie_service::taskmgr::Status, crate::help::Guided> {
+    vigie_service::taskmgr::manage(action).map_err(|failure| {
         log::warn!(
             "task manager {} failed {}",
-            argus_core::diagnostics::action(action.as_str()),
+            vigie_core::diagnostics::action(action.as_str()),
             failure.log()
         );
         crate::errors::taskmgr_failure(&failure.error)
@@ -86,9 +86,9 @@ pub fn set_paused(state: &AppState, paused: bool) {
 }
 
 /// Which process rows carry the counters only some optional columns and the
-/// details pane show (`argus_core::ProcessExtra`); with `fill`, rows that
+/// details pane show (`vigie_core::ProcessExtra`); with `fill`, rows that
 /// join are sampled at once. Only the interface calls it.
-pub(crate) fn set_extra_counters(state: &AppState, rows: argus_core::ExtraCounters, fill: bool) {
+pub(crate) fn set_extra_counters(state: &AppState, rows: vigie_core::ExtraCounters, fill: bool) {
     app_commands::set_extra_counters(&state.sampler, rows, fill);
 }
 
@@ -105,14 +105,14 @@ pub(crate) fn set_signature_checks(state: &AppState, checks: bool) {
 }
 
 /// Checks a program file's signature, on the caller's worker thread.
-pub(crate) fn check_signature(state: &AppState, path: &str) -> argus_core::Signature {
-    argus_core::Signature::clone(&state.signatures.check(path))
+pub(crate) fn check_signature(state: &AppState, path: &str) -> vigie_core::Signature {
+    vigie_core::Signature::clone(&state.signatures.check(path))
 }
 
 pub fn process_details(pid: u32, create_time: Option<i64>, path: Option<String>) -> ProcessDetails {
     match create_time {
         Some(ct) => {
-            app_commands::process_details_instance(pid, argus_core::ProcessBirthMs(ct), path)
+            app_commands::process_details_instance(pid, vigie_core::ProcessBirthMs(ct), path)
         }
         None => app_commands::process_details(pid, path),
     }
@@ -122,8 +122,8 @@ pub fn process_details(pid: u32, create_time: Option<i64>, path: Option<String>)
 /// disk's storage driver: it is made with the marker on disk (`disk_reads`),
 /// so that a read which brings the system down is not made again by itself at
 /// the next start.
-pub fn disk_details(index: u32) -> argus_core::hardware::disk_details::DiskDetails {
-    crate::disk_reads::read(index, || argus_service::disk_details(index))
+pub fn disk_details(index: u32) -> vigie_core::hardware::disk_details::DiskDetails {
+    crate::disk_reads::read(index, || vigie_service::disk_details(index))
 }
 
 pub fn kill_process(
@@ -262,7 +262,7 @@ pub fn set_suspended(
     .map_err(Into::into)
 }
 
-/// Acts with Argus's own rights: the privileged service writes no dumps.
+/// Acts with Vigie's own rights: the privileged service writes no dumps.
 pub fn create_dump(
     state: &AppState,
     pid: u32,
@@ -307,18 +307,18 @@ pub fn reveal_in_explorer(path: String) -> Result<(), String> {
     app_commands::reveal_in_explorer(&HostShellPort(None), path)
 }
 
-pub fn app_info(app: &Host) -> argus_app::commands::AppInfo {
+pub fn app_info(app: &Host) -> vigie_app::commands::AppInfo {
     let state = app.app();
-    argus_app::commands::AppInfo {
+    vigie_app::commands::AppInfo {
         version: env!("CARGO_PKG_VERSION").into(),
-        build: env!("ARGUS_VERSION").into(),
-        build_kind: argus_app::config::build_kind(env!("ARGUS_VERSION"), cfg!(debug_assertions)),
+        build: env!("VIGIE_VERSION").into(),
+        build_kind: vigie_app::config::build_kind(env!("VIGIE_VERSION"), cfg!(debug_assertions)),
         windows: crate::diagnostics::windows_version().map(str::to_owned),
         elevated: state.elevated,
         updated: std::env::args().any(|a| a == updater::UPDATED_ARG),
         task_manager: state.task_manager_start,
         portable: !cfg!(debug_assertions) && updater::status(app).portable,
         kernel_sensors_supported: crate::platform::KERNEL_SENSORS_SUPPORTED,
-        board: argus_core::hardware::board_identity(),
+        board: vigie_core::hardware::board_identity(),
     }
 }

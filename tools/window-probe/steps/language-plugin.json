@@ -1,9 +1,9 @@
 {
-  "about": "启动时按设置加载 `fixtures/language-plugin.argusplugin`，页面与设置分组使用插件译文，语言插件卡片等受保护文字保持内置语言，未通过检查与需要核对的译文计入数量。核对停用、重新使用、按 Esc 和超时恢复、实时预览及删除。在使用插件时和列表为空时分别打开分享分区和官网指南，核对两处地址和当前语言。",
+  "about": "启动时按设置加载 `fixtures/language-plugin.vigieplugin`，页面与设置分组使用插件译文，语言插件卡片等受保护文字保持内置语言，未通过检查与需要核对的译文计入数量。核对停用、重新使用、按 Esc 和超时恢复、实时预览及删除。在使用插件时和列表为空时分别打开分享分区和官网指南，核对两处地址和当前语言。",
   "window": [1240, 900],
   "run": {
     "settings": { "languagePlugin": "contoso.sample" },
-    "files": { "plugins/language/e4851f65076a171a5e1bd9d51926ccbe.argusplugin": "tools/window-probe/fixtures/language-plugin.argusplugin" }
+    "files": { "plugins/language/e4851f65076a171a5e1bd9d51926ccbe.vigieplugin": "tools/window-probe/fixtures/language-plugin.vigieplugin" }
   },
   "steps": [
     { "control": { "page": "settings", "settingsSection": "language", "theme": "light", "pointerOutside": true }, "wait": 600,
@@ -31,7 +31,7 @@
     { "control": { "keys": ["enter"] }, "wait": 800, "inspect": "layout", "label": "kept",
       "expect": { "dialog": null, "languagePlugins.trial": false, "languagePlugins.shown.id": "contoso.sample" } },
     { "control": { "clickAnchor": "plugin-0-stop", "pointerOutside": true }, "wait": 500 },
-    { "control": { "languagePlugin": { "follow": "tools/window-probe/fixtures/language-plugin.argusplugin" } }, "wait": 1000, "inspect": "layout", "label": "followed",
+    { "control": { "languagePlugin": { "follow": "tools/window-probe/fixtures/language-plugin.vigieplugin" } }, "wait": 1000, "inspect": "layout", "label": "followed",
       "expect": { "languagePlugins.following": "shown", "languagePlugins.shown.id": "contoso.sample" }, "capture": "followed" },
     { "control": { "clickAnchor": "plugin-unfollow", "pointerOutside": true }, "wait": 500, "inspect": "layout", "label": "unfollowed",
       "expect": { "languagePlugins.following": null, "languagePlugins.shown": null } },

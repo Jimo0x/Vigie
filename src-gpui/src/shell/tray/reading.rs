@@ -2,10 +2,10 @@
 //! selection can take effect even between two background samples.
 use std::time::Instant;
 
-use argus_core::Snapshot;
-use argus_view_logic::heat::{Bounds, HIGH, Heat, Level};
-use argus_view_logic::monitor_projection::{main_gpu, measured, metric_key};
-use argus_view_logic::status::used_percent;
+use vigie_core::Snapshot;
+use vigie_view_logic::heat::{Bounds, HIGH, Heat, Level};
+use vigie_view_logic::monitor_projection::{main_gpu, measured, metric_key};
+use vigie_view_logic::status::used_percent;
 
 use crate::settings::{Thresholds, TrayMetric};
 
@@ -28,7 +28,7 @@ impl From<&Snapshot> for Sample {
             cpu: Some(f64::from(system.cpu)),
             memory: used_percent(system.mem_used, system.mem_total),
             gpu: gpu.map(|g| f64::from(g.util)),
-            npu: argus_view_logic::monitor_projection::busiest_npu(hardware)
+            npu: vigie_view_logic::monitor_projection::busiest_npu(hardware)
                 .and_then(|n| n.util)
                 .map(f64::from),
             gpu_memory: gpu.and_then(|g| used_percent(g.dedicated_used, g.info.dedicated_total)),
@@ -65,7 +65,7 @@ impl Sample {
         let (Some(cpu), Some(memory)) = (self.value(TrayMetric::Cpu), self.memory()) else {
             return title;
         };
-        let usage = argus_core::tr!("tray.tooltip", cpu = cpu.round() as u8, memory = memory);
+        let usage = vigie_core::tr!("tray.tooltip", cpu = cpu.round() as u8, memory = memory);
         format!("{title}\n{usage}")
     }
 }
@@ -109,9 +109,9 @@ impl Meter {
 mod tests {
     use super::{Meter, Sample};
     use crate::settings::{Limit, Thresholds, TrayMetric};
-    use argus_core::Snapshot;
-    use argus_core::hardware::{DiskStats, GpuInfo, GpuStats};
     use std::time::{Duration, Instant};
+    use vigie_core::Snapshot;
+    use vigie_core::hardware::{DiskStats, GpuInfo, GpuStats};
 
     #[test]
     fn tooltip_percentages_match_the_icon_at_half_values() {
@@ -123,7 +123,7 @@ mod tests {
             },
             ..Default::default()
         };
-        let expected = argus_core::tr!("tray.tooltip", cpu = "81", memory = "63");
+        let expected = vigie_core::tr!("tray.tooltip", cpu = "81", memory = "63");
         assert_eq!(meter.reading(Instant::now()).0, Some(81));
         meter.select(TrayMetric::Memory);
         assert_eq!(meter.reading(Instant::now()).0, Some(63));
@@ -190,7 +190,7 @@ mod tests {
                 ..Default::default()
             })
             .into();
-        snapshot.hardware.npus.push(argus_core::hardware::NpuStats {
+        snapshot.hardware.npus.push(vigie_core::hardware::NpuStats {
             util: Some(43.),
             ..Default::default()
         });

@@ -105,13 +105,13 @@ static DWORD WINAPI report(void*) {
     return 0;
 }
 
-extern "C" __declspec(dllexport) DWORD WINAPI ArgusInstallClock(void*) {
+extern "C" __declspec(dllexport) DWORD WINAPI VigieInstallClock(void*) {
     const auto command = GetCommandLineW();
-    if (!wcsstr(command, L"--test") || !wcsstr(command, L"dev.argus.taskmanager.test.")) return 0;
+    if (!wcsstr(command, L"--test") || !wcsstr(command, L"dev.vigie.taskmanager.test.")) return 0;
     wchar_t value[32], path[32768];
-    if (!GetEnvironmentVariableW(L"ARGUS_TEST_CLOCK_RATE", value, 32)) return 0;
+    if (!GetEnvironmentVariableW(L"VIGIE_TEST_CLOCK_RATE", value, 32)) return 0;
     rate = wcstoul(value, nullptr, 10);
-    if (rate < 1 || rate > 3600 || !GetEnvironmentVariableW(L"ARGUS_TEST_CLOCK_LOG", path, 32768)) return 0;
+    if (rate < 1 || rate > 3600 || !GetEnvironmentVariableW(L"VIGIE_TEST_CLOCK_LOG", path, 32768)) return 0;
     log_file = CreateFileW(path, GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (log_file == INVALID_HANDLE_VALUE) return 0;
     LARGE_INTEGER counter, hz;

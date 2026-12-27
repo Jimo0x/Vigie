@@ -9,12 +9,12 @@ use std::sync::{
     atomic::{AtomicBool, Ordering},
 };
 
-use argus_service::{
+use serde::{Deserialize, Serialize};
+use vigie_service::{
     ServiceState,
     portable_cleanup::{self, ElevatedOutcome},
     taskmgr::TaskmgrState,
 };
-use serde::{Deserialize, Serialize};
 use windows::Win32::{
     Foundation::{CloseHandle, GetLastError, HANDLE, WAIT_OBJECT_0},
     System::Threading::{GetExitCodeProcess, INFINITE, WaitForSingleObject},
@@ -29,7 +29,7 @@ use crate::help::Guided;
 use crate::native_runtime::Host;
 use crate::sampler::{Control, StorageController};
 
-const ARG: &str = "--argus-portable-cleanup";
+const ARG: &str = "--vigie-portable-cleanup";
 
 static DATA_DELETED: AtomicBool = AtomicBool::new(false);
 static REVEAL_TARGET: Mutex<Option<PathBuf>> = Mutex::new(None);
@@ -38,10 +38,10 @@ static REVEAL_TARGET: Mutex<Option<PathBuf>> = Mutex::new(None);
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct PortableCleanupReport {
-    /// The `ArgusPrivileged` service is marked for deletion and waiting for
+    /// The `VigiePrivileged` service is marked for deletion and waiting for
     /// open handles or a Windows restart.
     pub delete_pending: bool,
-    /// A running copy inside `Program Files\Argus Privileged` was scheduled for
+    /// A running copy inside `Program Files\Vigie Privileged` was scheduled for
     /// deletion on the next Windows restart.
     pub copy_locked: bool,
     /// Data folders requested for removal that still had locked files.
@@ -50,12 +50,12 @@ pub struct PortableCleanupReport {
 
 /// Whether portable cleanup has already removed the current account's data
 /// folders: from then on this run writes no preferences or settings, also not
-/// for what the user changes before leaving Argus.
+/// for what the user changes before leaving Vigie.
 pub fn data_deleted() -> bool {
     DATA_DELETED.load(Ordering::Acquire)
 }
 
-/// Handles `--argus-portable-cleanup <identifier> <caller_pid> <account>`
+/// Handles `--vigie-portable-cleanup <identifier> <caller_pid> <account>`
 /// before window or single-instance startup. The account is the caller's:
 /// the administrator who approves the prompt may be another.
 pub fn run_mode() -> Option<i32> {
@@ -66,7 +66,7 @@ pub fn run_mode() -> Option<i32> {
     let [_, id, caller, account] = args.as_slice() else {
         return Some(87);
     };
-    if !argus_app::config::valid_identifier(id) || !portable_cleanup::valid_account(account) {
+    if !vigie_app::config::valid_identifier(id) || !portable_cleanup::valid_account(account) {
         return Some(87);
     }
     let Ok(caller_pid) = caller.parse::<u32>() else {
@@ -76,9 +76,9 @@ pub fn run_mode() -> Option<i32> {
     Some(match portable_cleanup::run_elevated_code(id, account) {
         Ok(outcome) => portable_cleanup::encode_exit(outcome),
         Err(code) => {
-            argus_core::diagnostics::warn(
+            vigie_core::diagnostics::warn(
                 "portable cleanup elevated helper",
-                argus_core::diagnostics::code(code),
+                vigie_core::diagnostics::code(code),
             );
             code as i32
         }
@@ -87,7 +87,7 @@ pub fn run_mode() -> Option<i32> {
 
 /// Cleans up all active portable system integrations and optionally removes
 /// `%APPDATA%` and `%LOCALAPPDATA%` folders for the current identifier, with
-/// what Argus wrote to the history folder in use.
+/// what Vigie wrote to the history folder in use.
 ///
 /// The elevated step goes first: cancelling its prompt changes nothing. Then
 /// the account's own autostart, and last its data.
@@ -97,8 +97,8 @@ pub fn run(app: &Host, delete_data: bool) -> Result<PortableCleanupReport, Guide
     // are deleted, so "Show file & quit" reveals the user's actual EXE even
     // when invoked from an administrator copy.
     if let Ok(exe) = std::env::current_exe() {
-        let target = if argus_service::admin::is_copy(&exe, id) {
-            argus_service::admin::source(id)
+        let target = if vigie_service::admin::is_copy(&exe, id) {
+            vigie_service::admin::source(id)
                 .filter(|path| path.is_file())
                 .unwrap_or(exe)
         } else {
@@ -108,7 +108,7 @@ pub fn run(app: &Host, delete_data: bool) -> Result<PortableCleanupReport, Guide
     }
 
     let account = portable_cleanup::current_account()
-        .map_err(|code| Guided::from(argus_core::os_message::win32_text(code)))?;
+        .map_err(|code| Guided::from(vigie_core::os_message::win32_text(code)))?;
     let outcome = if needs_elevated_cleanup(id, &account) {
         run_elevated_step(id, &account)?
     } else {
@@ -142,7 +142,7 @@ pub fn run(app: &Host, delete_data: bool) -> Result<PortableCleanupReport, Guide
     })
 }
 
-/// Reveals the portable executable in File Explorer and exits Argus so the user
+/// Reveals the portable executable in File Explorer and exits Vigie so the user
 /// can delete the unlocked file immediately.
 pub fn reveal_and_quit(app: &Host) -> Result<(), String> {
     let target = REVEAL_TARGET
@@ -152,8 +152,8 @@ pub fn reveal_and_quit(app: &Host) -> Result<(), String> {
         .or_else(|| {
             let exe = std::env::current_exe().ok()?;
             let id = &app.config().identifier;
-            if argus_service::admin::is_copy(&exe, id) {
-                argus_service::admin::source(id)
+            if vigie_service::admin::is_copy(&exe, id) {
+                vigie_service::admin::source(id)
                     .filter(|path| path.is_file())
                     .or(Some(exe))
             } else {
@@ -163,7 +163,7 @@ pub fn reveal_and_quit(app: &Host) -> Result<(), String> {
     if let Some(path) = target
         && path.exists()
     {
-        let _ = argus_app::reveal::reveal(&path.to_string_lossy());
+        let _ = vigie_app::reveal::reveal(&path.to_string_lossy());
     }
     app.exit(0);
     Ok(())
@@ -183,7 +183,7 @@ pub fn open_windows_apps_settings() -> Result<(), String> {
         )
     };
     if (result.0 as isize) <= 32 {
-        return Err(argus_core::os_message::win32_text(
+        return Err(vigie_core::os_message::win32_text(
             unsafe { GetLastError() }.0,
         ));
     }
@@ -192,7 +192,7 @@ pub fn open_windows_apps_settings() -> Result<(), String> {
 
 /// Deletes the account's settings, logs and history. The history goes from
 /// wherever it is kept, which may be a folder of the user's own elsewhere,
-/// and only as far as Argus wrote it there. Recording stops first: when the
+/// and only as far as Vigie wrote it there. Recording stops first: when the
 /// sampler does not let go of the files, nothing is deleted and it records on.
 fn remove_data(app: &Host) -> Result<Vec<String>, Guided> {
     let history = app.history_dir();
@@ -208,11 +208,11 @@ fn remove_data(app: &Host) -> Result<Vec<String>, Guided> {
         saved.history,
         saved.history_options(),
     )
-    .map_err(|_| Guided::from(argus_core::tr!("host.samplerStalled")))?;
+    .map_err(|_| Guided::from(vigie_core::tr!("host.samplerStalled")))?;
     sampler.send(Control::SetPaused(true));
-    let history_kept = argus_core::history::remove_directory(&dir)
+    let history_kept = vigie_core::history::remove_directory(&dir)
         .inspect_err(|error| {
-            argus_core::diagnostics::file_failure("portable cleanup history", &dir, error);
+            vigie_core::diagnostics::file_failure("portable cleanup history", &dir, error);
         })
         .is_err();
     crate::logging::close();
@@ -220,7 +220,7 @@ fn remove_data(app: &Host) -> Result<Vec<String>, Guided> {
     DATA_DELETED.store(true, Ordering::Release);
     // Neither a save in progress nor a later one brings the folders back.
     app.settings().retire();
-    argus_view_logic::prefs::flush(std::time::Duration::from_secs(2));
+    vigie_view_logic::prefs::flush(std::time::Duration::from_secs(2));
     let dirs: Vec<PathBuf> = [
         app.path().app_config_dir().ok(),
         app.path().app_local_data_dir().ok(),
@@ -238,29 +238,29 @@ fn remove_data(app: &Host) -> Result<Vec<String>, Guided> {
 
 fn needs_elevated_cleanup(id: &str, account: &str) -> bool {
     let service_active = !matches!(
-        argus_service::status(),
+        vigie_service::status(),
         Ok(status) if status.state == ServiceState::NotInstalled
     );
     let taskmgr_active = !matches!(
-        argus_service::taskmgr::status(),
+        vigie_service::taskmgr::status(),
         Ok(status)
             if matches!(
                 status.state,
                 TaskmgrState::Disabled | TaskmgrState::Conflict | TaskmgrState::Revoked
             )
     );
-    let admin_active = argus_service::admin::status(id).enabled;
+    let admin_active = vigie_service::admin::status(id).enabled;
     service_active || taskmgr_active || admin_active || portable_cleanup::leftovers(id, account)
 }
 
 fn run_elevated_step(id: &str, account: &str) -> Result<ElevatedOutcome, Guided> {
-    if argus_core::privilege::is_elevated() {
+    if vigie_core::privilege::is_elevated() {
         crate::leftovers::close_account_copies(id, std::process::id(), account);
         return portable_cleanup::run_elevated(id, account)
             .map_err(|issue| crate::errors::service_failure(&issue));
     }
     let exe = std::env::current_exe()
-        .map_err(|error| Guided::from(argus_core::os_message::io_error(&error)))?;
+        .map_err(|error| Guided::from(vigie_core::os_message::io_error(&error)))?;
     let exe_wide = wide(&exe.to_string_lossy());
     let params = wide(&format!("{ARG} {id} {} {account}", std::process::id()));
     let mut info = SHELLEXECUTEINFOW {
@@ -273,7 +273,7 @@ fn run_elevated_step(id: &str, account: &str) -> Result<ElevatedOutcome, Guided>
         ..Default::default()
     };
     unsafe { ShellExecuteExW(&mut info) }.map_err(|error| {
-        Guided::from(argus_core::os_message::hresult_text(error.code().0 as u32))
+        Guided::from(vigie_core::os_message::hresult_text(error.code().0 as u32))
     })?;
     let process = info.hProcess;
     let wait = unsafe { WaitForSingleObject(process, INFINITE) };
@@ -287,12 +287,12 @@ fn run_elevated_step(id: &str, account: &str) -> Result<ElevatedOutcome, Guided>
         let _ = CloseHandle(HANDLE(process.0));
     }
     if !got_code {
-        return Err(argus_core::os_message::win32_text(unsafe { GetLastError() }.0).into());
+        return Err(vigie_core::os_message::win32_text(unsafe { GetLastError() }.0).into());
     }
     if let Some(outcome) = portable_cleanup::decode_exit(exit_code) {
         return Ok(outcome);
     }
-    let issue = argus_service::issue_for_path(exit_code, None);
+    let issue = vigie_service::issue_for_path(exit_code, None);
     Err(crate::errors::service_failure(&issue))
 }
 
@@ -344,14 +344,14 @@ mod tests {
     #[test]
     fn remove_data_dirs_deletes_existing_folders_and_skips_missing() {
         let root =
-            std::env::temp_dir().join(format!("argus-portable-clean-{}", std::process::id()));
+            std::env::temp_dir().join(format!("vigie-portable-clean-{}", std::process::id()));
         let first = root.join("roaming");
         let second = root.join("local");
         let missing = root.join("missing");
         fs::create_dir_all(first.join("nested")).unwrap();
         fs::create_dir_all(second.join("logs")).unwrap();
         fs::write(first.join("nested").join("settings.json"), b"{}").unwrap();
-        fs::write(second.join("logs").join("argus.log"), b"log").unwrap();
+        fs::write(second.join("logs").join("vigie.log"), b"log").unwrap();
 
         let left = remove_data_dirs(&[first.clone(), second.clone(), missing]);
         assert!(left.is_empty());

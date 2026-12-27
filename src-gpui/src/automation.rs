@@ -1,8 +1,8 @@
 //! AI access on Windows: the pipe this instance answers AI clients on while
 //! the setting is on, what it answers from, the state the settings page
-//! shows, and the bridge an AI client starts (`argus --mcp`). The questions,
-//! answers and MCP itself are `argus_app::automation`'s; the pipe is
-//! `argus_service::user_pipe`.
+//! shows, and the bridge an AI client starts (`vigie --mcp`). The questions,
+//! answers and MCP itself are `vigie_app::automation`'s; the pipe is
+//! `vigie_service::user_pipe`.
 //!
 //! The pipe exists only while AI access is on. Answering reads the latest
 //! sample and the history files: it never samples again, wakes the interface
@@ -13,15 +13,15 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-use argus_app::automation::answers::{self, Sources};
-use argus_app::automation::format::{local_offset, now_ms};
-use argus_app::automation::protocol::{self, PROTOCOL, Query, Request};
-use argus_app::automation::{AccessStatus, LastAccess, Refusal, Reply, mcp};
-use argus_core::services::ServiceInfo;
-use argus_core::startup::StartupItem;
-use argus_core::{BirthTime, ProcessBirthMs, Snapshot};
-use argus_service::user_pipe;
 use serde_json::Value;
+use vigie_app::automation::answers::{self, Sources};
+use vigie_app::automation::format::{local_offset, now_ms};
+use vigie_app::automation::protocol::{self, PROTOCOL, Query, Request};
+use vigie_app::automation::{AccessStatus, LastAccess, Refusal, Reply, mcp};
+use vigie_core::services::ServiceInfo;
+use vigie_core::startup::StartupItem;
+use vigie_core::{BirthTime, ProcessBirthMs, Snapshot};
+use vigie_service::user_pipe;
 
 use crate::native_runtime::Host;
 
@@ -116,9 +116,9 @@ pub fn status(host: &Host) -> AccessStatus {
 /// `--mcp`, and the identifier where it is not the program's own.
 fn command(identifier: &str) -> (PathBuf, Vec<String>) {
     let exe = std::env::current_exe().unwrap_or_default();
-    let running = if argus_service::admin::is_copy(&exe, identifier) {
+    let running = if vigie_service::admin::is_copy(&exe, identifier) {
         Running::AdminCopy
-    } else if argus_service::taskmgr::is_interface_copy(&exe) {
+    } else if vigie_service::taskmgr::is_interface_copy(&exe) {
         Running::InterfaceCopy
     } else {
         Running::Program
@@ -126,8 +126,8 @@ fn command(identifier: &str) -> (PathBuf, Vec<String>) {
     let program = program(
         exe,
         running,
-        || argus_service::admin::source(identifier),
-        || crate::autostart::installed(argus_app::config::product_name()),
+        || vigie_service::admin::source(identifier),
+        || crate::autostart::installed(vigie_app::config::product_name()),
     );
     let mut args = vec!["--mcp".to_owned()];
     if identifier != crate::default_identifier() {
@@ -149,7 +149,7 @@ enum Running {
 
 /// The program an AI client is to start for the running image `exe`: a
 /// copy's original, which lasts (an administrator copy's `source`, the
-/// `installed` argus.exe for an interface copy), or `exe` itself, as well
+/// `installed` vigie.exe for an interface copy), or `exe` itself, as well
 /// where the original is not known.
 fn program(
     exe: PathBuf,
@@ -175,7 +175,7 @@ fn start(host: &Host) -> Result<Server, u32> {
         client: Mutex::new(None),
     };
     let thread = std::thread::Builder::new()
-        .name("argus-ai-access".into())
+        .name("vigie-ai-access".into())
         .spawn(move || {
             let served = listener.serve(protocol::MAX_REQUEST, |request, bridge| {
                 respond(&sources, request, bridge)
@@ -291,12 +291,12 @@ impl Sources for HostSources {
     }
 
     fn services(&self) -> Result<Vec<ServiceInfo>, String> {
-        argus_app::commands::list_services(&self.host.app().services)
+        vigie_app::commands::list_services(&self.host.app().services)
             .map_err(|_| "The list of Windows services could not be read.".to_owned())
     }
 
     fn startup(&self) -> Vec<StartupItem> {
-        argus_app::commands::list_startup(&self.host.app().meta)
+        vigie_app::commands::list_startup(&self.host.app().meta)
     }
 
     fn now(&self) -> i64 {
@@ -312,8 +312,8 @@ impl Sources for HostSources {
     }
 }
 
-/// `argus --mcp`: the bridge an AI client starts, speaking MCP on standard
-/// input and output and asking the running Argus. It neither elevates nor
+/// `vigie --mcp`: the bridge an AI client starts, speaking MCP on standard
+/// input and output and asking the running Vigie. It neither elevates nor
 /// becomes an instance, and writes nothing but MCP to standard output.
 pub fn run_mode(identifier: &str) -> Option<i32> {
     if !std::env::args().skip(1).any(|arg| arg == "--mcp") {
@@ -321,14 +321,14 @@ pub fn run_mode(identifier: &str) -> Option<i32> {
     }
     // A client that starts the bridge again as soon as the installer ends it
     // would keep the installer from replacing this file (GitHub issue 699).
-    if std::env::current_exe().is_ok_and(|exe| argus_app::installing::underway(&exe)) {
-        eprintln!("argus --mcp: Argus is being updated; connect again once the update is done");
+    if std::env::current_exe().is_ok_and(|exe| vigie_app::installing::underway(&exe)) {
+        eprintln!("vigie --mcp: Vigie is being updated; connect again once the update is done");
         return Some(1);
     }
     let name = match user_pipe::name(identifier) {
         Ok(name) => name,
         Err(code) => {
-            eprintln!("argus --mcp: the pipe could not be named (error {code})");
+            eprintln!("vigie --mcp: the pipe could not be named (error {code})");
             return Some(1);
         }
     };
@@ -348,7 +348,7 @@ pub fn run_mode(identifier: &str) -> Option<i32> {
 }
 
 fn bridge_failure(error: &std::io::Error) -> String {
-    format!("argus --mcp: stdio: {}", argus_core::diagnostics::io(error))
+    format!("vigie --mcp: stdio: {}", vigie_core::diagnostics::io(error))
 }
 
 struct Bridge {
@@ -375,7 +375,7 @@ impl mcp::Backend for Bridge {
             Ok(Reply::Answer(answer)) => Ok(answer),
             Ok(Reply::Refused { message, .. }) => Err(message),
             Err(_) => Err(
-                "Argus answered in a form this program cannot read: the two are different versions. Restart Argus."
+                "Vigie answered in a form this program cannot read: the two are different versions. Restart Vigie."
                     .to_owned(),
             ),
         }
@@ -394,28 +394,28 @@ impl mcp::Backend for Bridge {
 fn unreachable_reason(identifier: &str, code: u32) -> String {
     match code {
         2 if crate::instance::running(identifier) => {
-            "AI access is turned off in Argus. Turn it on in Argus under Settings > AI access, then try again.".to_owned()
+            "AI access is turned off in Vigie. Turn it on in Vigie under Settings > AI access, then try again.".to_owned()
         }
-        2 => "Argus is not running. Start Argus, then try again.".to_owned(),
-        121 | 231 | 1460 => "Argus is busy answering another request. Try again.".to_owned(),
-        5 | 109 | 232 | 233 => "Argus did not answer: it answers only programs of the same Windows user that are not sandboxed. Start the AI client as that user, outside any sandbox.".to_owned(),
-        code => format!("Argus could not be reached (system error {code})."),
+        2 => "Vigie is not running. Start Vigie, then try again.".to_owned(),
+        121 | 231 | 1460 => "Vigie is busy answering another request. Try again.".to_owned(),
+        5 | 109 | 232 | 233 => "Vigie did not answer: it answers only programs of the same Windows user that are not sandboxed. Start the AI client as that user, outside any sandbox.".to_owned(),
+        code => format!("Vigie could not be reached (system error {code})."),
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::{Running, bridge_failure, cached_client, program};
-    use argus_core::process::ProcessRow;
-    use argus_core::{ProcessBirthMs, Snapshot};
     use std::path::PathBuf;
+    use vigie_core::process::ProcessRow;
+    use vigie_core::{ProcessBirthMs, Snapshot};
 
     #[test]
     fn a_copy_names_the_program_it_was_made_from() {
-        let installed = PathBuf::from(r"C:\Program Files\Argus\argus.exe");
-        let portable = PathBuf::from(r"D:\Contoso\Argus\argus.exe");
-        let interface = PathBuf::from(r"C:\Program Files\Argus Privileged\argus-taskmgr-ui.exe");
-        let admin = PathBuf::from(r"D:\Contoso\Copies\argus-admin.exe");
+        let installed = PathBuf::from(r"C:\Program Files\Vigie\vigie.exe");
+        let portable = PathBuf::from(r"D:\Contoso\Vigie\vigie.exe");
+        let interface = PathBuf::from(r"C:\Program Files\Vigie Privileged\vigie-taskmgr-ui.exe");
+        let admin = PathBuf::from(r"D:\Contoso\Copies\vigie-admin.exe");
         let found = |path: &PathBuf| {
             let path = path.clone();
             move || Some(path)
@@ -477,7 +477,7 @@ mod tests {
         let at = |ms| Some(ProcessBirthMs(ms));
         let earlier = sample(vec![
             row(10, 0, 1, "Contoso.exe"),
-            row(20, 10, 2, "argus.exe"),
+            row(20, 10, 2, "vigie.exe"),
         ]);
         let mut cache = None;
         assert_eq!(
@@ -491,7 +491,7 @@ mod tests {
         assert_eq!(cached_client(&mut cache, &earlier, 20, None), None);
         let later = sample(vec![
             row(11, 0, 3, "Contoso2.exe"),
-            row(20, 11, 4, "argus.exe"),
+            row(20, 11, 4, "vigie.exe"),
         ]);
         assert_eq!(
             cached_client(&mut cache, &later, 20, at(4)).as_deref(),
@@ -509,6 +509,6 @@ mod tests {
         let error = std::io::Error::new(std::io::ErrorKind::BrokenPipe, "ContosoPrivate");
         let detail = bridge_failure(&error);
         assert!(!detail.contains("ContosoPrivate"));
-        assert!(detail.contains(&argus_core::diagnostics::io(&error)));
+        assert!(detail.contains(&vigie_core::diagnostics::io(&error)));
     }
 }

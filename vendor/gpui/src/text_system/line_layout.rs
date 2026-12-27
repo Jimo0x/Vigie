@@ -16,16 +16,16 @@ use std::{
 
 use super::LineWrapper;
 
-#[path = "line_layout/argus_rtl_wrap.rs"]
-mod argus_rtl_wrap;
-pub(crate) use argus_rtl_wrap::direction_generation;
-pub use argus_rtl_wrap::{
+#[path = "line_layout/vigie_rtl_wrap.rs"]
+mod vigie_rtl_wrap;
+pub(crate) use vigie_rtl_wrap::direction_generation;
+pub use vigie_rtl_wrap::{
     is_right_to_left_interface, is_right_to_left_paragraph, set_right_to_left_interface,
 };
-#[path = "line_layout/argus_bidi_index.rs"]
-mod argus_bidi_index;
-#[path = "line_layout/argus_parked.rs"]
-mod argus_parked;
+#[path = "line_layout/vigie_bidi_index.rs"]
+mod vigie_bidi_index;
+#[path = "line_layout/vigie_parked.rs"]
+mod vigie_parked;
 
 /// A laid out and styled line of text
 #[derive(Default, Debug)]
@@ -494,8 +494,8 @@ pub struct WrappedLineLayout {
     /// The width of the line, if it was wrapped
     pub wrap_width: Option<Pixels>,
 
-    /// Argus patch: the key the line is cached under (see `argus_parked`).
-    pub(super) argus_key: Option<argus_parked::LineKey>,
+    /// Vigie patch: the key the line is cached under (see `vigie_parked`).
+    pub(super) vigie_key: Option<vigie_parked::LineKey>,
 }
 
 /// A boundary at which a line was wrapped
@@ -638,7 +638,7 @@ impl WrappedLineLayout {
 
     /// Returns the pixel position for the given byte index.
     pub fn position_for_index(&self, index: usize, line_height: Pixels) -> Option<Point<Pixels>> {
-        // Argus patch: see `argus_bidi_index`.
+        // Vigie patch: see `vigie_bidi_index`.
         if self.unwrapped_layout.goes_backward() {
             return self.position_for_index_backward(index, line_height);
         }
@@ -704,8 +704,8 @@ struct WrapScratch {
 struct LineLayoutCacheState {
     previous_frame: FrameCache,
     current_frame: FrameCache,
-    // Argus patch: see `argus_parked`.
-    parked: argus_parked::Parked,
+    // Vigie patch: see `vigie_parked`.
+    parked: vigie_parked::Parked,
 }
 
 #[derive(Default)]
@@ -832,7 +832,7 @@ impl LineLayoutCache {
             &mut previous_frame.wrapped_lines,
             &mut current_frame.wrapped_lines,
         );
-        // Argus patch: see `argus_parked`.
+        // Vigie patch: see `vigie_parked`.
         if parked.take_armed() {
             parked.park(&mut current_frame.lines);
         }
@@ -886,7 +886,7 @@ impl LineLayoutCache {
         } else {
             drop(state);
             let text = SharedString::from(text);
-            // Argus patch: see `argus_rtl_wrap`.
+            // Vigie patch: see `vigie_rtl_wrap`.
             let right_to_left = wrap_width.and_then(|wrap_width| {
                 self.wrap_right_to_left(&text, font_size, runs, wrap_width, max_lines)
             });
@@ -919,7 +919,7 @@ impl LineLayoutCache {
                 unwrapped_layout,
                 wrap_boundaries,
                 wrap_width,
-                argus_key: Some(argus_parked::LineKey(key.clone())),
+                vigie_key: Some(vigie_parked::LineKey(key.clone())),
             });
 
             let mut state = self.state.borrow_mut();
@@ -966,7 +966,7 @@ impl LineLayoutCache {
             current_frame,
             parked,
         } = &mut *state;
-        // Argus patch: see `argus_parked`.
+        // Vigie patch: see `vigie_parked`.
         let previous_frame_entry = previous_frame
             .lines
             .remove_entry(key)
@@ -1001,12 +1001,12 @@ impl LineLayoutCache {
     }
 
     fn clear_if_font_generation_changed(&self) -> usize {
-        // Argus patch: a change of the interface's direction counts as a
-        // change of fonts (`argus_rtl_wrap::direction_generation`).
+        // Vigie patch: a change of the interface's direction counts as a
+        // change of fonts (`vigie_rtl_wrap::direction_generation`).
         let font_generation = self
             .font_generation
             .load(Ordering::Acquire)
-            .wrapping_add(argus_rtl_wrap::direction_generation());
+            .wrapping_add(vigie_rtl_wrap::direction_generation());
         if self.cached_font_generation.load(Ordering::Acquire) == font_generation {
             return font_generation;
         }

@@ -18,7 +18,7 @@ pub(super) struct Record {
     state: state::State,
     displays: i32,
     taskbar: Option<u8>,
-    sample: argus_app::sampler::Activity,
+    sample: vigie_app::sampler::Activity,
     pub totals: Totals,
     caches: String,
 }
@@ -94,7 +94,7 @@ fn size(out: &mut String, key: &str, estimate: Option<Estimate>) {
 }
 
 pub(super) fn caches(host: HostStats) -> String {
-    use argus_core::history;
+    use vigie_core::history;
     let mut out = String::with_capacity(640);
     for (key, gauge) in [
         ("etw_batch", &memory::ETW_BATCH),
@@ -119,7 +119,7 @@ pub(super) fn caches(host: HostStats) -> String {
     ] {
         size(&mut out, key, gauge.read());
     }
-    let watch = argus_core::watch::memory();
+    let watch = vigie_core::watch::memory();
     for (key, estimate) in [
         ("meta", host.metadata.map(|m| m[0])),
         ("png", host.metadata.map(|m| m[1])),
@@ -153,7 +153,7 @@ impl Record {
     ) -> Self {
         use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CMONITORS};
         let gpu = memory_stats::snapshot();
-        let sample = argus_app::sampler::activity();
+        let sample = vigie_app::sampler::activity();
         if state.locked == "n/a" || state.session == "n/a" {
             let (locked, session) = state::session_info();
             if state.locked == "n/a" {
@@ -262,7 +262,7 @@ impl Record {
         let old = &previous.gpu;
         let main = u64::from(s.window != "n/a" && g.windows > 0);
         let popup = g.windows.saturating_sub(main + u64::from(s.desk_windows));
-        use argus_app::sampler::WindowState;
+        use vigie_app::sampler::WindowState;
         let pace = match self.sample.state {
             Some(WindowState::Shown) => "foreground",
             Some(WindowState::Minimized) => "minimized",
@@ -364,11 +364,11 @@ mod tests {
             },
             displays: 2,
             taskbar: Some(1),
-            sample: argus_app::sampler::Activity {
+            sample: vigie_app::sampler::Activity {
                 threads: Some(40),
                 interval_ms: 1000,
                 samples: 3610,
-                state: Some(argus_app::sampler::WindowState::Shown),
+                state: Some(vigie_app::sampler::WindowState::Shown),
                 at: Some(std::time::Instant::now()),
                 paused: false,
             },

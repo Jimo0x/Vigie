@@ -1,7 +1,7 @@
 //! The font families installed on the system, for the font choice: read
 //! with DirectWrite, the way the interface's text system finds them (the
 //! system collection's weight-width-slope families).
-use argus_view_logic::fonts::{self, Family};
+use vigie_view_logic::fonts::{self, Family};
 use windows::Win32::Graphics::DirectWrite::*;
 use windows::core::{BOOL, HSTRING, Interface};
 
@@ -98,7 +98,7 @@ fn system_collection(fresh: bool) -> Option<IDWriteFontCollection1> {
     match read() {
         Ok(collection) => collection,
         Err(error) => {
-            argus_core::diagnostics::warn(
+            vigie_core::diagnostics::warn(
                 "font families",
                 format!("code={:#010x}", error.code().0),
             );

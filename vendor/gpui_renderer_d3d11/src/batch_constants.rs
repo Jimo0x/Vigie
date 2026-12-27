@@ -1,4 +1,4 @@
-//! Argus patch: per-draw batch parameters in reusable constant buffers,
+//! Vigie patch: per-draw batch parameters in reusable constant buffers,
 //! bound by offset where the device supports D3D11.1 offsetting.
 use super::*;
 

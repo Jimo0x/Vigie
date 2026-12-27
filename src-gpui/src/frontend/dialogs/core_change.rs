@@ -5,8 +5,8 @@ use super::*;
 use crate::app_command::{
     AppCommand, CoreEdit, CoreReply, CoreRequest, HostActionError, RequestMeta,
 };
-use argus_core::actions::{CoreChange, CoreLimits, Processors};
-use argus_view_logic::cores::{Layout, Settled, undo};
+use vigie_core::actions::{CoreChange, CoreLimits, Processors};
+use vigie_view_logic::cores::{Layout, Settled, undo};
 
 /// A notice with a button stays long enough to reach it.
 const UNDO_MS: u64 = 8000;
@@ -157,7 +157,7 @@ impl Desktop {
             };
             let error = self.action_cause("set_cores", Some(*pid), &meta, error);
             let text = if failed.len() == total {
-                argus_core::i18n::format(
+                vigie_core::i18n::format(
                     &format!("{scope}.failed"),
                     &[("name", &request.name), ("error", &error)],
                 )
@@ -194,7 +194,7 @@ impl Desktop {
         };
         let (as_asked, key, numbers) = outcome(reply, &layout);
         let cores = numbers.map_or_else(String::new, |numbers| cores::named(&layout, &numbers));
-        let text = argus_core::i18n::format(
+        let text = vigie_core::i18n::format(
             &format!("{scope}.{key}"),
             &[
                 ("name", &request.name),
@@ -242,9 +242,9 @@ impl Desktop {
 mod tests {
     use super::{for_process, outcome, taken_back};
     use crate::app_command::{CoreEdit, CoreReply, CoreRequest, HostActionError};
-    use argus_core::actions::{ActionError, CoreChange, CoreLimits, Processors};
-    use argus_core::hardware::{CpuInfo, CpuThread};
-    use argus_view_logic::cores::Layout;
+    use vigie_core::actions::{ActionError, CoreChange, CoreLimits, Processors};
+    use vigie_core::hardware::{CpuInfo, CpuThread};
+    use vigie_view_logic::cores::Layout;
 
     fn layout() -> Layout {
         let mut cpu = CpuInfo::default();

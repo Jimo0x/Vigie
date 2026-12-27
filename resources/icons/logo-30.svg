@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 30" width="30" height="30">
-  <!-- Argus at 30 px: whole pixels, 4 × 3 dots. -->
+  <!-- Vigie at 30 px: whole pixels, 4 × 3 dots. -->
   <rect x="1" y="1" width="28" height="28" rx="6.5" fill="#1f2228"/>
   <rect x="1.5" y="1.5" width="27" height="27" rx="6" fill="none" stroke="#fff" stroke-opacity="0.2"/>
   <g fill="#4cc2ff">

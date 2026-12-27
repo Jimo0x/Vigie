@@ -1,4 +1,4 @@
-//! The Windows contact lifetimes and GPUI gesture path used by Argus.
+//! The Windows contact lifetimes and GPUI gesture path used by Vigie.
 extern crate gpui_test as gpui;
 
 #[path = "../../vendor/gpui_platform_windows/src/touch.rs"]

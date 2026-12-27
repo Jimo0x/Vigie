@@ -1,4 +1,4 @@
-//! Argus patch: the glyphs of a right-to-left run placed where DirectWrite
+//! Vigie patch: the glyphs of a right-to-left run placed where DirectWrite
 //! draws them, and its clusters in visual order.
 use super::*;
 

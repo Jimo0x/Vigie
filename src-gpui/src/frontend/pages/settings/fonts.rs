@@ -12,9 +12,9 @@ use super::*;
 use crate::frontend::monitors::MonitorPatch;
 use crate::frontend::theme::Chosen;
 use crate::frontend::widgets::{ButtonExt, Tone};
-use argus_view_logic::fonts::{self, Family, FontRole};
 use gpui_kit::component::dialog::Dialog;
 use std::cell::RefCell;
+use vigie_view_logic::fonts::{self, Family, FontRole};
 
 /// The list's rows, as high as a drop-down list's.
 const ROW: f32 = 32.;
@@ -146,7 +146,7 @@ impl Desktop {
         match target {
             FontTarget::Theme(role) => appearance::saved_family(&self.prefs, role),
             FontTarget::Taskbar => {
-                argus_core::monitors::font_family(&self.held.settings.taskbar_monitor.font)
+                vigie_core::monitors::font_family(&self.held.settings.taskbar_monitor.font)
             }
         }
     }
@@ -273,7 +273,7 @@ impl Desktop {
     /// The last catalog is usable only in the language it was read in.
     fn current_families(&self) -> Option<&[Family]> {
         let (language, families) = self.overlay.fonts.families.as_ref()?;
-        (*language == argus_core::i18n::revision()).then_some(families.as_slice())
+        (*language == vigie_core::i18n::revision()).then_some(families.as_slice())
     }
 
     /// Show the picker's localized name on the first frame by looking up
@@ -285,14 +285,14 @@ impl Desktop {
         {
             return family.shown.clone();
         }
-        let language = argus_core::i18n::revision();
+        let language = vigie_core::i18n::revision();
         let mut names = self.overlay.fonts.names.borrow_mut();
         if let Some((read_in, shown)) = names.get(name)
             && *read_in == language
         {
             return shown.clone();
         }
-        let shown = crate::system_fonts::shown_family(name, argus_core::i18n::shown_tag())
+        let shown = crate::system_fonts::shown_family(name, vigie_core::i18n::shown_tag())
             .unwrap_or_else(|| name.to_owned());
         names.insert(name.to_owned(), (language, shown.clone()));
         shown
@@ -361,16 +361,16 @@ impl Desktop {
         if self.overlay.fonts.reading.is_some() {
             return;
         }
-        let language = argus_core::i18n::revision();
+        let language = vigie_core::i18n::revision();
         self.overlay.fonts.reading = Some(cx.spawn_in(window, async move |this, cx| {
             let families = cx
                 .background_executor()
                 .spawn(async move {
                     let mut families = crate::system_fonts::installed_families(
-                        argus_core::i18n::shown_tag(),
+                        vigie_core::i18n::shown_tag(),
                         &fonts::shown_sample(),
                     );
-                    fonts::sort(&mut families, argus_view_logic::collation::compare);
+                    fonts::sort(&mut families, vigie_view_logic::collation::compare);
                     families
                 })
                 .await;

@@ -297,7 +297,7 @@ pub enum HotkeyError {
         shortcut: String,
         issue: Issue,
     },
-    /// Registered by Windows or another program (or another Argus).
+    /// Registered by Windows or another program (or another Vigie).
     Taken {
         shortcut: String,
     },

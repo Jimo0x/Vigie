@@ -1,13 +1,13 @@
 //! The hardware support report (`ModalKind::HardwareSupport`): what is
-//! missing, everything the report says, and the ways to pass it on. Argus
+//! missing, everything the report says, and the ways to pass it on. Vigie
 //! sends nothing itself.
 use super::super::*;
 use super::Modal;
 use crate::app_command::{AppCommand, RequestMeta};
 use crate::frontend::hardware_support::{SupportScope, gap_text};
 use crate::frontend::layout::anchor_probe;
-use argus_core::hardware::{SmuSampleState, SupportGap};
 use gpui_kit::component::dialog::Dialog;
+use vigie_core::hardware::{SmuSampleState, SupportGap};
 use widgets::{ButtonExt, Tone};
 
 /// The preview's height: some lines to check, with the buttons still in view.

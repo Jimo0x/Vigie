@@ -1,5 +1,5 @@
 // Run the real NSIS uninstall body synchronously from an external copy.
-// Keeping EXEDIR different from INSTDIR also preserves Argus's uninstall hooks.
+// Keeping EXEDIR different from INSTDIR also preserves Vigie's uninstall hooks.
 import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
@@ -9,11 +9,11 @@ const script = String.raw`
 $ErrorActionPreference = "Stop"
 [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 $OutputEncoding = [Console]::OutputEncoding
-$directory = $env:ARGUS_SMOKE_DIRECTORY
-$key = $env:ARGUS_SMOKE_UNINSTALL_KEY
+$directory = $env:VIGIE_SMOKE_DIRECTORY
+$key = $env:VIGIE_SMOKE_UNINSTALL_KEY
 $uninstaller = Join-Path $PSScriptRoot "uninstall.exe"
-$timeout = [int]$env:ARGUS_SMOKE_TIMEOUT_MS
-$files = @("argus.exe", "uninstall.exe") | ForEach-Object { Join-Path $directory $_ }
+$timeout = [int]$env:VIGIE_SMOKE_TIMEOUT_MS
+$files = @("vigie.exe", "uninstall.exe") | ForEach-Object { Join-Path $directory $_ }
 if (-not (Test-Path -LiteralPath $key)) { throw "Uninstall entry missing before uninstall: $key" }
 foreach ($file in $files) {
   if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw "Installed file missing before uninstall: $file" }
@@ -47,7 +47,7 @@ throw "Uninstall incomplete after $timeout ms."
 
 export function uninstallSmoke(directory, {
   runnerTemp = process.env.RUNNER_TEMP,
-  uninstallKey = "HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Argus",
+  uninstallKey = "HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Vigie",
   timeoutMs = 60_000,
 } = {}) {
   if (process.platform !== "win32") throw new Error("Uninstall smoke checks require Windows.");
@@ -60,7 +60,7 @@ export function uninstallSmoke(directory, {
   }
   if (!Number.isInteger(timeoutMs) || timeoutMs < 200 || timeoutMs > 300_000) throw new Error("Invalid uninstall timeout.");
   if (!existsSync(join(target, "uninstall.exe"))) throw new Error("The installed uninstaller is missing.");
-  const scratch = mkdtempSync(join(root, "argus-uninstall-smoke-"));
+  const scratch = mkdtempSync(join(root, "vigie-uninstall-smoke-"));
   try {
     copyFileSync(join(target, "uninstall.exe"), join(scratch, "uninstall.exe"));
     const file = join(scratch, "run.ps1");
@@ -71,9 +71,9 @@ export function uninstallSmoke(directory, {
       encoding: "utf8", windowsHide: true, timeout: timeoutMs * 2 + 60_000,
       env: {
         ...process.env,
-        ARGUS_SMOKE_DIRECTORY: target,
-        ARGUS_SMOKE_UNINSTALL_KEY: uninstallKey,
-        ARGUS_SMOKE_TIMEOUT_MS: String(timeoutMs),
+        VIGIE_SMOKE_DIRECTORY: target,
+        VIGIE_SMOKE_UNINSTALL_KEY: uninstallKey,
+        VIGIE_SMOKE_TIMEOUT_MS: String(timeoutMs),
       },
     };
     let result = spawnSync("pwsh", ["-NoProfile", "-NonInteractive", "-File", file], options);

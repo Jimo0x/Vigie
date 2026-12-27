@@ -59,7 +59,7 @@ impl Render for TableFrame {
         }
         // The process list's held headings (`groups`): planned before the
         // table renders, from where it is scrolled, over the list below the
-        // header. The rows Argus draws come with their own (`body`).
+        // header. The rows Vigie draws come with their own (`body`).
         let groups = self.state.update(cx, |state, cx| {
             let delegate = state.delegate_mut();
             if own_rows || delegate.page != Page::Processes {
@@ -121,7 +121,7 @@ impl Render for TableFrame {
             )
             // The component's table takes the wheel all over itself for its
             // rows, which keeps it from an ancestor's scrolling; with the
-            // rows Argus draws it has none to do that for.
+            // rows Vigie draws it has none to do that for.
             .when(own_rows, |d| {
                 d.child(
                     div()
@@ -613,7 +613,7 @@ impl Desktop {
                 || delegate.font_size != theme::font(12.)
                 || delegate.font_epoch != theme::font_epoch()
                 || delegate.bits != bits
-                || delegate.language != argus_core::i18n::revision()
+                || delegate.language != vigie_core::i18n::revision()
                 || delegate.byte_unit != ByteUnit::current()
         };
         let totals = if stale {

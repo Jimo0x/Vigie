@@ -4,7 +4,7 @@ use super::*;
 pub(super) fn enabled() -> bool {
     static ENABLED: OnceLock<bool> = OnceLock::new();
     *ENABLED
-        .get_or_init(|| diagnostics() || std::env::var_os("ARGUS_GPUI_CHART_DECISIONS").is_some())
+        .get_or_init(|| diagnostics() || std::env::var_os("VIGIE_GPUI_CHART_DECISIONS").is_some())
 }
 
 impl ChartComposition {

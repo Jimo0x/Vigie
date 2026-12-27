@@ -1,12 +1,12 @@
 //! Only inspection data adapts here. The same DataTable as the main lists owns
 //! virtual rows, headers, column resizing, keyboard selection and accessibility.
 use super::*;
-use argus_core::inspector::{Entry, Report};
-use argus_view_logic::inspector::cells;
 use gpui_kit::component::{
     Sizable,
     table::{Column, DataTable, TableDelegate, TableState},
 };
+use vigie_core::inspector::{Entry, Report};
+use vigie_view_logic::inspector::cells;
 
 pub(in crate::frontend) struct InspectionTable {
     kind: Kind,
@@ -14,7 +14,7 @@ pub(in crate::frontend) struct InspectionTable {
     columns: Vec<Column>,
     width: f32,
     font: Pixels,
-    language: argus_core::i18n::Revision,
+    language: vigie_core::i18n::Revision,
     horizontal: Option<ScrollHandle>,
 }
 
@@ -196,7 +196,7 @@ impl Desktop {
         // Match the modal's width and account for body padding and table rails.
         let width = (f32::from(window.bounds().size.width) - 80.).clamp(240., 916.);
         let font = theme::font(13.);
-        let language = argus_core::i18n::revision();
+        let language = vigie_core::i18n::revision();
         let table = self
             .overlay
             .inspector_table

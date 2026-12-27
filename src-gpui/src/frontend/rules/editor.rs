@@ -3,9 +3,9 @@
 use super::list::{IO_PRIORITIES, MEMORY_PRIORITIES, PRIORITIES};
 use super::*;
 use crate::frontend::dialogs::{SHARED_HOSTS, chip_name};
-use argus_core::actions::Priority;
-use argus_core::rules::RuleStats;
-use argus_view_logic::cores::Means;
+use vigie_core::actions::Priority;
+use vigie_core::rules::RuleStats;
+use vigie_view_logic::cores::Means;
 use widgets::Tone;
 
 /// The widest the cards get, and what is around them in the window.
@@ -560,7 +560,7 @@ fn rule_done(rule: &ProcessRule, stats: RuleStats) -> String {
     ]
     .into_iter()
     .filter(|(count, _)| *count > 0)
-    .map(|(count, key)| argus_core::i18n::format(key, &[("count", &count.to_string())]))
+    .map(|(count, key)| vigie_core::i18n::format(key, &[("count", &count.to_string())]))
     .collect();
     if parts.is_empty() {
         return label("settings.rules.summary.notSeen");

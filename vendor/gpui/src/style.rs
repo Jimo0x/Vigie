@@ -1,5 +1,5 @@
-#[path = "style/argus_mirror.rs"]
-mod argus_mirror;
+#[path = "style/vigie_mirror.rs"]
+mod vigie_mirror;
 use std::{
     hash::{Hash, Hasher},
     iter, mem,
@@ -18,7 +18,7 @@ use refineable::Refineable;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-/// Argus patch: a transform carried in a style ([`Styled::paint_transform`]),
+/// Vigie patch: a transform carried in a style ([`Styled::paint_transform`]),
 /// with the same meaning as a [`crate::LiveTransform`]'s value. Being part of
 /// the style, it also reaches an element that another component builds from a
 /// style refinement, such as a dialog surface whose opacity and shadow the
@@ -335,7 +335,7 @@ pub struct Style {
     /// The opacity of this element
     pub opacity: Option<f32>,
 
-    /// Argus patch: a transform this element is painted inside, about the
+    /// Vigie patch: a transform this element is painted inside, about the
     /// centre of its bounds (see [`PaintTransform`]).
     pub paint_transform: Option<PaintTransform>,
 
@@ -681,8 +681,8 @@ impl Style {
         self.overflow_mask_sides(bounds, rem_size, false)
     }
 
-    /// Argus patch: `overflow_mask` for a box whose sides are `mirrored` (see
-    /// `argus_mirror`).
+    /// Vigie patch: `overflow_mask` for a box whose sides are `mirrored` (see
+    /// `vigie_mirror`).
     pub(crate) fn overflow_mask_sides(
         &self,
         bounds: Bounds<Pixels>,
@@ -703,7 +703,7 @@ impl Style {
                     .is_some_and(|color| !color.is_transparent())
                 {
                     let border =
-                        argus_mirror::edges(self.border_widths.to_pixels(rem_size), mirrored);
+                        vigie_mirror::edges(self.border_widths.to_pixels(rem_size), mirrored);
                     min.x += border.left;
                     max.x -= border.right;
                     min.y += border.top;
@@ -747,8 +747,8 @@ impl Style {
         self.paint_sides(bounds, mirrored, window, cx, continuation);
     }
 
-    /// Argus patch: `paint` for a box whose sides are `mirrored` (see
-    /// `argus_mirror`).
+    /// Vigie patch: `paint` for a box whose sides are `mirrored` (see
+    /// `vigie_mirror`).
     pub(crate) fn paint_sides(
         &self,
         bounds: Bounds<Pixels>,
@@ -757,7 +757,7 @@ impl Style {
         cx: &mut App,
         continuation: impl FnOnce(&mut Window, &mut App),
     ) {
-        // Argus patch: an element whose hover style only fills it left its
+        // Vigie patch: an element whose hover style only fills it left its
         // two fills here; its background is then a quad that takes the hover
         // fill in place (see `Window::paint_hover_background`).
         let hover = window.pending_hover_background.take();
@@ -773,8 +773,8 @@ impl Style {
         }
 
         let rem_size = window.rem_size();
-        // Argus patch: see `argus_mirror`.
-        let corner_radii = argus_mirror::corners(
+        // Vigie patch: see `vigie_mirror`.
+        let corner_radii = vigie_mirror::corners(
             self.corner_radii
                 .to_pixels(rem_size)
                 .clamp_radii_for_quad_size(bounds.size),
@@ -818,7 +818,7 @@ impl Style {
 
         if self.is_border_visible() {
             let border_widths =
-                argus_mirror::edges(self.border_widths.to_pixels(rem_size), mirrored);
+                vigie_mirror::edges(self.border_widths.to_pixels(rem_size), mirrored);
             let mut background = self.border_color.unwrap_or_default();
             background.a = 0.;
             window.paint_quad(quad(

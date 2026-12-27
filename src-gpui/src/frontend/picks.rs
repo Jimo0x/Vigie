@@ -1,4 +1,4 @@
-//! Several process rows picked together (`argus_view_logic::selection`):
+//! Several process rows picked together (`vigie_view_logic::selection`):
 //! Ctrl or Shift with a click or an arrow key, and Ctrl+A. What acts on the
 //! selected row acts on all of them then: the row menu, Delete, the copies
 //! and the details pane.
@@ -38,7 +38,7 @@ fn pickable(rows: &[Row]) -> Vec<&str> {
 
 /// Every process of `rows`, once each: an app's row picked with one of its
 /// processes acts on that process once.
-pub(super) fn picked_members<'a>(rows: &[&'a Row]) -> Vec<&'a argus_core::ProcessRow> {
+pub(super) fn picked_members<'a>(rows: &[&'a Row]) -> Vec<&'a vigie_core::ProcessRow> {
     let mut seen = HashSet::new();
     rows.iter()
         .flat_map(|row| row.members())
@@ -360,8 +360,8 @@ impl Desktop {
 mod tests {
     // Named imports keep the glob-imported GPUI `test` macro out of scope.
     use super::{Row, picked_members};
-    use argus_core::{ProcessBirthMs, ProcessRow, Snapshot};
     use std::sync::Arc;
+    use vigie_core::{ProcessBirthMs, ProcessRow, Snapshot};
 
     #[test]
     fn copied_column_preserves_missing_cells_and_empty_lines() {

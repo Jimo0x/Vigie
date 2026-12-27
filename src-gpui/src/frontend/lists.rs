@@ -9,11 +9,11 @@ use super::collation::{self, SortKey};
 use super::model::{Row, boolean};
 use super::theme::label;
 use super::*;
-use argus_core::ProcessRow;
-use argus_core::connections::Connection;
-use argus_core::services::ServiceInfo;
-use argus_core::startup::StartupItem;
 use std::cmp::Ordering;
+use vigie_core::ProcessRow;
+use vigie_core::connections::Connection;
+use vigie_core::services::ServiceInfo;
+use vigie_core::startup::StartupItem;
 
 /// What a connection row shows of the process that owns it.
 #[derive(Clone, Debug, PartialEq)]
@@ -22,7 +22,7 @@ pub(super) struct Owner {
     pub name: String,
     pub description: String,
     pub icon: Option<u32>,
-    pub source: argus_view_logic::process_icon::Source,
+    pub source: vigie_view_logic::process_icon::Source,
     pub windows: bool,
 }
 
@@ -82,7 +82,7 @@ pub(super) fn owners(processes: &[ProcessRow], connections: &[Arc<Connection>]) 
                     name: p.name.as_ref().to_owned(),
                     description: p.description.as_deref().unwrap_or("").to_owned(),
                     icon: p.icon,
-                    source: argus_view_logic::process_icon::Source::of(p),
+                    source: vigie_view_logic::process_icon::Source::of(p),
                     windows: p.windows_process,
                 },
             )
@@ -193,22 +193,22 @@ fn service_order(s: &ServiceInfo, column: tables::ServiceSort) -> Order {
 /// The language a list's rows are ordered in.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum Language {
-    Shown(argus_core::i18n::Revision),
+    Shown(vigie_core::i18n::Revision),
     /// Whatever the process's is.
     #[cfg(test)]
-    Named(argus_core::i18n::Locale),
+    Named(vigie_core::i18n::Locale),
 }
 
 impl Language {
     pub(super) fn shown() -> Self {
-        Self::Shown(argus_core::i18n::revision())
+        Self::Shown(vigie_core::i18n::revision())
     }
     /// How the text for `key` compares.
     fn order(self, texts: &[String]) -> Order {
         let text = |key: &String| match self {
-            Self::Shown(_) => argus_core::i18n::text(key),
+            Self::Shown(_) => vigie_core::i18n::text(key),
             #[cfg(test)]
-            Self::Named(locale) => argus_core::i18n::text_in(locale, key),
+            Self::Named(locale) => vigie_core::i18n::text_in(locale, key),
         };
         let shown = texts.iter().map(text).collect::<Vec<_>>().join(" · ");
         Order::Key(match self {
@@ -261,7 +261,7 @@ fn connection_order(c: &Connection, column: tables::ConnectionSort, owners: &Own
 /// The rows of a service, startup or connection list, in the page's order with
 /// pinned rows first, as the tables show them.
 pub(super) fn list_rows(spec: &ListSpec, source: ListSource<'_>, owners: &Owners) -> Vec<Row> {
-    use argus_view_logic::search_filter::{
+    use vigie_view_logic::search_filter::{
         Clause, SearchScope, StructuredQuery, matches_bool, matches_enum, matches_protocol,
         number_starts_with,
     };
@@ -612,8 +612,8 @@ fn app_key<'a>(row: &Row, owners: &'a Owners) -> &'a str {
 /// one connection gets a heading that folds them; it shows them only when
 /// opened (`ListSpec::opened`), or while a search narrows the list.
 fn group_connections(rows: Vec<Row>, spec: &ListSpec, owners: &Owners) -> Vec<Row> {
-    let searching = !argus_view_logic::search_filter::is_blank(
-        argus_view_logic::search_filter::SearchScope::Network,
+    let searching = !vigie_view_logic::search_filter::is_blank(
+        vigie_view_logic::search_filter::SearchScope::Network,
         &spec.query,
     );
     let mut order = Vec::new();
@@ -972,13 +972,13 @@ mod tests {
     // Not the glob: the frontend's imports bring GPUI's own `test` attribute.
     use super::tables::{ServiceSort, Sort, SortColumn, StartupSort};
     use super::{Language, ListSource, ListSpec, Page, Row, collation, list_rows, owners};
-    use argus_core::ProcessRow;
-    use argus_core::connections::Connection;
-    use argus_core::services::ServiceInfo;
-    use argus_core::startup::StartupItem;
-    use argus_view_logic::model::RowKind;
     use serde_json::{Value, json};
     use std::sync::Arc;
+    use vigie_core::ProcessRow;
+    use vigie_core::connections::Connection;
+    use vigie_core::services::ServiceInfo;
+    use vigie_core::startup::StartupItem;
+    use vigie_view_logic::model::RowKind;
 
     /// The connection list ordered by its column of that key.
     fn spec(sort: &str, descending: bool, query: &str, marks: Value) -> ListSpec {
@@ -1384,7 +1384,7 @@ mod tests {
 
     #[test]
     fn startup_location_sort_uses_the_displayed_source_in_the_list_locale() {
-        use argus_core::i18n::Locale;
+        use vigie_core::i18n::Locale;
         crate::catalog::register();
         let mut list_spec = spec("name", false, "", json!({}));
         list_spec.page = Page::Startup;
@@ -1425,7 +1425,7 @@ mod tests {
             // the process's.
             let mut expected = locations.map(|location| {
                 let shown =
-                    argus_core::i18n::text_in(locale, &format!("startup.location.{location}"));
+                    vigie_core::i18n::text_in(locale, &format!("startup.location.{location}"));
                 (
                     collation::key_for(locale.tag(), &shown),
                     format!("{location}|Contoso"),
@@ -1445,7 +1445,7 @@ mod tests {
 
     #[test]
     fn startup_trigger_sort_follows_the_shown_trigger_text() {
-        use argus_core::i18n::Locale;
+        use vigie_core::i18n::Locale;
         crate::catalog::register();
         let mut list_spec = spec("name", false, "", json!({}));
         list_spec.page = Page::Startup;
@@ -1469,8 +1469,8 @@ mod tests {
                 &Default::default(),
             );
             let keys: Vec<_> = rows.iter().map(|row| row.key.to_string()).collect();
-            let logon = argus_core::i18n::text_in(locale, "startup.trigger.logon");
-            let time = argus_core::i18n::text_in(locale, "startup.trigger.time");
+            let logon = vigie_core::i18n::text_in(locale, "startup.trigger.logon");
+            let time = vigie_core::i18n::text_in(locale, "startup.trigger.time");
             let mut expected = vec![
                 (
                     collation::key_for(locale.tag(), ""),

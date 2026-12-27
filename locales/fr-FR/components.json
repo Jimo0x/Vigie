@@ -33,22 +33,22 @@
     },
     "show": {
       "title": "Afficher l’icône dans la zone de notification",
-      "desc": "Désactivé, Argus continue de s’exécuter en arrière-plan ; l’échantillonnage, l’historique et les règles se poursuivent.",
-      "exits": "Masquer l’icône n’affecte ni l’échantillonnage, ni l’historique, ni les règles. La fermeture de la fenêtre quitte Argus au lieu de le laisser en arrière-plan.",
-      "onlyRelaunch": "Le raccourci global, le moniteur de barre des tâches et le moniteur de bureau sont désactivés : une fois la fenêtre fermée, seul un nouveau lancement d’Argus la rouvre."
+      "desc": "Désactivé, Vigie continue de s’exécuter en arrière-plan ; l’échantillonnage, l’historique et les règles se poursuivent.",
+      "exits": "Masquer l’icône n’affecte ni l’échantillonnage, ni l’historique, ni les règles. La fermeture de la fenêtre quitte Vigie au lieu de le laisser en arrière-plan.",
+      "onlyRelaunch": "Le raccourci global, le moniteur de barre des tâches et le moniteur de bureau sont désactivés : une fois la fenêtre fermée, seul un nouveau lancement d’Vigie la rouvre."
     },
     "hide": {
       "title": "Masquer l’icône de la zone de notification ?",
       "confirm": "Masquer l’icône",
-      "body": "Une fois masquée, relancez Argus pour rouvrir la fenêtre. L’échantillonnage et les règles continuent en arrière-plan.",
+      "body": "Une fois masquée, relancez Vigie pour rouvrir la fenêtre. L’échantillonnage et les règles continuent en arrière-plan.",
       "toast": "Icône masquée. Vous pouvez la réafficher à tout moment dans Composants."
     },
     "closeQuit": {
-      "title": "Quitter Argus ?",
+      "title": "Quitter Vigie ?",
       "body": {
-        "both": "Le moniteur de barre des tâches et le moniteur de bureau se fermeront avec Argus. « Continuer » active « Continuer en arrière-plan après la fermeture ».",
-        "taskbar": "Le moniteur de barre des tâches se fermera avec Argus. « Continuer » active « Continuer en arrière-plan après la fermeture ».",
-        "desktop": "Le moniteur de bureau se fermera avec Argus. « Continuer » active « Continuer en arrière-plan après la fermeture »."
+        "both": "Le moniteur de barre des tâches et le moniteur de bureau se fermeront avec Vigie. « Continuer » active « Continuer en arrière-plan après la fermeture ».",
+        "taskbar": "Le moniteur de barre des tâches se fermera avec Vigie. « Continuer » active « Continuer en arrière-plan après la fermeture ».",
+        "desktop": "Le moniteur de bureau se fermera avec Vigie. « Continuer » active « Continuer en arrière-plan après la fermeture »."
       },
       "keep": "Continuer",
       "quit": "Quitter quand même",
@@ -226,7 +226,7 @@
   },
   "desktop": {
     "title": "Moniteur de bureau",
-    "desc": "Affiche les mesures choisies dans une petite fenêtre sur le bureau. Double-cliquez pour ouvrir Argus et cliquez avec le bouton droit pour ouvrir le menu.",
+    "desc": "Affiche les mesures choisies dans une petite fenêtre sur le bureau. Double-cliquez pour ouvrir Vigie et cliquez avec le bouton droit pour ouvrir le menu.",
     "color": {
       "title": "Couleur des valeurs",
       "desc": "Couleur des valeurs à l’état normal ; change selon les seuils en cas de dépassement.",
@@ -262,13 +262,13 @@
     },
     "clickThrough": {
       "title": "Laisser passer les clics",
-      "desc": "Les clics et les glissements atteignent la fenêtre située en dessous. Une fois activée, cette option se désactive depuis la fenêtre d’Argus."
+      "desc": "Les clics et les glissements atteignent la fenêtre située en dessous. Une fois activée, cette option se désactive depuis la fenêtre d’Vigie."
     },
     "opacity": {
       "title": "Opacité"
     },
     "menu": {
-      "open": "Ouvrir Argus",
+      "open": "Ouvrir Vigie",
       "topmost": "Toujours au premier plan",
       "locked": "Verrouiller la position",
       "settings": "Modifier le moniteur de bureau…",
@@ -283,7 +283,7 @@
     },
     "background": {
       "title": "Opacité de l’arrière-plan",
-      "fixed": "Argus s’exécute avec des fenêtres opaques ; ce réglage est sans effet."
+      "fixed": "Vigie s’exécute avec des fenêtres opaques ; ce réglage est sans effet."
     },
     "zoom": {
       "title": "Zoom"
@@ -516,14 +516,14 @@
     }
   },
   "panel": {
-    "label": "Panneau rapide d’Argus",
-    "open": "Ouvrir Argus",
+    "label": "Panneau rapide d’Vigie",
+    "open": "Ouvrir Vigie",
     "busiest": "Les plus actifs",
     "update": "La version {version} est prête",
     "updateHint": "Voir les nouveautés et installer",
     "install": "Mettre à jour",
     "settings": "Paramètres de la zone de notification",
-    "quit": "Quitter Argus"
+    "quit": "Quitter Vigie"
   },
   "card": {
     "click": "Clic : afficher ou masquer la fenêtre",

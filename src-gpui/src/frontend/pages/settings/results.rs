@@ -26,11 +26,11 @@ impl Desktop {
                     _ => None,
                 };
                 let action = self.overlay.privilege_action.take();
-                if action == Some(argus_service::ManageServiceAction::Uninstall) {
+                if action == Some(vigie_service::ManageServiceAction::Uninstall) {
                     // A registration another program still holds is on its
                     // way out: the card says what it waits for.
                     if status.is_some_and(|status| {
-                        status.state == argus_service::ServiceState::NotInstalled
+                        status.state == vigie_service::ServiceState::NotInstalled
                     }) {
                         self.notify_toast(
                             ToastKind::Success,
@@ -58,7 +58,7 @@ impl Desktop {
                 self.notify_toast(
                     ToastKind::Success,
                     label(
-                        if action == Some(argus_service::taskmgr::ManageTaskmgrAction::Restore) {
+                        if action == Some(vigie_service::taskmgr::ManageTaskmgrAction::Restore) {
                             "settings.taskManager.restored"
                         } else {
                             "settings.taskManager.enabled"
@@ -211,7 +211,7 @@ impl Desktop {
                 };
                 // What the history page learned of the programs run here stays.
                 let prefs =
-                    argus_app::settings::transfer::merge_preferences(&prefs, self.prefs.values());
+                    vigie_app::settings::transfer::merge_preferences(&prefs, self.prefs.values());
                 let prefs_write = self.prefs.replace(prefs);
                 self.request(
                     AppCommand::FinishConfigImport {
@@ -260,7 +260,7 @@ impl Desktop {
         cx: &mut Context<Self>,
     ) -> bool {
         use crate::app_command::{AppCommand, HostActionError, RequestMeta};
-        let wrapped = |key: &str| argus_core::i18n::format(key, &[("error", &message)]);
+        let wrapped = |key: &str| vigie_core::i18n::format(key, &[("error", &message)]);
         // As the card shows it, with the guide's section on resolving it.
         let failure = || CardError::new(message.to_owned(), error.help());
         match command {
@@ -453,7 +453,7 @@ impl Desktop {
                     && matches!(
                         error,
                         HostActionError::Transfer {
-                            op: argus_app::settings::transfer::TransferOp::ImportApply,
+                            op: vigie_app::settings::transfer::TransferOp::ImportApply,
                             ..
                         }
                     )

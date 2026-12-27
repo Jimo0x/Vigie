@@ -1,7 +1,7 @@
 {
-  "about": "核对指针停在任务栏监控的读数上时打开的读数卡片。`taskbarCard` 取读数的键（如 `cpu`、`network`），在读数上方打开设备卡片，显示设备名与型号、主数值与最近 60 次采样的曲线、三项数据、占用最高的五个应用（合计同一应用的进程，带进程数、GPU 引擎与占比条）、其余进程的合计，以及“在性能页打开”“查看历史”。`tray.detail` 给出设备、列出的应用与性能页的设备。模拟快照未开启内核传感器，CPU 卡片的温度写作状态词（`tray.detail.quiet`），三项数据下方说明原因并带转到内核传感器卡片的按钮（`tray.detail.sensors`）。磁盘卡片提示启用特权服务。移到另一设备时卡片滑到该读数上方，新内容在途中淡入。切换到另一列时在途中检查 `tray.gliding` 与 `tray.rect` 并截图，同一列上下两项只换内容。停在没有卡片的读数（电池）上时卡片关闭。任务栏监控的 `card` 为 false 时，停在读数或“+N”上均不打开卡片，已打开的卡片关闭，桌面监控的同名设置独立生效。`taskbarCardMenu` 模拟单击某一行的“⋯”，打开该应用的菜单（转到进程、打开文件位置、结束进程）。捕获深色主题下 CPU、内存、GPU、网络、磁盘的卡片与行菜单，以及浅色主题和左侧垂直任务栏上的 CPU 卡片。开头用 `sample` 补充曲线数据，末尾保持网络卡片打开，连续模拟 6、5、2、0 个应用有流量、逐进程流量数据缺失及恢复，核对列表与合计行随采样更新且 `tray.rect` 保持不变。托管的 CI 运行器关闭了 Windows 动画效果，测试通过 `ARGUS_TEST_SYSTEM_ANIMATIONS=1`（仅开发构建）启用淡入与滑动。",
+  "about": "核对指针停在任务栏监控的读数上时打开的读数卡片。`taskbarCard` 取读数的键（如 `cpu`、`network`），在读数上方打开设备卡片，显示设备名与型号、主数值与最近 60 次采样的曲线、三项数据、占用最高的五个应用（合计同一应用的进程，带进程数、GPU 引擎与占比条）、其余进程的合计，以及“在性能页打开”“查看历史”。`tray.detail` 给出设备、列出的应用与性能页的设备。模拟快照未开启内核传感器，CPU 卡片的温度写作状态词（`tray.detail.quiet`），三项数据下方说明原因并带转到内核传感器卡片的按钮（`tray.detail.sensors`）。磁盘卡片提示启用特权服务。移到另一设备时卡片滑到该读数上方，新内容在途中淡入。切换到另一列时在途中检查 `tray.gliding` 与 `tray.rect` 并截图，同一列上下两项只换内容。停在没有卡片的读数（电池）上时卡片关闭。任务栏监控的 `card` 为 false 时，停在读数或“+N”上均不打开卡片，已打开的卡片关闭，桌面监控的同名设置独立生效。`taskbarCardMenu` 模拟单击某一行的“⋯”，打开该应用的菜单（转到进程、打开文件位置、结束进程）。捕获深色主题下 CPU、内存、GPU、网络、磁盘的卡片与行菜单，以及浅色主题和左侧垂直任务栏上的 CPU 卡片。开头用 `sample` 补充曲线数据，末尾保持网络卡片打开，连续模拟 6、5、2、0 个应用有流量、逐进程流量数据缺失及恢复，核对列表与合计行随采样更新且 `tray.rect` 保持不变。托管的 CI 运行器关闭了 Windows 动画效果，测试通过 `VIGIE_TEST_SYSTEM_ANIMATIONS=1`（仅开发构建）启用淡入与滑动。",
   "window": [1100, 900],
-  "run": { "env": { "ARGUS_TEST_SYSTEM_ANIMATIONS": "1" } },
+  "run": { "env": { "VIGIE_TEST_SYSTEM_ANIMATIONS": "1" } },
   "steps": [
     {"note":"labels on the stand-in taskbar: CPU, memory, GPU, network, disk and battery"},
     {"control":{"taskbarMonitor":{"enabled":true,"place":"tray","style":"labels","metrics":["cpu","memory","gpu","network","diskActive","battery"]}},"wait":1500},
@@ -14,7 +14,7 @@
     {"control":{"sample":{"at":-2000,"set":{"/system/cpu":81,"/system/memUsed":24800000000,"/hardware/gpus/0/util":18,"/hardware/disks/0/active":41,"/hardware/nics/0/rx":2100000,"/hardware/nics/0/tx":380000}}},"wait":150},
     {"control":{"sample":{"at":-1000,"set":{"/system/cpu":69,"/system/memUsed":25200000000,"/hardware/gpus/0/util":26,"/hardware/disks/0/active":16,"/hardware/nics/0/rx":700000,"/hardware/nics/0/tx":150000}}},"wait":150},
     {"control":{"sample":{"at":0,"set":{"/system/cpu":74.49094924216305,"/system/memUsed":25060671127.99382,"/hardware/gpus/0/util":14.340482702312762,"/hardware/disks/0/active":27.48321112506792,"/hardware/nics/0/rx":1202119.5695849834,"/hardware/nics/0/tx":356330.36675331544}}},"wait":600},
-    {"captureWindow":{"name":"labels","class":"ArgusTestTaskbar"}},
+    {"captureWindow":{"name":"labels","class":"VigieTestTaskbar"}},
     {"note":"resting on CPU opens its card over the reading"},
     {"control":{"taskbarCard":"cpu"},"wait":1000,"captureFlyout":"cpu-dark"},
     {"inspect":"layout","label":"cpu","expect":{"tray.detail.device":"cpu","tray.detail.stats":3,"tray.detail.quiet":1,"tray.detail.sensors":{"button":"kernelSensors","failing":false},"tray.detail.page":"cpu","tray.cut":false}},
@@ -52,7 +52,7 @@
     {"inspect":"layout","label":"closed","expect":{"tray.detail":null}},
     {"note":"a vertical taskbar on the left, with room for the first reading only: the card beside the monitor, level with it"},
     {"control":{"theme":"dark","taskbarEdge":"left"},"wait":1500},
-    {"captureWindow":{"name":"left-labels","class":"ArgusTestTaskbar"}},
+    {"captureWindow":{"name":"left-labels","class":"VigieTestTaskbar"}},
     {"control":{"taskbarCard":"cpu"},"wait":1000,"captureFlyout":"left-cpu"},
     {"inspect":"layout","label":"left","expect":{"tray.detail.device":"cpu"}},
     {"note":"with the monitor's cards turned off, resting on a reading or on the mark opens none and sends the one there away; the desktop monitor's setting is its own"},

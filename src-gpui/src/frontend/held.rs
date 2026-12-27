@@ -10,17 +10,17 @@
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use argus_app::commands::{AppInfo, HistoryUsageView};
-use argus_core::Signature;
-use argus_core::details::ProcessDetails;
-use argus_core::filelock::LockReport;
-use argus_core::hardware::disk_details::DiskDetails;
-use argus_core::history::{
+use vigie_app::commands::{AppInfo, HistoryUsageView};
+use vigie_core::Signature;
+use vigie_core::details::ProcessDetails;
+use vigie_core::filelock::LockReport;
+use vigie_core::hardware::disk_details::DiskDetails;
+use vigie_core::history::{
     HistoryChannel, HistoryEvents, HistoryFrame, HistorySeries, HistoryTable,
 };
-use argus_core::rules::RuleStats;
-use argus_core::watch::WatchView;
-use argus_service::ServiceStatus;
+use vigie_core::rules::RuleStats;
+use vigie_core::watch::WatchView;
+use vigie_service::ServiceStatus;
 
 use super::answers::Answer;
 use crate::app_command::AppReply;
@@ -113,14 +113,14 @@ pub(in crate::frontend) struct Held {
     pub(in crate::frontend) info: AppInfo,
     pub(in crate::frontend) privilege: Heard<ServiceStatus>,
     pub(in crate::frontend) updates: Heard<UpdateStatus>,
-    pub(in crate::frontend) taskmgr: Heard<argus_service::taskmgr::Status>,
-    pub(in crate::frontend) administrator: Heard<argus_service::admin::Status>,
+    pub(in crate::frontend) taskmgr: Heard<vigie_service::taskmgr::Status>,
+    pub(in crate::frontend) administrator: Heard<vigie_service::admin::Status>,
     /// The administrator mode's status as first told, at start: whether an
     /// administrator start fell back to standard permissions
     /// (`announce_administrator`). Later answers leave it: one that a change
     /// made since brings, before the window first shows, is not the start's.
-    pub(in crate::frontend) administrator_at_start: Option<argus_service::admin::Status>,
-    pub(in crate::frontend) ai_access: Heard<argus_app::automation::AccessStatus>,
+    pub(in crate::frontend) administrator_at_start: Option<vigie_service::admin::Status>,
+    pub(in crate::frontend) ai_access: Heard<vigie_app::automation::AccessStatus>,
     /// The process watch; nothing while no process is watched.
     pub(in crate::frontend) process_watch: Heard<WatchView>,
     pub(in crate::frontend) lockers: Heard<LockReport>,
@@ -140,13 +140,13 @@ pub(in crate::frontend) struct Held {
     pub(in crate::frontend) details: HashMap<String, ProcessDetails>,
     /// The signatures asked for beside them, kept as long.
     pub(in crate::frontend) signatures: HashMap<String, Signature>,
-    pub(in crate::frontend) inspector: Option<std::sync::Arc<argus_core::inspector::Report>>,
+    pub(in crate::frontend) inspector: Option<std::sync::Arc<vigie_core::inspector::Report>>,
     /// Each disk's details, by its index.
     pub(in crate::frontend) disk_details: HashMap<u64, DiskDetails>,
     /// Revisions distinguish even two reads of the same model in one dialog.
     pub(in crate::frontend) disk_revision: u64,
     /// An idle sample waits for one under load.
-    pub(in crate::frontend) smu_samples: argus_view_logic::hardware_report::Samples,
+    pub(in crate::frontend) smu_samples: vigie_view_logic::hardware_report::Samples,
 }
 
 impl Held {
@@ -202,14 +202,14 @@ impl Held {
     }
 
     fn service_recovered(&self, told: &ServiceStatus) -> bool {
-        told.state == argus_service::ServiceState::Running
+        told.state == vigie_service::ServiceState::Running
             && !told.incompatible
             && told.version.as_deref() == Some(self.info.version.as_str())
             && matches!(
                 self.smu_samples.last(),
                 Some(
-                    argus_core::hardware::SmuSampleState::ServiceOutdated
-                        | argus_core::hardware::SmuSampleState::ServiceUnavailable
+                    vigie_core::hardware::SmuSampleState::ServiceOutdated
+                        | vigie_core::hardware::SmuSampleState::ServiceUnavailable
                 )
             )
     }
@@ -369,7 +369,7 @@ impl Held {
             AppInfo {
                 version: "1.0.0".into(),
                 build: "1.0.0".into(),
-                build_kind: argus_app::config::BuildKind::Stable,
+                build_kind: vigie_app::config::BuildKind::Stable,
                 windows: None,
                 elevated: false,
                 updated: false,
@@ -396,13 +396,13 @@ mod tests {
     #[test]
     fn a_new_service_check_unlocks_sampling_even_when_versions_were_already_equal() {
         let mut held = Held::fresh();
-        let mut service = argus_service::ServiceStatus::default();
-        service.state = argus_service::ServiceState::Running;
+        let mut service = vigie_service::ServiceStatus::default();
+        service.state = vigie_service::ServiceState::Running;
         service.version = Some(held.info.version.clone());
         let status = AppReply::PrivilegedServiceStatus(service);
         held.keep(&Answer::Privilege, &status);
-        held.smu_samples.add(argus_core::hardware::SmuTableSample {
-            state: argus_core::hardware::SmuSampleState::ServiceOutdated,
+        held.smu_samples.add(vigie_core::hardware::SmuTableSample {
+            state: vigie_core::hardware::SmuSampleState::ServiceOutdated,
             ..Default::default()
         });
         assert!(!held.says_the_same(&Answer::Privilege, &status));
@@ -447,7 +447,7 @@ mod tests {
     #[test]
     fn the_range_pickers_hours_and_events_are_held() {
         let mut held = Held::fresh();
-        let hours = AppReply::Series(argus_core::history::HistorySeries {
+        let hours = AppReply::Series(vigie_core::history::HistorySeries {
             ts: vec![3_600_000],
             ..Default::default()
         });
@@ -468,7 +468,7 @@ mod tests {
 
     #[test]
     fn the_administrator_status_at_start_is_the_first_told() {
-        use argus_service::admin::{AdminError, Status};
+        use vigie_service::admin::{AdminError, Status};
         let status = |error| {
             AppReply::AdministratorStatus(Status {
                 error,
@@ -548,7 +548,7 @@ mod tests {
     fn an_unchanged_ai_access_status_says_the_same() {
         // The settings page reads it every poll: an identical answer must
         // not redraw the page.
-        use argus_app::automation::AccessStatus;
+        use vigie_app::automation::AccessStatus;
         let mut held = Held::fresh();
         let closed = AppReply::AiAccessStatus(AccessStatus::default());
         let open = AppReply::AiAccessStatus(AccessStatus {

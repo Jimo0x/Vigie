@@ -6,8 +6,8 @@ struct Folder(PathBuf);
 
 impl Folder {
     fn new(test: &str) -> Self {
-        argus_view_logic::catalog::register();
-        let path = std::env::temp_dir().join(format!("argus-plugin-{test}-{}", std::process::id()));
+        vigie_view_logic::catalog::register();
+        let path = std::env::temp_dir().join(format!("vigie-plugin-{test}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&path);
         std::fs::create_dir_all(&path).unwrap();
         Self(path)
@@ -34,7 +34,7 @@ fn command(words: &[&str], file: &Path) -> (u8, String) {
 #[test]
 fn a_new_plugin_passes_every_command() {
     let folder = Folder::new("new");
-    let file = folder.file("nl-NL.argusplugin");
+    let file = folder.file("nl-NL.vigieplugin");
     assert_eq!(command(&["new"], &file).0, 0);
     // What is there is not overwritten.
     assert_eq!(command(&["new"], &file).0, 1);
@@ -49,7 +49,7 @@ fn a_new_plugin_passes_every_command() {
 #[test]
 fn a_refused_text_and_a_refused_file_fail_the_check() {
     let folder = Folder::new("refused");
-    let file = folder.file("nl-NL.argusplugin");
+    let file = folder.file("nl-NL.vigieplugin");
     assert_eq!(command(&["new"], &file).0, 0);
     let text = std::fs::read_to_string(&file).unwrap();
     // The first text without a placeholder, given an address.
@@ -77,7 +77,7 @@ fn wrong_use_is_told_apart_from_a_refusal() {
     assert_eq!(command(&["publish"], &folder.file("a")).0, 2);
     assert_eq!(command(&["new", "a"], &folder.file("b")).0, 2);
     assert_eq!(command(&["check", "--accept"], &folder.file("a")).0, 2);
-    assert_eq!(command(&["new"], &folder.file("notatag!.argusplugin")).0, 1);
+    assert_eq!(command(&["new"], &folder.file("notatag!.vigieplugin")).0, 1);
     assert_eq!(run(&[], &mut String::new()), 2);
     assert_eq!(run(&["check".into()], &mut String::new()), 2);
     assert_eq!(run(&["--help".into()], &mut String::new()), 0);

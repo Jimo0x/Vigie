@@ -1,4 +1,4 @@
-//! Where releases come from: GitHub, the official mirror or a GitHub proxy,
+//! Where releases come from: GitHub or a GitHub proxy,
 //! their addresses in each, and what a request that failed there is told as.
 
 use std::borrow::Cow;
@@ -7,20 +7,17 @@ use crate::native_runtime::Url;
 use crate::settings::{UpdateChannel, UpdateRoute};
 use crate::update_signature::SIGNATURE;
 use crate::update_transport::Error;
-use argus_core::tr;
+use vigie_core::tr;
 
-/// The upstream repository and its official release distribution hosts.
-pub(crate) const REPO: &str = "https://github.com/Ray-lea/Argus";
-const OFFICIAL_FEEDS: &str = "https://update.argustask.com";
-const OFFICIAL_DOWNLOADS: &str = "https://dl.argustask.com";
+/// The repository releases come from.
+pub(crate) const REPO: &str = "https://github.com/Jimo0x/Vigie";
 /// Public GitHub proxies that served release downloads byte for byte when
 /// they were picked (2026-10). They come and go; users can enter their own.
-pub use argus_app::config::PROXY_PRESETS;
+pub use vigie_app::config::PROXY_PRESETS;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum ReleaseSource {
     GitHub,
-    Official,
     Proxy(String),
 }
 
@@ -28,7 +25,6 @@ impl ReleaseSource {
     pub(super) fn label(&self) -> String {
         match self {
             Self::GitHub => "GitHub".into(),
-            Self::Official => "argustask.com".into(),
             Self::Proxy(prefix) => Url::parse(prefix)
                 .ok()
                 .and_then(|url| url.host_str().map(str::to_owned))
@@ -47,7 +43,6 @@ impl ReleaseSource {
             (UpdateChannel::Beta, true) => "beta-v2.json",
         };
         match self {
-            Self::Official => via(&format!("{OFFICIAL_FEEDS}/{file}"), None),
             Self::GitHub => via(&format!("{REPO}/releases/latest/download/{file}"), None),
             Self::Proxy(prefix) => via(
                 &format!("{REPO}/releases/latest/download/{file}"),
@@ -62,13 +57,10 @@ impl ReleaseSource {
 
     fn artifact_for(&self, original: &Url, version: &str, arch: &str) -> Result<Url, String> {
         let file = file_name_for(version, arch).ok_or_else(|| tr!("updater.invalidVersion"))?;
-        let upstream = format!("{REPO}/releases/download/v{version}/{file}");
-        let mirror = format!("{OFFICIAL_DOWNLOADS}/v{version}/{file}");
-        let github_url = if original.as_str() == mirror {
-            upstream.as_str()
-        } else {
-            original.as_str()
-        };
+        let github_url = original.as_str();
+        if !github_url.ends_with(&format!("/v{version}/{file}")) {
+            return Err(tr!("updater.addressInvalid"));
+        }
         match self {
             // Direct requests go to GitHub alone: another host a manifest
             // names would learn this computer's address. A proxy's own host
@@ -78,13 +70,11 @@ impl ReleaseSource {
                 .filter(on_github)
                 .ok_or_else(|| tr!("updater.addressInvalid")),
             Self::Proxy(prefix) => via(github_url, Some(prefix)),
-            Self::Official if github_url == upstream => via(&mirror, None),
-            Self::Official => Err(tr!("updater.notFound")),
         }
     }
 
     /// Another file of release `version` (a language's notes), by its name:
-    /// on GitHub, through the proxy, or on the official mirror.
+    /// on GitHub or through the proxy.
     pub(super) fn release_file(&self, version: &str, name: &str) -> Result<Url, String> {
         let plain = |text: &str| {
             !text.is_empty()
@@ -99,7 +89,6 @@ impl ReleaseSource {
         match self {
             Self::GitHub => via(&upstream, None),
             Self::Proxy(prefix) => via(&upstream, Some(prefix)),
-            Self::Official => via(&format!("{OFFICIAL_DOWNLOADS}/v{version}/{name}"), None),
         }
     }
 }
@@ -113,11 +102,7 @@ pub(super) fn sources(route: UpdateRoute, proxy: &str) -> Vec<ReleaseSource> {
         UpdateRoute::Direct => vec![ReleaseSource::GitHub],
         UpdateRoute::Proxy => vec![ReleaseSource::Proxy(proxy.into())],
         UpdateRoute::Auto => {
-            let mut all = vec![
-                ReleaseSource::GitHub,
-                ReleaseSource::Official,
-                ReleaseSource::Proxy(proxy.into()),
-            ];
+            let mut all = vec![ReleaseSource::GitHub, ReleaseSource::Proxy(proxy.into())];
             all.extend(
                 PROXY_PRESETS
                     .into_iter()
@@ -130,7 +115,7 @@ pub(super) fn sources(route: UpdateRoute, proxy: &str) -> Vec<ReleaseSource> {
 }
 
 /// `url`, through the proxy prefix `source` if there is one. A prefix that
-/// makes no address was written into the settings by hand: Argus saves only
+/// makes no address was written into the settings by hand: Vigie saves only
 /// those `normalize_proxy` accepts.
 fn via(url: &str, source: Option<&str>) -> Result<Url, String> {
     Url::parse(&format!("{}{url}", source.unwrap_or_default())).map_err(|_| match source {
@@ -166,7 +151,7 @@ fn file_name_for(version: &str, arch: &str) -> Option<String> {
         && version
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '+')))
-    .then(|| format!("Argus_{version}_{arch}-setup.exe"))
+    .then(|| format!("Vigie_{version}_{arch}-setup.exe"))
 }
 
 fn describe(e: &Error) -> String {
@@ -243,10 +228,10 @@ pub(super) fn cause(e: &Error) -> Cow<'static, str> {
             e.is_timeout(),
             e.is_connect(),
             e.is_body(),
-            argus_core::diagnostics::error_chain(e)
+            vigie_core::diagnostics::error_chain(e)
         )
         .into(),
-        other => argus_core::diagnostics::failure(&other.to_string()),
+        other => vigie_core::diagnostics::failure(&other.to_string()),
     }
 }
 
@@ -312,9 +297,8 @@ mod tests {
         );
         let auto = sources(UpdateRoute::Auto, PROXY_PRESETS[1]);
         assert_eq!(auto[0], ReleaseSource::GitHub);
-        assert_eq!(auto[1], ReleaseSource::Official);
-        assert_eq!(auto[2], ReleaseSource::Proxy(PROXY_PRESETS[1].into()));
-        assert_eq!(auto.len(), 2 + PROXY_PRESETS.len());
+        assert_eq!(auto[1], ReleaseSource::Proxy(PROXY_PRESETS[1].into()));
+        assert_eq!(auto.len(), 1 + PROXY_PRESETS.len());
     }
 
     #[test]
@@ -415,32 +399,28 @@ mod tests {
     }
 
     #[test]
-    fn mirrored_manifests_and_installers_fall_back_to_the_same_upstream_version() {
+    fn manifests_and_installers_come_from_the_repository() {
         let version = "1.2.3-beta.1";
         for arch in ["x64", "arm64"] {
             let upstream = Url::parse(&format!(
-                "{REPO}/releases/download/v{version}/Argus_{version}_{arch}-setup.exe"
+                "{REPO}/releases/download/v{version}/Vigie_{version}_{arch}-setup.exe"
             ))
             .unwrap();
-            let mirror = ReleaseSource::Official
-                .artifact_for(&upstream, version, arch)
-                .unwrap();
-            assert_eq!(mirror.host_str(), Some("dl.argustask.com"));
             assert_eq!(
                 ReleaseSource::GitHub
-                    .artifact_for(&mirror, version, arch)
+                    .artifact_for(&upstream, version, arch)
                     .unwrap(),
                 upstream
             );
             assert_eq!(
                 ReleaseSource::Proxy("https://example.org/".into())
-                    .artifact_for(&mirror, version, arch)
+                    .artifact_for(&upstream, version, arch)
                     .unwrap()
                     .as_str(),
                 format!("https://example.org/{upstream}")
             );
             assert!(
-                ReleaseSource::Official
+                ReleaseSource::GitHub
                     .artifact_for(&upstream, "1.2.2", arch)
                     .is_err()
             );
@@ -451,13 +431,6 @@ mod tests {
             (UpdateChannel::Stable, true, "latest-v2.json"),
             (UpdateChannel::Beta, true, "beta-v2.json"),
         ] {
-            assert_eq!(
-                ReleaseSource::Official
-                    .manifest(channel, split)
-                    .unwrap()
-                    .as_str(),
-                format!("{OFFICIAL_FEEDS}/{file}")
-            );
             assert_eq!(
                 ReleaseSource::GitHub
                     .manifest(channel, split)
@@ -483,13 +456,6 @@ mod tests {
             upstream
         );
         assert_eq!(
-            ReleaseSource::Official
-                .release_file(version, name)
-                .unwrap()
-                .as_str(),
-            format!("{OFFICIAL_DOWNLOADS}/v{version}/{name}")
-        );
-        assert_eq!(
             ReleaseSource::Proxy("https://example.org/".into())
                 .release_file(version, name)
                 .unwrap()
@@ -511,22 +477,17 @@ mod tests {
     #[test]
     fn a_direct_download_goes_to_github_only() {
         let (version, arch) = ("1.2.3", "x64");
-        let file = format!("Argus_{version}_{arch}-setup.exe");
+        let file = format!("Vigie_{version}_{arch}-setup.exe");
         let upstream = Url::parse(&format!("{REPO}/releases/download/v{version}/{file}")).unwrap();
-        let mirror = Url::parse(&format!("{OFFICIAL_DOWNLOADS}/v{version}/{file}")).unwrap();
-        for original in [&upstream, &mirror] {
-            assert_eq!(
-                ReleaseSource::GitHub
-                    .artifact_for(original, version, arch)
-                    .unwrap(),
-                upstream
-            );
-        }
+        assert_eq!(
+            ReleaseSource::GitHub
+                .artifact_for(&upstream, version, arch)
+                .unwrap(),
+            upstream
+        );
         let foreign = [
             format!("https://downloads.example.net/v{version}/{file}"),
             format!("https://github.com.example.net/v{version}/{file}"),
-            // The mirror, but not this release's entry there.
-            format!("{OFFICIAL_DOWNLOADS}/v1.2.2/{file}"),
         ];
         for original in foreign.map(|url| Url::parse(&url).unwrap()) {
             assert!(
@@ -534,11 +495,6 @@ mod tests {
                     .artifact_for(&original, version, arch)
                     .is_err(),
                 "{original}"
-            );
-            assert!(
-                ReleaseSource::Official
-                    .artifact_for(&original, version, arch)
-                    .is_err()
             );
             let proxied = ReleaseSource::Proxy("https://example.org/".into())
                 .artifact_for(&original, version, arch)
@@ -566,11 +522,11 @@ mod tests {
     fn kept_installers_have_plain_names() {
         assert_eq!(
             file_name_for("0.2.0-beta.1", "x64").as_deref(),
-            Some("Argus_0.2.0-beta.1_x64-setup.exe")
+            Some("Vigie_0.2.0-beta.1_x64-setup.exe")
         );
         assert_eq!(
             file_name_for("0.2.0-beta.1", "arm64").as_deref(),
-            Some("Argus_0.2.0-beta.1_arm64-setup.exe")
+            Some("Vigie_0.2.0-beta.1_arm64-setup.exe")
         );
         assert_eq!(file_name("../x"), None);
         assert_eq!(file_name("1.0\\x"), None);

@@ -9,7 +9,7 @@ impl Fixture {
         static NEXT: AtomicUsize = AtomicUsize::new(0);
         let id = NEXT.fetch_add(1, Ordering::Relaxed);
         let root =
-            std::env::temp_dir().join(format!("argus-cache-test-{}-{id}", std::process::id()));
+            std::env::temp_dir().join(format!("vigie-cache-test-{}-{id}", std::process::id()));
         fs::create_dir(&root).unwrap();
         fs::write(
             root.join("Cargo.lock"),
@@ -83,8 +83,8 @@ fn expiration_keeps_current_versions_compiler_and_unknown_files() {
         .set_modified(now + DAY)
         .unwrap();
     let protected = [
-        "target/debug/argus.exe",
-        "target/native-dev/runs/demo/argus.exe",
+        "target/debug/vigie.exe",
+        "target/native-dev/runs/demo/vigie.exe",
         "target/worktrees/demo/source.rs",
         "target/debug/build/sample/unrecognized/keep",
         "target/debug/incremental/sample-0000000000000/keep",

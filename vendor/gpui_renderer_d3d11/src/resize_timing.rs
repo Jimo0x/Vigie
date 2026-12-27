@@ -3,7 +3,7 @@ use super::*;
 use std::time::{Duration, Instant};
 
 pub(super) fn outputless(adapter: &IDXGIAdapter1) -> bool {
-    if std::env::var_os("ARGUS_GPUI_TEST_OUTPUTLESS_RESIZE").is_some()
+    if std::env::var_os("VIGIE_GPUI_TEST_OUTPUTLESS_RESIZE").is_some()
         && std::env::args_os().any(|arg| arg == "--test")
     {
         return true;
@@ -63,7 +63,7 @@ impl Resize {
                 && last.is_none_or(|at| at.elapsed() >= Duration::from_secs(60))
             {
                 *last = Some(Instant::now());
-                log::warn!(target: "argus::graphics",
+                log::warn!(target: "vigie::graphics",
                     "DirectX slow resize; outputless={outputless}; release_ms={}; buffers_ms={}; views_ms={}",
                     buffers.as_millis(), (views - buffers).as_millis(), (elapsed - views).as_millis());
             }

@@ -43,14 +43,14 @@ fn probe(luid: u64, started: Instant) -> std::io::Result<bool> {
     let remaining = BUDGET.saturating_sub(started.elapsed());
     if unsafe { WaitForSingleObject(*child, remaining.as_millis() as u32) } != WAIT_OBJECT_0 {
         drop(job);
-        log::warn!(target: "argus::graphics", "HWND presentation probe timed out or could not be polled");
+        log::warn!(target: "vigie::graphics", "HWND presentation probe timed out or could not be polled");
         return Ok(false);
     }
     let mut code = 0;
     unsafe { GetExitCodeProcess(*child, &mut code) }?;
     let ok = code == SUCCESS as u32;
     if !ok {
-        log::warn!(target: "argus::graphics", "HWND presentation probe exited; code=0x{code:08X}");
+        log::warn!(target: "vigie::graphics", "HWND presentation probe exited; code=0x{code:08X}");
     }
     Ok(ok)
 }
@@ -95,14 +95,14 @@ static EARLY: OnceLock<Option<Trial>> = OnceLock::new();
 static PROFILE: OnceLock<bool> = OnceLock::new();
 
 fn profile() -> bool {
-    argus_core::hardware::smooth_motion_enabled(NVIDIA)
+    vigie_core::hardware::smooth_motion_enabled(NVIDIA)
 }
 
 fn worker<T: Send + 'static>(
     run: impl FnOnce() -> T + Send + 'static,
 ) -> std::io::Result<std::thread::JoinHandle<T>> {
     std::thread::Builder::new()
-        .name("argus-presentation".into())
+        .name("vigie-presentation".into())
         .spawn(run)
 }
 
@@ -187,7 +187,7 @@ pub(crate) fn allowed(vendor: u32, device: u32, luid: u64) -> bool {
         let (passed, elapsed) = result_for(luid);
         let ok = passed && gpui::request_windows_opaque_window();
         crate::startup_timeline::presentation(ok);
-        log::info!(target: "argus::graphics", "Smooth Motion HWND presentation probe; accepted={ok}; elapsed_ms={}", elapsed.as_millis());
+        log::info!(target: "vigie::graphics", "Smooth Motion HWND presentation probe; accepted={ok}; elapsed_ms={}", elapsed.as_millis());
         ok
     })
 }

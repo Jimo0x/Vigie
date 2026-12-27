@@ -1,7 +1,7 @@
 //! The marks after a program's name on the history page: what its running
-//! instances are, or what a program of the name was when Argus last saw one.
+//! instances are, or what a program of the name was when Vigie last saw one.
 use super::*;
-use argus_view_logic::name_marks;
+use vigie_view_logic::name_marks;
 
 /// The marks after a program's name, as the process list shows them
 /// (`tables::cells`): an outlined tag for an alert, a quiet chip for what
@@ -56,7 +56,7 @@ pub(super) struct MarkHints {
 impl MarkHints {
     /// The marks of the instances running now.
     pub(super) fn live<'a>(
-        processes: impl Iterator<Item = &'a argus_core::ProcessRow>,
+        processes: impl Iterator<Item = &'a vigie_core::ProcessRow>,
         shown: name_marks::Shown,
     ) -> Self {
         let mut hints = Self::default();
@@ -74,7 +74,7 @@ impl MarkHints {
                 && let Some(reason) = process
                     .signature
                     .as_deref()
-                    .and_then(|s| argus_view_logic::signatures::reason(s.state))
+                    .and_then(|s| vigie_view_logic::signatures::reason(s.state))
             {
                 hints.invalid = Some(tr!("processes.marks.invalidReason", reason = reason).into());
             }
@@ -102,7 +102,7 @@ impl MarkHints {
 }
 
 /// Whether `process` runs the program at `path`, however the two are cased.
-fn runs(process: &argus_core::ProcessRow, path: &str) -> bool {
+fn runs(process: &vigie_core::ProcessRow, path: &str) -> bool {
     process.path.as_deref().is_some_and(|own| {
         own.eq_ignore_ascii_case(path)
             || (!path.is_ascii() && own.to_lowercase() == path.to_lowercase())
@@ -115,7 +115,7 @@ impl Desktop {
     /// of the name; without one, of the name as last seen.
     pub(in crate::frontend::pages) fn watched_marks(
         &self,
-        watch: &argus_core::watch::WatchView,
+        watch: &vigie_core::watch::WatchView,
     ) -> Vec<gpui_kit::gpui::Stateful<Div>> {
         let shown = name_marks::Shown::load(&self.prefs);
         let program = watch.program.as_ref().map(|p| p.display_path.as_str());
@@ -140,7 +140,7 @@ impl Desktop {
 #[cfg(test)]
 mod tests {
     use super::runs;
-    use argus_core::ProcessRow;
+    use vigie_core::ProcessRow;
 
     #[test]
     fn a_program_is_told_by_its_path_not_its_name() {

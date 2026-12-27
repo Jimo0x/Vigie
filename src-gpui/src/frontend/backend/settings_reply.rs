@@ -21,7 +21,7 @@ pub(super) fn with_appearance_of(mut view: SettingsView, now: &Settings) -> Sett
 mod tests {
     use super::with_appearance_of;
     use crate::settings::{Language, Settings, SettingsView, Theme};
-    use argus_core::i18n::Locale;
+    use vigie_core::i18n::Locale;
 
     /// An answer read before the theme and language changed lands after
     /// them: it keeps its own settings, and the theme and language chosen
@@ -30,7 +30,7 @@ mod tests {
     fn an_older_answer_keeps_the_theme_and_language_chosen_since() {
         let mut read = SettingsView::default();
         read.settings.theme = Theme::Light;
-        read.settings.language = Language::Locale(Locale::ZhCn);
+        read.settings.language = Language::Locale(Locale::FrFr);
         read.settings.close_to_tray = true;
         read.autostart = true;
         let now = Settings {

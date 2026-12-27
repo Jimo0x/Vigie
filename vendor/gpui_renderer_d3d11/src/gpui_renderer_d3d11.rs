@@ -2,8 +2,8 @@
 
 pub mod compositor_clock;
 mod directx_atlas;
-// Argus patch: the Windows platform keeps the devices and runs their
-// recovery itself (see ARGUS-PATCHES.md), so it reaches these directly.
+// Vigie patch: the Windows platform keeps the devices and runs their
+// recovery itself (see VIGIE-PATCHES.md), so it reaches these directly.
 pub mod directx_devices;
 mod directx_renderer;
 pub mod frame_trace;
@@ -27,13 +27,13 @@ pub use directx_renderer::D3D11Renderer;
 pub use directx_renderer::{PresentOutcome, is_device_lost_error};
 pub use presentation_probe::probe_hwnd_presentation;
 
-// Argus patch: Argus's renderer files name these through the crate root.
+// Vigie patch: Vigie's renderer files name these through the crate root.
 #[allow(unused_imports)]
 pub(crate) use directx_atlas::*;
 #[allow(unused_imports)]
 pub(crate) use directx_renderer::*;
 
-/// Argus patch: the window timer that releases a kept scroll copy. The
+/// Vigie patch: the window timer that releases a kept scroll copy. The
 /// renderer arms it; the platform's window procedure answers it.
 pub const SCROLL_COPY_TIMER_ID: usize = 2;
 

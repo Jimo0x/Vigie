@@ -1,4 +1,4 @@
-//! Components: the parts of Argus that stay on the desktop outside its
+//! Components: the parts of Vigie that stay on the desktop outside its
 //! window: the desktop monitor, the taskbar monitor, the tray and, as it
 //! arrives, the lookout. The monitors have a card each (`monitors`) and
 //! their settings in a window of their own (`monitor_editor`), which takes
@@ -308,9 +308,9 @@ impl Desktop {
     }
 
     /// Whether the tray icon shows, its look, reading, hover card, what a right
-    /// click opens, and whether closing the window keeps Argus running in
+    /// click opens, and whether closing the window keeps Vigie running in
     /// the background. Hiding the icon asks first (`hideTray`) only when
-    /// nothing but starting Argus again would open the window; while it is
+    /// nothing but starting Vigie again would open the window; while it is
     /// hidden the settings that go with it fold away. The descriptions of
     /// the icon and of closing the window say what closing does as set.
     fn tray_cards(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<SectionCard> {
@@ -420,7 +420,7 @@ impl Desktop {
             ])
             .collect();
         let shown_title = label("components.tray.show.title");
-        // Argus runs on without the icon, though in the background only
+        // Vigie runs on without the icon, though in the background only
         // while closing the window keeps it running.
         let shown_desc = label(if resident {
             "components.tray.show.desc"

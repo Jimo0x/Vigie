@@ -7,8 +7,8 @@ use std::time::Duration;
 use super::sources::{ReleaseSource, cause};
 use crate::update_signature::{SIGNATURE, Signatures, TrustedKeys, verify_update};
 use crate::update_state::ReleaseEntry;
-use argus_update_signature::Artifact;
 use serde::{Deserialize, Serialize};
+use vigie_update_signature::Artifact;
 
 /// Bounds on the release notes: as a manifest carries them (the manifest
 /// itself stays within 2 MiB) or as a language's file holds them. Copies
@@ -19,7 +19,7 @@ pub(crate) const MAX_NOTES_FILE_BYTES: usize = 2 * MAX_NOTES_BYTES;
 const NOTES_TIMEOUT: Duration = Duration::from_secs(60);
 const MAX_RELEASES: usize = 50;
 
-/// Release notes as a manifest carries them (`argus` in latest.json) or a
+/// Release notes as a manifest carries them (`vigie` in latest.json) or a
 /// language's file holds them (`release-notes.<locale>.json`): the exact
 /// text that was signed, and its signatures.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -59,17 +59,17 @@ pub(super) static SPLIT_NOTES: Mutex<Option<SplitNotes>> = Mutex::new(None);
 /// (`PlatformEntry::read`): the keys decide whether the notes may show
 /// without one.
 pub(crate) fn signed_notes(raw: &serde_json::Value) -> Option<SignedNotes> {
-    signed_notes_in(raw.get("argus")?.clone())
+    signed_notes_in(raw.get("vigie")?.clone())
 }
 
-/// Signed notes as a manifest's `argus` or a language's file holds them.
+/// Signed notes as a manifest's `vigie` or a language's file holds them.
 pub(crate) fn signed_notes_in(mut notes: serde_json::Value) -> Option<SignedNotes> {
     if let Some(fields) = notes.as_object_mut()
         && let Some(kind) = fields.get("pqSignature").and_then(not_text)
     {
         fields.remove("pqSignature");
         // Each check of the same manifest finds it again.
-        argus_core::diagnostics::warn(
+        vigie_core::diagnostics::warn(
             "update release notes",
             format_args!("pqSignature is {kind}; taken as none"),
         );
@@ -158,7 +158,7 @@ pub(super) fn listed_locales(raw: &serde_json::Value) -> Option<Vec<String>> {
             .as_array()?
             .iter()
             .filter_map(|locale| locale.as_str())
-            .filter(|locale| argus_update_signature::is_locale(locale))
+            .filter(|locale| vigie_update_signature::is_locale(locale))
             .map(str::to_owned)
             .collect(),
     )
@@ -206,7 +206,7 @@ pub(super) async fn split_notes_in(
     version: &str,
     sources: &[ReleaseSource],
 ) -> Option<(SignedNotes, Vec<ReleaseEntry>, String)> {
-    let locale = pick_locale(&listed, argus_core::i18n::locale().tag())?;
+    let locale = pick_locale(&listed, vigie_core::i18n::locale().tag())?;
     if let Some(kept) = SPLIT_NOTES.lock().unwrap().as_ref()
         && kept.version == version
         && kept.locale == locale
@@ -364,7 +364,7 @@ mod tests {
 
         let manifest = serde_json::json!({
             "version": "1.2.3",
-            "argus": { "releaseNotes": NOTES, "signature": NOTES_SIG },
+            "vigie": { "releaseNotes": NOTES, "signature": NOTES_SIG },
         });
         let found = signed_notes(&manifest).unwrap();
         assert_eq!(found.release_notes, NOTES);
@@ -381,7 +381,7 @@ mod tests {
             .unwrap();
         let manifest = serde_json::json!({
             "version": "1.2.3",
-            "argus": { "releaseNotes": NOTES, "signature": NOTES_SIG, "pqSignature": signature },
+            "vigie": { "releaseNotes": NOTES, "signature": NOTES_SIG, "pqSignature": signature },
         });
         let found = signed_notes(&manifest).unwrap();
         assert!(open_notes(&found, &required, "1.2.3", None).is_ok());
@@ -404,7 +404,7 @@ mod tests {
         for wrong in [json!(true), json!(1), json!(["x"]), json!({}), json!(null)] {
             let manifest = json!({
                 "version": "1.2.3",
-                "argus": { "releaseNotes": NOTES, "signature": NOTES_SIG, "pqSignature": wrong },
+                "vigie": { "releaseNotes": NOTES, "signature": NOTES_SIG, "pqSignature": wrong },
             });
             let found = signed_notes(&manifest);
             assert!(
@@ -416,14 +416,14 @@ mod tests {
             assert!(notes_for(found.as_ref(), &keys(Some(&pq), false), "1.2.3").is_some());
             assert!(notes_for(found.as_ref(), &keys(Some(&pq), true), "1.2.3").is_none());
         }
-        for argus in [
+        for vigie in [
             json!({ "releaseNotes": 1, "signature": NOTES_SIG }),
             json!({ "releaseNotes": NOTES, "signature": true }),
             json!({ "releaseNotes": NOTES }),
             json!("notes"),
         ] {
-            let manifest = json!({ "version": "1.2.3", "argus": argus });
-            assert!(signed_notes(&manifest).is_none(), "{argus}");
+            let manifest = json!({ "version": "1.2.3", "vigie": vigie });
+            assert!(signed_notes(&manifest).is_none(), "{vigie}");
         }
     }
 

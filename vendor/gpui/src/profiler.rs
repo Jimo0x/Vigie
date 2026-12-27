@@ -1217,7 +1217,7 @@ pub struct WindowProfiler {
     /// For each view phase in progress, the time spent in views nested
     /// inside it so far.
     nested_view_time: SmallVec<[Duration; 16]>,
-    /// Opt-in per-draw view work (`ARGUS_GPUI_FRAME_TRACE`).
+    /// Opt-in per-draw view work (`VIGIE_GPUI_FRAME_TRACE`).
     draw_work: DrawWork,
 }
 
@@ -1232,11 +1232,11 @@ struct DrawWork {
     views: SmallVec<[(&'static str, ViewPhase, Duration); 16]>,
 }
 
-/// Whether `ARGUS_GPUI_FRAME_TRACE` asks for per-draw phase records.
+/// Whether `VIGIE_GPUI_FRAME_TRACE` asks for per-draw phase records.
 #[cfg(feature = "profiler")]
 pub fn phase_trace_enabled() -> bool {
     static PHASE_TRACE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *PHASE_TRACE.get_or_init(|| std::env::var_os("ARGUS_GPUI_FRAME_TRACE").is_some())
+    *PHASE_TRACE.get_or_init(|| std::env::var_os("VIGIE_GPUI_FRAME_TRACE").is_some())
 }
 
 /// The performance counter in 100 ns units, the clock of the window probe's

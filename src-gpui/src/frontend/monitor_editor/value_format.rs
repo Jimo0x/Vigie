@@ -3,8 +3,8 @@
 //! unfold a row each. A format that no preset matches is one's own.
 use super::*;
 use crate::settings::{Decimals, ValueFormat};
-use argus_view_logic::units::{ByteUnit, MEGA};
-use argus_view_logic::value_format::{self as formats, Figure, PRESETS, Unit};
+use vigie_view_logic::units::{ByteUnit, MEGA};
+use vigie_view_logic::value_format::{self as formats, Figure, PRESETS, Unit};
 
 /// A text of the format's (`components.taskbar.format.*`).
 fn wording(key: &str) -> String {

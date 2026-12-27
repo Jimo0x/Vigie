@@ -1,7 +1,7 @@
 //! Live register timings and sensor addresses are separate from SMBIOS slot order.
 use super::*;
-use argus_core::hardware::{MemoryTiming, SensorState};
-use argus_view_logic::sensor_gap::SensorGap;
+use vigie_core::hardware::{MemoryTiming, SensorState};
+use vigie_view_logic::sensor_gap::SensorGap;
 
 fn groups(timings: &[MemoryTiming], amd: bool) -> Vec<(String, MemoryTiming)> {
     let mut out: Vec<(String, MemoryTiming)> = Vec::new();

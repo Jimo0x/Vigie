@@ -10,10 +10,10 @@ mod vitals;
 pub(in crate::frontend) mod watch;
 use super::*;
 pub(super) use about::UpdateCheck;
-use argus_view_logic::fonts::FontRole;
 pub(super) use details::{cpu_time, date_time};
 use gpui_kit::component::ActiveTheme;
 pub(super) use settings::{AdapterListing, FontTarget, PluginPanel};
+use vigie_view_logic::fonts::FontRole;
 impl Desktop {
     pub(in crate::frontend) fn page_content(
         &mut self,
@@ -380,7 +380,7 @@ impl Desktop {
         if self.options.fixture.is_some() {
             self.trace.watch_action = Some(value.clone());
         }
-        if let Ok(action) = serde_json::from_value::<argus_core::watch::WatchAction>(value) {
+        if let Ok(action) = serde_json::from_value::<vigie_core::watch::WatchAction>(value) {
             self.request(
                 crate::app_command::AppCommand::WatchProcess { action },
                 None,
@@ -554,10 +554,10 @@ impl Desktop {
             }
             // The marks after the names: the rows and their widths are laid
             // out again; the history table reads them as it is drawn.
-            argus_view_logic::name_marks::HUNG
-            | argus_view_logic::name_marks::SIGNATURE
-            | argus_view_logic::name_marks::X86
-            | argus_view_logic::name_marks::ELEVATED => {
+            vigie_view_logic::name_marks::HUNG
+            | vigie_view_logic::name_marks::SIGNATURE
+            | vigie_view_logic::name_marks::X86
+            | vigie_view_logic::name_marks::ELEVATED => {
                 self.prefs.set(key, value.as_bool().unwrap_or(true));
                 // Programs are checked while their mark is shown.
                 self.sync_extra_counters(false);
@@ -565,7 +565,7 @@ impl Desktop {
                 cx.notify();
                 return;
             }
-            argus_view_logic::featured::ONLY | argus_view_logic::featured::PREFERENCE => {
+            vigie_view_logic::featured::ONLY | vigie_view_logic::featured::PREFERENCE => {
                 self.prefs.set(key, value);
                 self.rebuild_rows(false, cx);
                 cx.notify();
@@ -697,7 +697,7 @@ impl Desktop {
                 };
                 // Null for the theme's family: a name that is no family's
                 // saves as that too.
-                let family = argus_view_logic::fonts::saved(&value);
+                let family = vigie_view_logic::fonts::saved(&value);
                 self.prefs.set(key, &family);
                 theme::choose_font(role, family);
                 // As for the font size; measurements kept across frames
@@ -762,7 +762,7 @@ impl Desktop {
     /// and ancestors, selects it, opens the details and scrolls to it.
     pub(in crate::frontend) fn reveal(
         &mut self,
-        process: &argus_core::ProcessRow,
+        process: &vigie_core::ProcessRow,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -772,7 +772,7 @@ impl Desktop {
     /// A status alert selects the row without forcing a closed pane open.
     fn locate_process(
         &mut self,
-        process: &argus_core::ProcessRow,
+        process: &vigie_core::ProcessRow,
         show_details: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -789,7 +789,7 @@ impl Desktop {
             .featured_filter()
             .is_some_and(|featured| !featured.features(process))
         {
-            self.prefs.set(argus_view_logic::featured::ONLY, false);
+            self.prefs.set(vigie_view_logic::featured::ONLY, false);
         }
         self.process.query.clear();
         self.process
@@ -833,7 +833,7 @@ impl Desktop {
                 let (key, _) = model::split_scope(&app);
                 let rules = self.visibility_rules(Page::Processes);
                 let featured = self.featured_filter();
-                let shown: Vec<&argus_core::ProcessRow> = keys
+                let shown: Vec<&vigie_core::ProcessRow> = keys
                     .members(&snapshot.processes, key)
                     .filter(|p| {
                         rules.as_ref().is_none_or(|rules| !rules.hides_process(p))

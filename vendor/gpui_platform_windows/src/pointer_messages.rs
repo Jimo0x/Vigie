@@ -1,8 +1,8 @@
-//! Argus patch: touch input from `WM_POINTER` messages, and the answers to
+//! Vigie patch: touch input from `WM_POINTER` messages, and the answers to
 //! the system pointer's messages while the windows leave it out.
 use super::*;
 
-/// Argus patch: the answer to a message of the system's pointer while the
+/// Vigie patch: the answer to a message of the system's pointer while the
 /// windows leave it out, or `None` for any other message. Nothing reaches
 /// `DefWindowProc` either, which would move, size or activate the window.
 pub(super) fn ignored_pointer_result(msg: u32) -> Option<isize> {

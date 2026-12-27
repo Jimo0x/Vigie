@@ -1,4 +1,4 @@
-# Registry-normalized manifest; see ARGUS-PATCHES.md for source and local changes.
+# Registry-normalized manifest; see VIGIE-PATCHES.md for source and local changes.
 
 [package]
 edition = "2024"

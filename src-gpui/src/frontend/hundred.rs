@@ -1,5 +1,4 @@
-//! The hundred dots (百): a 10 × 10 lattice whose bigger dots draw the A of
-//! the logo. They appear in a wave until the A stands and lights up, then
+//! The hundred dots (百): a 10 × 10 lattice whose bigger dots draw a V. They appear in a wave until the V stands and lights up, then
 //! turn into a dot-matrix chart of the last ten CPU samples: a column per
 //! sample, lit up to its load, every dot of one size.
 //!
@@ -14,7 +13,7 @@
 //! them in place (`hundred`).
 use super::*;
 
-/// The intro, in milliseconds from when the dots appear: the A stands,
+/// The intro, in milliseconds from when the dots appear: the V stands,
 /// lights up, then turns into the chart.
 const FORMED: f32 = 560.;
 const LIT: (f32, f32) = (440., 720.);
@@ -22,7 +21,7 @@ const TURN: f32 = 860.;
 const TURNED: f32 = 1560.;
 /// The dots' size on the about page.
 pub(super) const ABOUT_SIZE: f32 = 72.;
-/// The radii, of the pitch: the A's dots, the rest of the lattice and every
+/// The radii, of the pitch: the V's dots, the rest of the lattice and every
 /// dot of the chart.
 const BIG: f32 = 0.43;
 const SMALL: f32 = 0.17;
@@ -30,15 +29,13 @@ const EVEN: f32 = 0.34;
 /// The opacity of an unlit dot.
 const FAINT: f32 = 0.12;
 
-/// Whether the dot in `row`, `column` of the lattice belongs to the A: two
-/// legs leaning in, a pair at the apex and the bar.
-fn in_a(column: usize, row: usize) -> bool {
-    let centre = 4.5 - 0.5 * row as f32;
+/// Whether the dot in `row`, `column` of the lattice belongs to the V: two
+/// legs leaning in to a pair at the foot.
+fn in_v(column: usize, row: usize) -> bool {
+    let centre = 0.5 * row as f32;
     let leg = |at: f32| (1. - (at - centre).abs() * 1.15).clamp(0., 1.);
     let x = column as f32;
-    (row == 0 && (column == 4 || column == 5))
-        || (row == 6 && (2..=7).contains(&column))
-        || leg(x).max(leg(9. - x)) > 0.5
+    (row == 9 && (column == 4 || column == 5)) || leg(x).max(leg(9. - x)) > 0.5
 }
 
 /// The chart's columns, oldest (0) to newest (9), from `loads` (percent,
@@ -83,12 +80,12 @@ fn high(load: Option<f32>) -> bool {
 struct Frame {
     /// Milliseconds since the dots appeared.
     elapsed: f32,
-    /// The chart; None before the first known sample, when the A stays.
+    /// The chart; None before the first known sample, when the V stays.
     columns: Option<[Option<f32>; 10]>,
     accent: Hsla,
     amber: Hsla,
     ink: Hsla,
-    /// The A's opacity before it lights up.
+    /// The V's opacity before it lights up.
     resting: f32,
 }
 
@@ -174,7 +171,7 @@ impl Frame {
                 }
                 // The A: its dots big and tinted, lighting up once it stands;
                 // the rest small and faint.
-                let (radius, alpha, tinted) = if in_a(column, row) {
+                let (radius, alpha, tinted) = if in_v(column, row) {
                     (BIG, self.resting + (1. - self.resting) * lit, 1.)
                 } else {
                     (SMALL, FAINT, 0.)
@@ -353,16 +350,16 @@ impl Render for HundredLayer {
 
 #[cfg(test)]
 mod tests {
-    use super::{FAINT, columns, high, in_a, light};
+    use super::{FAINT, columns, high, in_v, light};
 
     #[test]
-    fn the_hundred_dots_draw_an_a() {
-        // The apex pair, both legs and the bar, mirrored left to right.
-        assert!(in_a(4, 0) && in_a(5, 0) && in_a(0, 9) && in_a(9, 9) && in_a(3, 6));
-        assert!(!in_a(0, 0) && !in_a(5, 9));
+    fn the_hundred_dots_draw_a_v() {
+        // Both legs and the pair at the foot, mirrored left to right.
+        assert!(in_v(4, 9) && in_v(5, 9) && in_v(0, 0) && in_v(9, 0));
+        assert!(!in_v(0, 9) && !in_v(5, 0));
         for row in 0..10 {
             for column in 0..10 {
-                assert_eq!(in_a(column, row), in_a(9 - column, row), "{column},{row}");
+                assert_eq!(in_v(column, row), in_v(9 - column, row), "{column},{row}");
             }
         }
     }

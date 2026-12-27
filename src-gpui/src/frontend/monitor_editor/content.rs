@@ -14,7 +14,7 @@ use crate::frontend::pages::components::{OptionRow, metrics_named};
 use crate::frontend::reorder::{Flow, Lift, Lifted, Unseen};
 use crate::frontend::shift;
 use crate::settings::{DeskGraph, DeskStyle, DesktopMonitor};
-use argus_view_logic::desk_blocks::{Block, Cell as BlockValue, block_key};
+use vigie_view_logic::desk_blocks::{Block, Cell as BlockValue, block_key};
 
 /// The list the devices are dragged in; a device's readings
 /// are in `LIST/<kind>`.

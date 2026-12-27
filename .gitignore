@@ -1,9 +1,9 @@
 # Rust
 /target/
+/linux/target/
 
 # Development tools
 node_modules/
-.wrangler/
 *.local
 
 # Editors / OS

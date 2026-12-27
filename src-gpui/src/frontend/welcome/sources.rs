@@ -1,4 +1,4 @@
-//! What the onboarding's first step says about where Argus comes from: free
+//! What the onboarding's first step says about where Vigie comes from: free
 //! and open source, able to act with administrator rights, so to be downloaded
 //! from the project's own two places only. Each is a card that shows its full
 //! address and opens it, so a copy from elsewhere can be told by comparison.
@@ -27,7 +27,7 @@ impl Desktop {
     /// The declaration and the two cards, with the only website named below.
     pub(super) fn onboarding_sources(&self, cx: &mut Context<Self>) -> AnyElement {
         let p = self.nav.palette;
-        let homepage = text(argus_app::config::manifest(), "homepage");
+        let homepage = text(vigie_app::config::manifest(), "homepage");
         let (intro, lead) = marked(&label("onboarding.welcome.intro"));
         let lead = lead.map(|range| {
             (

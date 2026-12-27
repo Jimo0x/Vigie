@@ -43,9 +43,9 @@ use std::{
 
 use super::ImageCacheProvider;
 
-// Argus patches, in files of their own.
-mod argus_glide;
-mod argus_hover;
+// Vigie patches, in files of their own.
+mod vigie_glide;
+mod vigie_hover;
 
 #[cfg(feature = "stacker")]
 type StackSafe<T> = stacksafe::StackSafe<T>;
@@ -414,7 +414,7 @@ impl Interactivity {
     pub fn on_pinch(&mut self, listener: impl Fn(&PinchEvent, &mut Window, &mut App) + 'static) {
         self.pinch_listeners
             .push(Box::new(move |event, phase, hitbox, window, cx| {
-                // Argus patch: a pinch goes where a scroll at its point would,
+                // Vigie patch: a pinch goes where a scroll at its point would,
                 // also after a key press and under a bar that lets scrolls by.
                 if phase == DispatchPhase::Bubble && hitbox.should_handle_scroll(window) {
                     (listener)(event, window, cx);
@@ -877,7 +877,7 @@ pub trait InteractiveElement: Sized {
         self
     }
 
-    /// Argus patch: lets this element and the elements painted inside it
+    /// Vigie patch: lets this element and the elements painted inside it
     /// take a hover style that is a solid background alone in place, without
     /// drawing their view again (see `Window::paint_hover_background`).
     /// Elsewhere a hover draws the view of the element again, and code may
@@ -1971,7 +1971,7 @@ impl Div {
 /// bounds of the children after the layout phase is complete.
 pub struct DivFrameState {
     child_layout_ids: SmallVec<[LayoutId; 2]>,
-    // Argus patch: whether the children are mirrored (`Window::mirrors_children`).
+    // Vigie patch: whether the children are mirrored (`Window::mirrors_children`).
     layout_id: LayoutId,
 }
 
@@ -2137,7 +2137,7 @@ impl Element for Div {
             (child_max - child_min).into()
         };
 
-        // Argus patch: mirrored children overflow to the left, so their far
+        // Vigie patch: mirrored children overflow to the left, so their far
         // edge is the leftmost one, measured from the right.
         let mirrored = window.mirrors_children(request_layout.layout_id);
         self.interactivity.physical_sides = !window.mirrors_box(request_layout.layout_id);
@@ -2165,7 +2165,7 @@ impl Element for Div {
                 }
 
                 window.with_image_cache(image_cache, |window| {
-                    // Argus patch: content overflows to the left of a mirrored
+                    // Vigie patch: content overflows to the left of a mirrored
                     // interface, and scrolling brings it in from there.
                     let scroll_offset = if mirrored {
                         point(-scroll_offset.x, scroll_offset.y)
@@ -2274,16 +2274,16 @@ pub struct Interactivity {
     pub hovered: Option<bool>,
     pub(crate) tooltip_id: Option<TooltipId>,
     pub(crate) content_size: Size<Pixels>,
-    /// The far edge of the children, from the element's own origin (Argus):
+    /// The far edge of the children, from the element's own origin (Vigie):
     /// the scroll range runs to it plus the end padding and border, as in CSS,
     /// so a child placed before the content origin (an absolutely positioned
     /// overlay at the padding box) does not add to it.
     pub(crate) content_end: Option<Point<Pixels>>,
-    /// Argus patch: whether the element keeps its painted sides in a
+    /// Vigie patch: whether the element keeps its painted sides in a
     /// right-to-left interface, as it does inside a part laid out left to
-    /// right (see `crate::style`'s `argus_mirror`). Set by `Div`.
+    /// right (see `crate::style`'s `vigie_mirror`). Set by `Div`.
     pub(crate) physical_sides: bool,
-    /// Argus patch: whether the children are mirrored, so that scrolling
+    /// Vigie patch: whether the children are mirrored, so that scrolling
     /// moves them the other way (`ScrollHandle::is_mirrored`). Set by `Div`.
     pub(crate) scroll_mirrored: bool,
     pub(crate) key_context: Option<KeyContext>,
@@ -2292,12 +2292,12 @@ pub struct Interactivity {
     pub(crate) tracked_scroll_handle: Option<ScrollHandle>,
     pub(crate) scroll_anchor: Option<ScrollAnchor>,
     pub(crate) scroll_offset: Option<Rc<RefCell<Point<Pixels>>>>,
-    /// Argus patch: the scroll range found during prepaint, for the wheel listener.
+    /// Vigie patch: the scroll range found during prepaint, for the wheel listener.
     pub(crate) scroll_max: Cell<Point<Pixels>>,
-    /// Argus patch: the background the last computed style had before the
+    /// Vigie patch: the background the last computed style had before the
     /// hover style was applied over it, if it was (`hover_background`).
     pub(crate) rest_background: Cell<Option<Option<crate::Fill>>>,
-    /// Argus patch: hover fills inside this element change in place
+    /// Vigie patch: hover fills inside this element change in place
     /// (`InteractiveElement::hover_fills_in_place`).
     pub(crate) hover_fills_in_place: bool,
     pub(crate) ongoing_scroll: Option<Rc<RefCell<OngoingScroll>>>,
@@ -2540,7 +2540,7 @@ impl Interactivity {
                 }
 
                 window.with_text_style(style.text_style().cloned(), |window| {
-                    // Argus patch: `with_overflow_mask` tells the text audit
+                    // Vigie patch: `with_overflow_mask` tells the text audit
                     // which masks scroll.
                     window.with_overflow_mask(
                         style.overflow_mask_sides(bounds, window.rem_size(), sides),
@@ -2568,7 +2568,7 @@ impl Interactivity {
                             let scroll_offset =
                                 self.clamp_scroll_position(bounds, &style, window, cx);
                             let result = window.with_element_opacity(style.opacity, |window| {
-                                // Argus patch: text in a box that is not
+                                // Vigie patch: text in a box that is not
                                 // painted is neither reported nor audited.
                                 window.with_hidden_text(
                                     style.visibility == Visibility::Hidden,
@@ -2629,7 +2629,7 @@ impl Interactivity {
                 {
                     let mut scroll_handle_state = scroll_handle.0.borrow_mut();
                     scroll_handle_state.overflow = style.overflow;
-                    // Argus patch: see `ScrollHandle::is_mirrored`.
+                    // Vigie patch: see `ScrollHandle::is_mirrored`.
                     scroll_handle_state.mirrored = self.scroll_mirrored;
                     // Scrolling to an item needs this frame's bounds and overflow.
                     // What the handle remembers is from the last frame, and is
@@ -2661,7 +2661,7 @@ impl Interactivity {
             // high for the maximum scroll, we round the scroll max to 2 decimal
             // places here.
             let scroll_max = match self.content_end {
-                // Argus: from the children's far edge, as CSS measures the
+                // Vigie: from the children's far edge, as CSS measures the
                 // scrollable overflow (see `content_end`).
                 Some(end) => {
                     let border = style.border_widths.to_pixels(rem_size);
@@ -2694,9 +2694,9 @@ impl Interactivity {
                 scroll_handle_state.bounds = bounds;
             }
 
-            // Argus: where the content shows and how far it is scrolled, for
+            // Vigie: where the content shows and how far it is scrolled, for
             // the renderer to copy what only moved (`ScrollRegion`).
-            // Argus patch: mirrored content moves the other way (`Div::prepaint`).
+            // Vigie patch: mirrored content moves the other way (`Div::prepaint`).
             let moved = if self.scroll_mirrored {
                 point(-scroll_offset.x, scroll_offset.y)
             } else {
@@ -2768,7 +2768,7 @@ impl Interactivity {
                     tab_group = self.tab_index;
                 }
 
-                // Argus patch: a transform carried in the style
+                // Vigie patch: a transform carried in the style
                 // (`Styled::paint_transform`) moves, scales and fades the whole
                 // paint (shadows, background, border, children) about the
                 // centre of the bounds, as `Window::with_live_transform` does;
@@ -3115,7 +3115,7 @@ impl Interactivity {
                     .and_then(|state| state.hover_quad.as_ref())
                     .cloned()
             });
-            // Argus patch: the element was just painted by this frame's hit
+            // Vigie patch: the element was just painted by this frame's hit
             // test, which the pointer's last move need not agree with (what
             // scrolled or was laid out anew under a resting pointer). The
             // listener compares the next move with what was painted: an
@@ -3156,7 +3156,7 @@ impl Interactivity {
                     .as_ref()
                     .and_then(|element| element.hover_state.as_ref())
                     .cloned();
-                // Argus patch: as for the element's own hover above.
+                // Vigie patch: as for the element's own hover above.
                 if let Some(hover_state) = &hover_state {
                     hover_state.borrow_mut().group = group_hitbox_id.is_hovered(window);
                 }
@@ -3666,7 +3666,7 @@ impl Interactivity {
                             .filter(&mut delta, event.touch_phase);
                     }
 
-                    // Argus patch: a sideways wheel or swipe moves the content
+                    // Vigie patch: a sideways wheel or swipe moves the content
                     // physically; mirrored children scroll by a mirrored offset.
                     let mut delta_x = match overflow.x {
                         Overflow::Scroll if !delta.x.is_zero() && mirrored => -delta.x,
@@ -3954,7 +3954,7 @@ pub struct InteractiveElementState {
     pub(crate) focus_handle: Option<FocusHandle>,
     pub(crate) clicked_state: Option<Rc<RefCell<ElementClickedState>>>,
     pub(crate) hover_state: Option<Rc<RefCell<ElementHoverState>>>,
-    /// Argus patch: the quad behind the element that takes its hover fill in
+    /// Vigie patch: the quad behind the element that takes its hover fill in
     /// place (`Window::paint_hover_background`).
     pub(crate) hover_quad: Option<Rc<crate::scene::HoverQuadLink>>,
     pub(crate) hover_listener_state: Option<Rc<RefCell<bool>>>,
@@ -4435,7 +4435,7 @@ impl GroupHitboxes {
         cx.default_global::<Self>().0.get_mut(name).unwrap().pop();
     }
 
-    /// Argus patch: the hitbox each group painted around this point has, the
+    /// Vigie patch: the hitbox each group painted around this point has, the
     /// innermost of a name, to paint a cached view again inside them while
     /// the elements that set them replay (`splice_paint` in view.rs).
     pub fn innermost(cx: &mut App) -> SmallVec<[(SharedString, HitboxId); 2]> {
@@ -4586,7 +4586,7 @@ impl ScrollAnchor {
             let viewport_bounds = this.handle.bounds();
             let self_bounds = *this.last_origin.borrow();
             let mut offset = viewport_bounds.origin - self_bounds;
-            // Argus patch: see `ScrollHandle::is_mirrored`.
+            // Vigie patch: see `ScrollHandle::is_mirrored`.
             if this.handle.is_mirrored() {
                 offset.x = -offset.x;
             }
@@ -4605,7 +4605,7 @@ struct ScrollHandleState {
     scroll_to_bottom: bool,
     overflow: Point<Overflow>,
     active_item: Option<ScrollActiveItem>,
-    /// Argus patch: see `ScrollHandle::is_mirrored`.
+    /// Vigie patch: see `ScrollHandle::is_mirrored`.
     mirrored: bool,
 }
 
@@ -4727,7 +4727,7 @@ impl ScrollHandle {
             return;
         };
 
-        // Argus patch: a mirrored child sits where its reflection across the
+        // Vigie patch: a mirrored child sits where its reflection across the
         // viewport would in a left-to-right container (see `is_mirrored`).
         let mirrored = state.mirrored;
         let viewport = state.bounds;
@@ -6280,7 +6280,7 @@ mod tests {
     }
 }
 
-/// Argus patch: wheel scrolling animates. A notch moves the target by
+/// Vigie patch: wheel scrolling animates. A notch moves the target by
 /// [`smooth_scroll::PIXELS_PER_LINE`] per line, as Chromium (WebView2) does;
 /// the offset follows it on a curve ([`smooth_scroll::WheelCurve`]): by
 /// default a third-order critically damped curve, as Apple's interfaces

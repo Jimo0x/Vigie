@@ -6,9 +6,9 @@
 use super::marks::{MarkHints, mark_elements};
 use super::state::{Section, TableMode};
 use super::*;
-use argus_core::history::{FrameProcess, GpuAdapterUse, HistoryFrame, HistoryTable, TableProcess};
-use argus_view_logic::held_order::{keep_listed, keep_places};
-use argus_view_logic::name_marks;
+use vigie_core::history::{FrameProcess, GpuAdapterUse, HistoryFrame, HistoryTable, TableProcess};
+use vigie_view_logic::held_order::{keep_listed, keep_places};
+use vigie_view_logic::name_marks;
 use widgets::Tone;
 mod trends;
 use trends::TrendLines;
@@ -294,7 +294,7 @@ pub(super) fn format_process(key: &str, value: f64, bits: bool) -> String {
 
 #[derive(Clone, Copy)]
 enum ProcRef<'a> {
-    Live(&'a argus_core::ProcessRow),
+    Live(&'a vigie_core::ProcessRow),
     Recorded(&'a dyn Recorded),
 }
 
@@ -355,7 +355,7 @@ impl<'a> ProcRef<'a> {
 
     fn target(self, frame: Option<i64>, live_by_key: &HashMap<(u32, i64), &str>) -> Option<Value> {
         let created = self.create_time().filter(|time| *time > 0)?;
-        let end = frame?.checked_add(argus_core::history::FRAME_MS)?;
+        let end = frame?.checked_add(vigie_core::history::FRAME_MS)?;
         if created >= end {
             return None;
         }
@@ -431,7 +431,7 @@ enum PreparedRow {
         name: String,
         expandable: bool,
         expanded: bool,
-        icon_source: argus_view_logic::process_icon::Source,
+        icon_source: vigie_view_logic::process_icon::Source,
         publisher: Option<SharedString>,
         count_badge: Option<SharedString>,
         single_pid_badge: Option<SharedString>,
@@ -461,8 +461,8 @@ struct PreparedTable {
 }
 
 impl CachedHistoryTable {
-    pub(super) fn retained(&self) -> argus_core::diagnostics::memory::Estimate {
-        let mut size = argus_core::diagnostics::memory::Estimate::vector(&self.data.rows);
+    pub(super) fn retained(&self) -> vigie_core::diagnostics::memory::Estimate {
+        let mut size = vigie_core::diagnostics::memory::Estimate::vector(&self.data.rows);
         if let Some(lines) = &self.lines {
             size.bytes += lines.index_bytes();
         }
@@ -513,13 +513,13 @@ struct TableCacheKey {
     live: bool,
     /// The order is held (`Places`).
     held: bool,
-    snapshot: Option<Arc<argus_core::Snapshot>>,
+    snapshot: Option<Arc<vigie_core::Snapshot>>,
     answer: Option<Listed>,
     frame: Option<i64>,
     seconds_bits: u64,
     bits: bool,
     byte_unit: crate::frontend::units::ByteUnit,
-    language: argus_core::i18n::Revision,
+    language: vigie_core::i18n::Revision,
     shown_keys: Vec<&'static str>,
     sort_key: &'static str,
     descending: bool,
@@ -801,10 +801,10 @@ impl Desktop {
             .overlay
             .inputs
             .get("historySearch")
-            .map(|input| argus_view_logic::search_fold::fold(input.read(cx).value().trim()))
+            .map(|input| vigie_view_logic::search_fold::fold(input.read(cx).value().trim()))
             .unwrap_or_default();
-        let query = argus_view_logic::search_filter::StructuredQuery::parse(
-            argus_view_logic::search_filter::SearchScope::History,
+        let query = vigie_view_logic::search_filter::StructuredQuery::parse(
+            vigie_view_logic::search_filter::SearchScope::History,
             &search,
         );
         let searching = !query.is_empty();
@@ -832,7 +832,7 @@ impl Desktop {
             seconds_bits: seconds.to_bits(),
             bits,
             byte_unit: crate::frontend::units::ByteUnit::current(),
-            language: argus_core::i18n::revision(),
+            language: vigie_core::i18n::revision(),
             shown_keys: shown_keys.clone(),
             sort_key,
             descending,
@@ -895,7 +895,7 @@ impl Desktop {
                     .iter()
                     .map(|column| {
                         if live && column.key == "npu" {
-                            use argus_view_logic::gpu_usage::{GpuUsage, aggregate};
+                            use vigie_view_logic::gpu_usage::{GpuUsage, aggregate};
                             let mut loads = instances
                                 .iter()
                                 .filter_map(|p| match p {
@@ -929,12 +929,12 @@ impl Desktop {
                 let raw_name = process.name();
                 if searching
                     && !query.matches(|clause, _| match clause {
-                        argus_view_logic::search_filter::Clause::Field {
+                        vigie_view_logic::search_filter::Clause::Field {
                             field: "name",
                             value,
                         }
-                        | argus_view_logic::search_filter::Clause::Text(value) => {
-                            argus_view_logic::search_fold::contains(raw_name, value)
+                        | vigie_view_logic::search_filter::Clause::Text(value) => {
+                            vigie_view_logic::search_fold::contains(raw_name, value)
                         }
                         _ => false,
                     })
@@ -1069,7 +1069,7 @@ impl Desktop {
                 };
                 theme::heat_alpha(column.heat, v)
             };
-            let mut by_name: HashMap<String, &argus_core::ProcessRow> =
+            let mut by_name: HashMap<String, &vigie_core::ProcessRow> =
                 HashMap::with_capacity(live_slice.len());
             let mut live_by_key: HashMap<(u32, i64), &str> =
                 HashMap::with_capacity(live_slice.len());
@@ -1118,7 +1118,7 @@ impl Desktop {
                             expandable && self.perf.history.expanded.contains(&group.name);
                         let icon_process = by_name.get(&group.name_lower).copied();
                         let icon_source = if live {
-                            argus_view_logic::process_icon::Source::shared(
+                            vigie_view_logic::process_icon::Source::shared(
                                 group.instances.iter().filter_map(|p| match p {
                                     ProcRef::Live(p) => Some(*p),
                                     ProcRef::Recorded(_) => None,
@@ -1126,7 +1126,7 @@ impl Desktop {
                             )
                         } else {
                             icon_process
-                                .map(argus_view_logic::process_icon::Source::file)
+                                .map(vigie_view_logic::process_icon::Source::file)
                                 .unwrap_or_default()
                         };
                         let publisher = icon_process

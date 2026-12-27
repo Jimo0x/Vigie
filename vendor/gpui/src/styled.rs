@@ -748,7 +748,7 @@ pub trait Styled: Sized {
         self
     }
 
-    /// Argus patch: paints this element and its children moved, scaled and
+    /// Vigie patch: paints this element and its children moved, scaled and
     /// faded by `transform` about the centre of its bounds, while layout and
     /// hit testing stay in place (see [`crate::PaintTransform`]). Applied by divs.
     fn paint_transform(mut self, transform: crate::LiveTransformValue) -> Self {
