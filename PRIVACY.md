@@ -18,7 +18,7 @@ L’accès pour l’IA est désactivé par défaut. Une fois activé, les client
 
 ### Édition Linux
 
-Elle n’ouvre aucune connexion réseau. Elle lit `/proc`, `/sys` et les outils du système (`systemctl`, `lspci`, `nvidia-smi`). Les exports CSV, JSON et Markdown sont écrits sur votre disque ; un export de processus contient les noms d’utilisateur et les lignes de commande. La page Spécifications ne lit ni numéro de série ni adresse.
+Elle n’ouvre aucune connexion réseau. Elle lit `/proc`, `/sys` et les outils du système (`systemctl`, `lspci`, `nvidia-smi`, `ss`). L’historique garde sur votre disque, 7 jours par défaut, les mesures et les noms des programmes les plus actifs, sans ligne de commande ; les paramètres permettent de le désactiver ou de le supprimer. Les exports CSV, JSON et Markdown sont écrits sur votre disque ; un export de processus contient les noms d’utilisateur et les lignes de commande. La page Spécifications ne lit ni numéro de série ni adresse.
 
 ## English
 
@@ -36,6 +36,6 @@ AI access is off by default. Once on, AI clients of the same Windows user can re
 
 ### Linux edition
 
-It opens no network connection. It reads `/proc`, `/sys` and the system's tools (`systemctl`, `lspci`, `nvidia-smi`). CSV, JSON and Markdown exports are written to your disk; a process export contains user names and command lines. The Specifications page reads no serial number and no address.
+It opens no network connection. It reads `/proc`, `/sys` and the system's tools (`systemctl`, `lspci`, `nvidia-smi`, `ss`). The history keeps on your disk, for 7 days by default, the readings and the names of the busiest programs, without command lines; the settings turn it off or delete it. CSV, JSON and Markdown exports are written to your disk; a process export contains user names and command lines. The Specifications page reads no serial number and no address.
 
 Contact: [GitHub Issues](https://github.com/Jimo0x/Vigie/issues).

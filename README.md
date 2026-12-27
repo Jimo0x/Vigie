@@ -20,7 +20,7 @@ Vigie montre ce qui tourne sur votre ordinateur et ce que cela consomme : proces
 ### Deux éditions
 
 - **Windows** (`src-gpui/`) : gestionnaire des tâches complet, avec historique sur 30 jours, règles automatiques, capteurs, santé des disques et remplacement du Gestionnaire des tâches.
-- **Linux** (`linux/`) : application plus petite, écrite pour ce projet, avec services systemd, page Spécifications, alertes de seuil et sorties CSV, JSON et Markdown.
+- **Linux** (`linux/`) : application plus petite, écrite pour ce projet avec le design d’Argus : historique, réseau et carte graphique par processus, services systemd, page Spécifications, alertes de seuil et sorties CSV, JSON et Markdown.
 
 Le détail est dans les [spécifications](docs/SPECIFICATIONS.md).
 
@@ -57,7 +57,7 @@ Vigie shows what runs on your computer and what it uses: processes, processor, m
 ### Two editions
 
 - **Windows** (`src-gpui/`): a full task manager, with 30 days of history, automatic rules, sensors, disk health and Task Manager replacement.
-- **Linux** (`linux/`): a smaller application written for this project, with systemd services, a Specifications page, limit alerts, and CSV, JSON and Markdown output.
+- **Linux** (`linux/`): a smaller application written for this project with the design of Argus: history, network and graphics use by process, systemd services, a Specifications page, limit alerts, and CSV, JSON and Markdown output.
 
 See the [specifications](docs/SPECIFICATIONS.md) for details.
 
