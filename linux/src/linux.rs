@@ -482,6 +482,39 @@ mod tests {
         assert_eq!(units[0].description, "OpenSSH server daemon");
     }
 
+    /// Needs a systemd user manager: `cargo test -- --ignored`.
+    #[test]
+    #[ignore]
+    fn a_user_service_is_started_and_stopped() {
+        let name = format!("vigie-test-{}.service", std::process::id());
+        let dir = PathBuf::from(std::env::var_os("XDG_RUNTIME_DIR").unwrap()).join("systemd/user");
+        let file = dir.join(&name);
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(&file, "[Service]\nExecStart=sleep 60\n").unwrap();
+        let service = Service {
+            name: name.clone(),
+            active: String::new(),
+            sub: String::new(),
+            description: String::new(),
+            user: true,
+        };
+        let running = || {
+            let all = services().unwrap();
+            all.iter()
+                .any(|s| s.name == name && s.user && s.sub == "running")
+        };
+        let started = control_service(&service, ServiceAction::Start).map(|()| running());
+        let restarted = control_service(&service, ServiceAction::Restart).map(|()| running());
+        let stopped = control_service(&service, ServiceAction::Stop).map(|()| running());
+        fs::remove_file(&file).unwrap();
+        output("systemctl", &["--user", "daemon-reload"]).unwrap();
+        assert_eq!(
+            (started, restarted, stopped),
+            (Ok(true), Ok(true), Ok(false))
+        );
+        assert!(control_service(&service, ServiceAction::Start).is_err());
+    }
+
     #[test]
     fn a_startup_app_is_switched_without_losing_its_lines() {
         let text = "[Desktop Entry]\nName=Tool\nName[fr]=Outil\nExec=tool --tray\n\n[Desktop Action x]\nHidden=true\nName=Other\n";
