@@ -1,4 +1,4 @@
-//! Development watcher copies only. scripts/lib/dev-signing.mjs appends
+//! Development watcher copies only. The watcher that signs them appends
 //! tag || P-256 public point (X,Y) || signature (r,s) to the launch copy.
 //! The service is installed by copying that same file under administrator
 //! control. No user-writable key file is consulted at service startup.

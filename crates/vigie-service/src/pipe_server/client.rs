@@ -314,7 +314,8 @@ mod tests {
     #[test]
     fn signed_rebuilds_are_accepted_only_by_their_own_development_service() {
         use std::fs;
-        // Public vectors produced by scripts/lib/dev-signing.mjs. The last
+        // Public vectors made with throwaway keys, in the layout of
+        // development.rs. The last
         // two have the same body and different watcher keys.
         fn signed(body: &[u8], point_and_signature: &str) -> Vec<u8> {
             let mut bytes = [body, b"Vigie.Dev.IPC.v1"].concat();
@@ -330,28 +331,28 @@ mod tests {
         let first = signed(
             b"first debug build",
             concat!(
-                "535c0225cc7a7e9bc60a2844f6d81419a9165caa5780f87acb06c4ec51ffbb8c",
-                "f2184b63210432b417e234730a929036be66cafa943ba474861b9d34fd661ec5",
-                "e5d52041b7e74c45d9c568f9ab33fa7e677f90a5552602444633d695265e24ba",
-                "463f0b103eb1589b4d8863bb3cf3386c20edfbf73810cd8330cb902a5d1a29ca",
+                "a963d111d08cc498d0d598f6402a3cfe71df262bc03661f17f92efaa5d9109a7",
+                "1cfea4f2364e0b9656da007e560c0c7841b978107e6dd55aff67cf3322d246af",
+                "9340d025738ab3398962156ec16cbb38657b2cc3a19cbf8048ed5d7876bf35a8",
+                "0c2e9c442de8895b9094709e065f8481b744b197e6e9a4a419711888198f95f3",
             ),
         );
         let second = signed(
             b"recompiled debug build",
             concat!(
-                "535c0225cc7a7e9bc60a2844f6d81419a9165caa5780f87acb06c4ec51ffbb8c",
-                "f2184b63210432b417e234730a929036be66cafa943ba474861b9d34fd661ec5",
-                "27a60238894896e449938ddc018f39eb7636b082398b591689983829beb4adaa",
-                "c2bfb887712b6ca572685121e7d4314f8389ced954fe0c774d732cade2e431aa",
+                "a963d111d08cc498d0d598f6402a3cfe71df262bc03661f17f92efaa5d9109a7",
+                "1cfea4f2364e0b9656da007e560c0c7841b978107e6dd55aff67cf3322d246af",
+                "af6de80c63fa015064cdf48a435db112f007df1f154530d1f17dc96d454f5d78",
+                "15471d2adbc24ac605449544cde3b335f13db2d69396183e85a07c961864ddd2",
             ),
         );
         let other = signed(
             b"recompiled debug build",
             concat!(
-                "0b6fdc41bd301fb9e9b67d0b4caa2679e479a77b9cd5bd367e9cf9093e426387",
-                "30d9001c6495c05bb26a45ccd7a7a4e7f49187afed351c546fba98bd3bdd1c61",
-                "15feaa3a0debab46d4d523cd99a809ceb70dee2743203d2f07c75e1a168ea277",
-                "77682d08290ccc4c088d137651673d2558bc950f4938fbc5e4f9f4cda38dfac6",
+                "8e8e55fc4067f239b4e87aa7ddb36aa9902e1d8164b0f76d78781de9b0b9fc7f",
+                "666918516172592dbd90ce170b60d3557f92b281b73c01d1f80f6aa940f19510",
+                "487254d645c7a55bbaecb03e8078fc80f11960c223ade3c9e515348b4b8cefe4",
+                "e838c670159b1ad910f3803446825933f274c1a835f10de0f829583ae73620a9",
             ),
         );
         let folder =
