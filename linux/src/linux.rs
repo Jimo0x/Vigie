@@ -17,7 +17,7 @@ pub fn read(path: impl AsRef<Path>) -> Option<String> {
 }
 
 /// The output of a program that succeeded; its error text otherwise.
-fn output(program: &str, args: &[&str]) -> Result<String, String> {
+pub fn output(program: &str, args: &[&str]) -> Result<String, String> {
     let out = Command::new(program)
         .args(args)
         .env("LC_ALL", "C.UTF-8")
@@ -104,35 +104,42 @@ fn parse_sockets(
         .collect()
 }
 
-/// Socket inode to process, for the processes this user may look into.
-fn socket_owners() -> HashMap<u64, u32> {
-    let mut owners = HashMap::new();
+/// What the processes this user may look into hold open.
+#[derive(Default)]
+pub struct OpenFiles {
+    /// Socket inode to process.
+    pub sockets: HashMap<u64, u32>,
+    /// The kernel's account of each graphics card a process opened.
+    pub cards: Vec<(u32, PathBuf)>,
+}
+
+pub fn open_files() -> OpenFiles {
+    let mut open = OpenFiles::default();
     for entry in fs::read_dir("/proc").into_iter().flatten().flatten() {
         let Some(pid) = entry.file_name().to_str().and_then(|n| n.parse().ok()) else {
             continue;
         };
-        for fd in fs::read_dir(entry.path().join("fd"))
-            .into_iter()
-            .flatten()
-            .flatten()
-        {
-            let inode = fs::read_link(fd.path()).ok().and_then(|link| {
-                link.to_str()?
-                    .strip_prefix("socket:[")?
-                    .strip_suffix(']')?
-                    .parse()
-                    .ok()
-            });
-            if let Some(inode) = inode {
-                owners.insert(inode, pid);
+        let files = fs::read_dir(entry.path().join("fd"));
+        for file in files.into_iter().flatten().flatten() {
+            let Ok(link) = fs::read_link(file.path()) else {
+                continue;
+            };
+            let link = link.to_string_lossy();
+            if let Some(inode) = link.strip_prefix("socket:[") {
+                if let Ok(inode) = inode.trim_end_matches(']').parse() {
+                    open.sockets.insert(inode, pid);
+                }
+            } else if link.starts_with("/dev/dri/") {
+                let info = entry.path().join("fdinfo").join(file.file_name());
+                open.cards.push((pid, info));
             }
         }
     }
-    owners
+    open
 }
 
 pub fn connections() -> Vec<Connection> {
-    let owners = socket_owners();
+    let owners = open_files().sockets;
     [
         ("tcp", "TCP"),
         ("tcp6", "TCPv6"),
@@ -328,6 +335,11 @@ pub struct Gpu {
     pub temperature: Option<f32>,
     /// Powered down by the kernel: asking its driver would wake it.
     pub asleep: bool,
+    /// Its place on the bus.
+    #[serde(skip)]
+    pub slot: String,
+    #[serde(skip)]
+    pub nvidia: bool,
 }
 
 /// `name, utilization.gpu, memory.used, memory.total, temperature.gpu`, in MiB.
@@ -340,7 +352,7 @@ fn parse_nvidia(line: &str) -> Option<Gpu> {
         memory_used: mib(fields.get(2)?),
         memory_total: mib(fields.get(3)?),
         temperature: fields.get(4)?.parse().ok(),
-        asleep: false,
+        ..Default::default()
     })
 }
 
@@ -395,7 +407,12 @@ impl Cards {
     }
 
     pub fn read(&self) -> Vec<Gpu> {
-        self.0.iter().map(Card::read).collect()
+        let read = |card: &Card| Gpu {
+            slot: card.slot.clone(),
+            nvidia: card.nvidia,
+            ..card.read()
+        };
+        self.0.iter().map(read).collect()
     }
 }
 
@@ -426,6 +443,7 @@ impl Card {
             memory_total: number("mem_info_vram_total"),
             temperature: temperature.map(|t| t / 1000.),
             asleep,
+            ..Default::default()
         }
     }
 }
