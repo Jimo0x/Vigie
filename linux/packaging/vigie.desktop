@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Vigie
+GenericName=System Monitor
+GenericName[fr]=Moniteur système
+Comment=Processes, performance, services, connections and specifications
+Comment[fr]=Processus, performances, services, connexions et spécifications
+Exec=vigie
+Icon=vigie
+Terminal=false
+Categories=System;Monitor;
+Keywords=process;cpu;memory;gpu;task manager;
+Keywords[fr]=processus;cpu;mémoire;gpu;gestionnaire de tâches;
+StartupWMClass=vigie
+StartupNotify=true

@@ -1,0 +1,105 @@
+# The Linux application: checks, tests, and packages.
+name: Linux
+
+on:
+  push:
+    branches: [main]
+    paths: ["linux/**", "LICENSE", ".github/workflows/linux.yml"]
+  pull_request:
+    paths: ["linux/**", "LICENSE", ".github/workflows/linux.yml"]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  package:
+    name: Debian package and archive
+    # The oldest glibc offered: its programs also run on newer systems.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: linux
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: |
+          rustup toolchain install "$(cat ../.rust-version)" --profile minimal --component clippy,rustfmt --no-self-update
+          rustup default "$(cat ../.rust-version)"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: linux
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+      - run: cargo build --locked --release
+      - name: Command line
+        run: |
+          target/release/vigie --version
+          target/release/vigie --lang fr --specs
+          target/release/vigie --json | python3 -c 'import json, sys; assert json.load(sys.stdin)["processes"]'
+      - name: Debian package
+        run: |
+          cargo install cargo-deb --locked --version 3.8.0
+          cargo deb --no-build
+          sudo apt-get update
+          sudo apt-get install -y ./target/debian/vigie_*.deb
+          test "$(vigie --version)" = "$(target/release/vigie --version)"
+      - name: Window opens
+        run: |
+          sudo apt-get install -y xvfb libgl1-mesa-dri libx11-6 libxcursor1 libxi6 libxkbcommon-x11-0
+          status=0
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a timeout 15 vigie --lang en || status=$?
+          # Still running when stopped: it neither failed nor crashed.
+          test "$status" = 124
+      - run: cargo fetch --locked && node packaging/notices.mjs --check
+      - run: ./packaging/archive.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vigie-linux
+          path: |
+            linux/target/debian/*.deb
+            linux/target/*.tar.gz
+          if-no-files-found: error
+          retention-days: 14
+
+  arch:
+    name: Arch package
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    timeout-minutes: 40
+    steps:
+      - run: pacman -Syu --noconfirm --needed git rust libglvnd libxkbcommon
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # makepkg refuses root, and the tag of this version may not exist yet.
+      - run: |
+          useradd -m build
+          mkdir -p /tmp/package
+          git config --global --add safe.directory '*'
+          git clone --quiet --no-hardlinks "$PWD" /tmp/Vigie
+          git -C /tmp/Vigie checkout --quiet -B packaged "$(git rev-parse HEAD)"
+          sed 's|^source=.*|source=("Vigie::git+file:///tmp/Vigie#branch=packaged")|' linux/packaging/PKGBUILD > /tmp/package/PKGBUILD
+          chown -R build /tmp/package /tmp/Vigie
+          su build -c 'cd /tmp/package && makepkg --noconfirm'
+          rm -f /tmp/package/*-debug-*.pkg.tar.zst
+          pacman -U --noconfirm /tmp/package/vigie-*.pkg.tar.zst
+          vigie --version
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vigie-arch
+          path: /tmp/package/vigie-*.pkg.tar.zst
+          if-no-files-found: error
+          retention-days: 14
