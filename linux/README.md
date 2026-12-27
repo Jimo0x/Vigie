@@ -2,7 +2,7 @@
 
 **Français** · [English](#english)
 
-Moniteur système natif (Rust, egui, Wayland et X11) pour Debian, Ubuntu, Arch, Omarchy, Fedora et les autres distributions. C’est un programme distinct de l’édition Windows : il est plus petit et n’en partage pas le code.
+Moniteur système natif (Rust, egui, Wayland et X11) pour Debian, Ubuntu, Arch, Omarchy, Fedora et les autres distributions. C’est un programme distinct de l’édition Windows : il est plus petit et n’en partage pas le code. Il reprend le design d’Argus : couleurs, disposition, logo.
 
 Au premier lancement, Vigie demande la langue : français ou anglais. Le choix se modifie dans les paramètres, où l’on peut aussi le demander à chaque lancement.
 
@@ -12,8 +12,8 @@ Au premier lancement, Vigie demande la langue : français ou anglais. Le choix s
 
 ## Fonctions
 
-- **Processus** : recherche, tri, regroupement par nom, arrêt, suspension, reprise, priorité, export CSV.
-- **Performances** : processeur, cœurs, mémoire, disques, réseau, cartes graphiques, températures.
+- **Processus** : par catégorie, en arborescence ou en liste ; recherche, tri, panneau de détails, arrêt, suspension, reprise, priorité, export CSV.
+- **Performances** : processeur, cœurs, mémoire, chaque disque, chaque carte réseau, cartes graphiques, batterie, températures.
 - **Services** : unités systemd du système et de l’utilisateur ; démarrer, arrêter, redémarrer.
 - **Connexions** : sockets TCP et UDP avec leur processus.
 - **Démarrage** : entrées XDG, à activer ou désactiver.
@@ -53,14 +53,14 @@ vigie --json      # un relevé complet en JSON
 
 ## English
 
-A native system monitor (Rust, egui, Wayland and X11) for Debian, Ubuntu, Arch, Omarchy, Fedora and other distributions. It is a separate program from the Windows edition: smaller, and sharing none of its code.
+A native system monitor (Rust, egui, Wayland and X11) for Debian, Ubuntu, Arch, Omarchy, Fedora and other distributions. It is a separate program from the Windows edition: smaller, and sharing none of its code. It keeps the design of Argus: colors, layout, logo.
 
 On its first start, Vigie asks for the language: French or English. The settings change it later, and can have it asked at every start.
 
 ### Features
 
-- **Processes**: search, sort, group by name, end, suspend, resume, priority, CSV export.
-- **Performance**: processor, cores, memory, disks, network, graphics cards, temperatures.
+- **Processes**: by category, as a tree or as a list; search, sort, details pane, end, suspend, resume, priority, CSV export.
+- **Performance**: processor, cores, memory, each disk, each network adapter, graphics cards, battery, temperatures.
 - **Services**: the system's and the user's systemd units; start, stop, restart.
 - **Connections**: TCP and UDP sockets with their process.
 - **Startup**: XDG entries, switched on or off.
