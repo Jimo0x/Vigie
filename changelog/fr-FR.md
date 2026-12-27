@@ -8,13 +8,13 @@ Première version de Vigie, dérivée d’[Argus](https://github.com/Ray-lea/Arg
 
 ### Nouvelles fonctionnalités
 
-- **Français et anglais** : le premier écran du guide de démarrage demande la langue de l’interface. Elle reste modifiable dans « Paramètres → Langue et apparence ».
-- **Édition Linux** : une application native distincte pour Debian, Arch, Omarchy et les autres distributions, dans le dossier `linux/`.
+- **Français et anglais**: le premier écran du guide de démarrage demande la langue de l’interface. Elle reste modifiable dans « Paramètres → Langue et apparence ».
+- **Édition Linux**: une application native distincte pour Debian, Arch, Omarchy et les autres distributions, dans le dossier `linux/`.
 
 ### Autres changements
 
-- **Identité propre** : le programme, son service, ses dossiers de données et ses clés de registre s’appellent Vigie ; il cohabite donc avec un Argus installé.
-- **Mises à jour automatiques désactivées** : Vigie n’a pas encore de clé de signature et ne cherche pas de mise à jour. Les nouvelles versions sont sur GitHub Releases.
+- **Identité propre**: le programme, son service, ses dossiers de données et ses clés de registre s’appellent Vigie ; il cohabite donc avec un Argus installé.
+- **Mises à jour automatiques désactivées**: Vigie n’a pas encore de clé de signature et ne cherche pas de mise à jour. Les nouvelles versions sont sur GitHub Releases.
 
 ## [0.9.2](https://github.com/Ray-lea/Argus/compare/v0.9.1...v0.9.2) - 2026-12-21
 
