@@ -1,8 +1,9 @@
 //! A list with sortable columns that lays out only the rows in view.
 
+use crate::theme::{self, palette};
+use crate::widgets::{Icon, focus_ring, text};
 use eframe::egui::{
-    self, Align2, FontId, Rect, Role, ScrollArea, Sense, Shape, Stroke, StrokeKind, TextStyle, Ui,
-    WidgetInfo, pos2, vec2,
+    self, Align2, Color32, FontId, Rect, Role, ScrollArea, Sense, Ui, WidgetInfo, pos2, vec2,
 };
 
 pub struct Column {
@@ -26,50 +27,48 @@ pub struct Sort {
     pub descending: bool,
 }
 
-const PAD: f32 = 8.;
+const ROW: f32 = 30.;
+const PAD: f32 = 12.;
 
-/// Text cut to its cell: figures at the right, everything else at the left.
-fn cell(ui: &Ui, rect: Rect, text: &str, right: bool, font: &FontId, color: egui::Color32) -> Rect {
-    let inner = rect.shrink2(vec2(PAD, 0.));
-    let (at, align) = if right {
-        (inner.right_center(), Align2::RIGHT_CENTER)
+/// The part of a cell its text takes.
+pub fn inner(cell: Rect) -> Rect {
+    cell.shrink2(vec2(PAD, 0.))
+}
+
+/// A cell's text: figures at the right, everything else at the left.
+pub fn put(ui: &Ui, cell: Rect, value: &str, right: bool, font: FontId, color: Color32) {
+    let align = if right {
+        Align2::RIGHT_CENTER
     } else {
-        (inner.left_center(), Align2::LEFT_CENTER)
+        Align2::LEFT_CENTER
     };
-    ui.painter()
-        .with_clip_rect(inner.intersect(ui.clip_rect()))
-        .text(at, align, text, font.clone(), color)
+    text(ui, inner(cell), align, value, font, color);
 }
 
-fn focus_ring(ui: &Ui, rect: Rect) {
-    let stroke = ui.visuals().widgets.active.bg_stroke;
-    ui.painter()
-        .rect_stroke(rect, 4., stroke, StrokeKind::Inside);
-}
-
-/// Draws the list and returns the row clicked. `text` gives a cell's text.
+/// Draws the list and returns the row clicked. `totals`, when given, stand
+/// over the titles; `label` says a row aloud; `paint` draws its cells.
+#[expect(clippy::too_many_arguments, reason = "one caller names each of them")]
 pub fn show(
     ui: &mut Ui,
     id: &str,
     columns: &[Column],
+    totals: &[String],
     sort: &mut Sort,
     rows: usize,
     selected: impl Fn(usize) -> bool,
-    text: impl Fn(usize, usize) -> String,
+    label: impl Fn(usize) -> String,
+    mut paint: impl FnMut(&mut Ui, usize, &[Rect]),
 ) -> Option<usize> {
-    let font = TextStyle::Body.resolve(ui.style());
-    let height = (font.size * 1.9).round();
+    let p = palette(ui);
     let fixed: f32 = columns.iter().map(|column| column.width).sum();
-    let bar = ui.spacing().scroll.bar_width + ui.spacing().scroll.bar_inner_margin;
-    let width = (ui.available_width() - bar).max(fixed + 160.);
+    let bar = ui.spacing().scroll.allocated_width();
+    let width = (ui.available_width() - bar).max(fixed + 200.);
     let rest = width - fixed;
-    let mut clicked = None;
-    ScrollArea::horizontal().id_salt((id, "x")).show(ui, |ui| {
-        ui.set_width(width + bar);
-        ui.spacing_mut().item_spacing.y = 0.;
-        let cells = |row: Rect| {
-            let mut x = row.left();
-            columns.iter().map(move |column| {
+    let cells = |row: Rect| -> Vec<Rect> {
+        let mut x = row.left();
+        columns
+            .iter()
+            .map(|column| {
                 let wide = if column.width == 0. {
                     rest
                 } else {
@@ -79,9 +78,15 @@ pub fn show(
                 x += wide;
                 rect
             })
-        };
-        let (header, _) = ui.allocate_exact_size(vec2(width, height), Sense::hover());
-        for (index, rect) in cells(header).enumerate() {
+            .collect()
+    };
+    let mut clicked = None;
+    ScrollArea::horizontal().id_salt((id, "x")).show(ui, |ui| {
+        ui.set_width(width + bar);
+        ui.spacing_mut().item_spacing.y = 0.;
+        let high = if totals.is_empty() { 40. } else { 52. };
+        let (header, _) = ui.allocate_exact_size(vec2(width, high), Sense::hover());
+        for (index, rect) in cells(header).into_iter().enumerate() {
             let column = &columns[index];
             let response = ui
                 .interact(
@@ -101,63 +106,79 @@ pub fn show(
                 sort.column = index;
             }
             let current = sort.column == index;
-            let visuals = ui.visuals();
             let color = if current || response.hovered() || response.has_focus() {
-                visuals.strong_text_color()
+                p.ink
             } else {
-                visuals.weak_text_color()
+                p.ink_2
             };
-            let text = cell(ui, rect, column.title, column.right, &font, color);
+            let mut place = inner(rect);
+            if let Some(total) = totals.get(index) {
+                let (above, below) = place.split_top_bottom_at_y(place.top() + 27.);
+                let align = if column.right {
+                    Align2::RIGHT_BOTTOM
+                } else {
+                    Align2::LEFT_BOTTOM
+                };
+                text(ui, above, align, total, FontId::proportional(14.5), p.ink);
+                place = below;
+            }
+            // Room for the arrow beside the title.
+            if current && column.right {
+                place.min.x += 14.;
+            } else if current {
+                place.max.x -= 14.;
+            }
+            let align = if column.right {
+                Align2::RIGHT_CENTER
+            } else {
+                Align2::LEFT_CENTER
+            };
+            let shown = text(ui, place, align, column.title, theme::small(), color);
             if response.has_focus() {
                 focus_ring(ui, rect);
             }
             if current {
-                // Drawn: the bundled fonts have no such arrow.
                 let x = if column.right {
-                    text.left() - 8.
+                    shown.left() - 8.
                 } else {
-                    text.right() + 8.
+                    shown.right() + 8.
                 };
-                let y = if sort.descending { 3. } else { -3. };
-                let at = |dx, dy| pos2(x + dx, text.center().y + dy);
-                let points = vec![at(-4., -y), at(4., -y), at(0., y)];
-                ui.painter()
-                    .add(Shape::convex_polygon(points, color, Stroke::NONE));
+                let arrow = if sort.descending {
+                    Icon::ChevronDown
+                } else {
+                    Icon::ChevronUp
+                };
+                arrow.paint(ui, pos2(x, shown.center().y), 11., color);
             }
         }
-        ui.separator();
+        ui.painter().hline(
+            header.x_range(),
+            header.bottom(),
+            egui::Stroke::new(1., p.stroke),
+        );
         ScrollArea::vertical()
             .id_salt((id, "y"))
             .auto_shrink(false)
-            .show_rows(ui, height, rows, |ui, range| {
+            .show_rows(ui, ROW, rows, |ui, range| {
                 for row in range {
-                    let (rect, response) =
-                        ui.allocate_exact_size(vec2(width, height), Sense::click());
+                    let (rect, response) = ui.allocate_exact_size(vec2(width, ROW), Sense::click());
                     let chosen = selected(row);
                     response.widget_info(|| {
-                        let all: Vec<_> = (0..columns.len()).map(|c| text(row, c)).collect();
-                        WidgetInfo::selected(Role::ListItem, true, chosen, all.join(", "))
+                        WidgetInfo::selected(Role::ListItem, true, chosen, label(row))
                     });
-                    let visuals = ui.visuals();
-                    let color = if chosen {
+                    if chosen {
                         ui.painter()
-                            .rect_filled(rect, 4., visuals.selection.bg_fill);
-                        visuals.selection.stroke.color
-                    } else {
-                        if response.hovered() || response.has_focus() {
-                            ui.painter().rect_filled(rect, 4., visuals.faint_bg_color);
-                        }
-                        visuals.text_color()
-                    };
-                    for (index, rect) in cells(rect).enumerate() {
-                        cell(
-                            ui,
-                            rect,
-                            &text(row, index),
-                            columns[index].right,
-                            &font,
-                            color,
+                            .rect_filled(rect, 0., p.accent.gamma_multiply(0.14));
+                    } else if response.hovered() || response.has_focus() {
+                        ui.painter().rect_filled(rect, 0., p.hover);
+                    }
+                    paint(ui, row, &cells(rect));
+                    if chosen {
+                        let mark = Rect::from_center_size(
+                            rect.left_center() + vec2(1.5, 0.),
+                            vec2(3., 16.),
                         );
+                        ui.painter().rect_filled(mark, 1.5, p.accent);
                     }
                     if response.has_focus() {
                         focus_ring(ui, rect);

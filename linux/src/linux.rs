@@ -6,6 +6,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::Arc;
 use std::{fs, io};
 
 /// A file of /sys or /proc without its line end; None when absent or empty.
@@ -343,7 +344,7 @@ fn parse_nvidia(line: &str) -> Option<Gpu> {
     })
 }
 
-fn pci_name(slot: &str) -> Option<String> {
+pub fn pci_name(slot: &str) -> Option<String> {
     let text = output("lspci", &["-s", slot]).ok()?;
     let name = text.trim().split_once(": ")?.1;
     Some(name.split(" (rev ").next().unwrap_or(name).to_owned())
@@ -429,6 +430,224 @@ impl Card {
     }
 }
 
+// ---- Disks, battery, memory -----------------------------------------------------
+
+/// A physical disk and its counters since the start.
+pub struct DiskCounters {
+    pub name: String,
+    pub model: String,
+    pub size: u64,
+    pub kind: &'static str,
+    pub read: u64,
+    pub written: u64,
+    /// Milliseconds with at least one request under way.
+    pub busy: u64,
+}
+
+/// `/sys/block/*/stat`: sectors read, sectors written, milliseconds busy.
+fn parse_disk_stat(text: &str) -> Option<(u64, u64, u64)> {
+    let fields: Vec<u64> = text
+        .split_whitespace()
+        .map_while(|field| field.parse().ok())
+        .collect();
+    // The kernel counts in 512 bytes whatever the disk's own sector.
+    Some((
+        *fields.get(2)? * 512,
+        *fields.get(6)? * 512,
+        *fields.get(9)?,
+    ))
+}
+
+pub fn disks() -> Vec<DiskCounters> {
+    let mut disks = Vec::new();
+    for entry in fs::read_dir("/sys/block").into_iter().flatten().flatten() {
+        let (dir, name) = (entry.path(), entry.file_name());
+        // Loop, zram and mapped devices have no hardware behind them.
+        if !dir.join("device").exists() {
+            continue;
+        }
+        let name = name.to_string_lossy().into_owned();
+        let size = read(dir.join("size")).and_then(|n| n.parse::<u64>().ok());
+        let stat = read(dir.join("stat")).and_then(|text| parse_disk_stat(&text));
+        let (Some(size @ 1..), Some((read_bytes, written, busy))) = (size, stat) else {
+            continue;
+        };
+        let rotates = read(dir.join("queue/rotational")).as_deref() == Some("1");
+        disks.push(DiskCounters {
+            kind: match (name.starts_with("nvme"), rotates) {
+                (true, _) => "SSD (NVMe)",
+                (_, true) => "HDD",
+                _ => "SSD",
+            },
+            model: read(dir.join("device/model")).unwrap_or_else(|| name.clone()),
+            size: size * 512,
+            read: read_bytes,
+            written,
+            busy,
+            name,
+        });
+    }
+    disks.sort_by(|a, b| a.name.cmp(&b.name));
+    disks
+}
+
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct Battery {
+    pub percent: f32,
+    /// In the kernel's words: Charging, Discharging, Full, Not charging.
+    pub status: String,
+}
+
+pub fn battery_dir() -> Option<PathBuf> {
+    let mut supplies = fs::read_dir("/sys/class/power_supply").ok()?.flatten();
+    supplies.find_map(|entry| {
+        let path = entry.path();
+        // A mouse's or a headset's battery has the scope "Device".
+        (read(path.join("type")).as_deref() == Some("Battery")
+            && read(path.join("scope")).as_deref() != Some("Device"))
+        .then_some(path)
+    })
+}
+
+pub fn battery() -> Option<Battery> {
+    let dir = battery_dir()?;
+    Some(Battery {
+        percent: read(dir.join("capacity"))?.parse().ok()?,
+        status: read(dir.join("status")).unwrap_or_default(),
+    })
+}
+
+/// File contents the kernel keeps in memory and gives back when it is needed.
+pub fn cached_memory() -> u64 {
+    let text = read("/proc/meminfo").unwrap_or_default();
+    let line = text.lines().find_map(|line| line.strip_prefix("Cached:"));
+    line.and_then(|rest| rest.split_whitespace().next()?.parse::<u64>().ok())
+        .unwrap_or(0)
+        * 1024
+}
+
+/// The card behind a network interface, or the interface's own name.
+pub fn network_model(interface: &str) -> String {
+    let device = Path::new("/sys/class/net").join(interface).join("device");
+    let slot = fs::canonicalize(device).ok();
+    slot.and_then(|path| pci_name(&path.file_name()?.to_string_lossy()))
+        .unwrap_or_else(|| interface.to_owned())
+}
+
+// ---- Installed applications -------------------------------------------------------
+
+/// What a desktop file says of a program: its name, and its icon as a file.
+#[derive(Clone)]
+pub struct App {
+    pub name: String,
+    pub icon: Option<(String, Arc<[u8]>)>,
+}
+
+/// The program a desktop entry starts and how many words its command has.
+/// None where the command is a launcher that says nothing of what it starts.
+fn started_program(exec: &str) -> Option<(String, usize)> {
+    let words: Vec<_> = exec.split_whitespace().collect();
+    let file = words.first()?.trim_matches('"').rsplit('/').next()?;
+    let launchers = [
+        "bash",
+        "env",
+        "flatpak",
+        "gapplication",
+        "gtk-launch",
+        "python",
+        "python3",
+        "sh",
+        "snap",
+        "uwsm",
+        "uwsm-app",
+        "xdg-open",
+    ];
+    (!file.is_empty() && !launchers.contains(&file)).then(|| (file.to_lowercase(), words.len()))
+}
+
+fn icon_file(name: &str, roots: &[PathBuf]) -> Option<PathBuf> {
+    if name.starts_with('/') {
+        return Some(PathBuf::from(name)).filter(|path| path.is_file());
+    }
+    // The name comes from a file: it may not lead out of the icon folders.
+    if name.is_empty() || name.contains('/') {
+        return None;
+    }
+    let mut themes = vec![PathBuf::from("hicolor")];
+    for root in roots {
+        let entries = fs::read_dir(root).into_iter().flatten().flatten();
+        themes.extend(entries.map(|entry| PathBuf::from(entry.file_name())));
+    }
+    let sizes = [
+        "scalable/apps",
+        "64x64/apps",
+        "48x48/apps",
+        "128x128/apps",
+        "256x256/apps",
+        "512x512/apps",
+        "32x32/apps",
+        "apps/64",
+        "apps/48",
+    ];
+    let named = |dir: PathBuf| {
+        ["svg", "png"]
+            .map(|extension| dir.join(format!("{name}.{extension}")))
+            .into_iter()
+            .find(|path| path.is_file())
+    };
+    themes
+        .iter()
+        .flat_map(|theme| roots.iter().map(move |root| root.join(theme)))
+        .flat_map(|theme| sizes.map(|size| theme.join(size)))
+        .find_map(named)
+        .or_else(|| named(PathBuf::from("/usr/share/pixmaps")))
+}
+
+/// The applications the menus show, by the name of the program they start.
+pub fn applications(lang: &str) -> HashMap<String, App> {
+    let home = std::env::var_os("HOME").map(PathBuf::from);
+    let mut data: Vec<PathBuf> = home.iter().map(|home| home.join(".local/share")).collect();
+    data.extend(["/usr/local/share", "/usr/share"].map(PathBuf::from));
+    data.push("/var/lib/flatpak/exports/share".into());
+    let icons: Vec<_> = data.iter().map(|dir| dir.join("icons")).collect();
+    let localized = format!("Name[{lang}]");
+    let mut found: HashMap<String, (usize, String, String)> = HashMap::new();
+    for dir in &data {
+        let entries = fs::read_dir(dir.join("applications"));
+        for entry in entries.into_iter().flatten().flatten() {
+            let Ok(text) = fs::read_to_string(entry.path()) else {
+                continue;
+            };
+            let keys = desktop_entry(&text);
+            let get = |key: &str| keys.get(key).copied();
+            let shown = get("Type") == Some("Application") && get("NoDisplay") != Some("true");
+            let (true, Some(name), Some((program, words))) = (
+                shown,
+                get(&localized).or_else(|| get("Name")),
+                get("Exec").and_then(started_program),
+            ) else {
+                continue;
+            };
+            // `browser --app=…` is a page of the browser: the plainest command names it.
+            if found.get(&program).is_none_or(|(best, ..)| words < *best) {
+                let icon = get("Icon").unwrap_or_default().to_owned();
+                found.insert(program, (words, name.to_owned(), icon));
+            }
+        }
+    }
+    found
+        .into_iter()
+        .map(|(program, (_, name, icon))| {
+            let icon = icon_file(&icon, &icons).and_then(|path| {
+                // The end of the address tells the format.
+                let address = format!("bytes://{}", path.display());
+                Some((address, fs::read(path).ok()?.into()))
+            });
+            (program, App { name, icon })
+        })
+        .collect()
+}
+
 // ---- Processes ----------------------------------------------------------------------
 
 /// Sets a process's niceness. Raising the priority needs administrator rights.
@@ -460,6 +679,18 @@ pub fn notify(title: &str, body: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn disk_counters_and_desktop_commands() {
+        let stat = "  10 0 4 5 20 0 6 7 0 321 9 0 0 0 0 0 0";
+        assert_eq!(parse_disk_stat(stat), Some((2048, 3072, 321)));
+        assert_eq!(parse_disk_stat("1 2 3"), None);
+        let started = |exec| started_program(exec);
+        assert_eq!(started("/usr/bin/Brave %U"), Some(("brave".into(), 2)));
+        assert_eq!(started("sh -c x"), None);
+        assert_eq!(started(""), None);
+        assert_eq!(icon_file("../../secret", &[PathBuf::from("/")]), None);
+    }
 
     #[test]
     fn sockets_are_read_with_their_owner() {

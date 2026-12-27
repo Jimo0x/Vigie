@@ -2,11 +2,13 @@
 //! that neither a slow driver nor a password prompt holds the window.
 
 use crate::i18n::Lang;
-use crate::linux::{self, Cards, Connection, Gpu, Service, ServiceAction, StartupApp};
+use crate::linux::{
+    self, App, Battery, Cards, Connection, Gpu, Service, ServiceAction, StartupApp,
+};
 use crate::settings::Settings;
 use crate::specs::{self, Section};
 use serde::Serialize;
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::time::{Duration, Instant};
 use sysinfo::{
@@ -23,6 +25,7 @@ pub enum Page {
     Startup,
     Specs,
     Settings,
+    About,
 }
 
 #[derive(Clone, Debug, Default, Serialize)]
@@ -46,18 +49,49 @@ pub struct Process {
 }
 
 #[derive(Clone, Default, Serialize)]
+pub struct Disk {
+    pub name: String,
+    pub model: String,
+    pub kind: &'static str,
+    pub size: u64,
+    /// Bytes per second.
+    pub read: u64,
+    pub written: u64,
+    /// Percent of the time with a request under way.
+    pub active: f32,
+}
+
+#[derive(Clone, Default, Serialize)]
+pub struct Network {
+    pub name: String,
+    pub model: String,
+    /// Bytes per second.
+    pub received: u64,
+    pub sent: u64,
+}
+
+#[derive(Clone, Default, Serialize)]
 pub struct Snapshot {
+    /// Whose session this is, and whether it has every right.
+    pub user: String,
+    pub admin: bool,
+    pub uptime: u64,
     pub cpu: f32,
+    pub cpu_mhz: u64,
     pub cores: Vec<f32>,
     pub load: [f64; 3],
     pub memory_used: u64,
     pub memory_total: u64,
+    pub cached: u64,
     pub swap_used: u64,
     pub swap_total: u64,
     pub disk_read: u64,
     pub disk_written: u64,
     pub received: u64,
     pub sent: u64,
+    pub disks: Vec<Disk>,
+    pub networks: Vec<Network>,
+    pub battery: Option<Battery>,
     pub temperatures: Vec<(String, f32)>,
     /// The processor's own sensor, None where there is none.
     pub cpu_temperature: Option<f32>,
@@ -90,6 +124,7 @@ pub enum News {
     Connections(Vec<Connection>),
     Startup(Vec<StartupApp>),
     Specs(Vec<Section>),
+    Applications(HashMap<String, App>),
     /// What an action came to; an error in the tool's own words.
     Done(Result<(), String>),
 }
@@ -101,11 +136,23 @@ pub struct Sampler {
     components: Components,
     users: Users,
     cards: Cards,
+    /// Bytes read, bytes written and busy milliseconds of each disk.
+    counted: HashMap<String, (u64, u64, u64)>,
+    /// The physical network interfaces met, with their card's name.
+    adapters: HashMap<String, String>,
     last: Instant,
 }
 
 fn per_second(bytes: u64, seconds: f64) -> u64 {
     (bytes as f64 / seconds.max(0.001)) as u64
+}
+
+/// Loopback and virtual adapters carry the same bytes again.
+fn is_physical(interface: &str) -> bool {
+    std::path::Path::new("/sys/class/net")
+        .join(interface)
+        .join("device")
+        .exists()
 }
 
 /// Whether a sensor's label is the processor's (coretemp, k10temp, zenpower, ARM).
@@ -120,7 +167,13 @@ impl Sampler {
     pub fn new() -> Result<Self, sysinfo::Error> {
         let mut system = System::new_all()?;
         system.refresh_cpu_usage();
+        let counted = linux::disks()
+            .into_iter()
+            .map(|disk| (disk.name, (disk.read, disk.written, disk.busy)))
+            .collect();
         Ok(Self {
+            counted,
+            adapters: HashMap::new(),
             system,
             disks: Disks::new_with_refreshed_list()?,
             networks: Networks::new_with_refreshed_list()?,
@@ -132,11 +185,33 @@ impl Sampler {
     }
 
     pub fn specs(&self, lang: Lang) -> Vec<Section> {
-        specs::collect(&self.system, &self.disks, &self.cards.read(), lang)
+        let mut names: Vec<_> = self
+            .networks
+            .keys()
+            .map(|name| name.to_string_lossy().into_owned())
+            .filter(|name| is_physical(name))
+            .collect();
+        names.sort();
+        let networks: Vec<_> = names
+            .into_iter()
+            .map(|name| {
+                let known = self.adapters.get(&name).cloned();
+                let model = known.unwrap_or_else(|| linux::network_model(&name));
+                (name, model)
+            })
+            .collect();
+        specs::collect(
+            &self.system,
+            &self.disks,
+            &self.cards.read(),
+            &networks,
+            lang,
+        )
     }
 
     pub fn snapshot(&mut self) -> Snapshot {
         self.system.refresh_cpu_usage();
+        self.system.refresh_cpu_frequency();
         self.system.refresh_memory();
         self.system.refresh_processes_specifics(
             ProcessesToUpdate::All,
@@ -156,27 +231,40 @@ impl Sampler {
         let seconds = self.last.elapsed().as_secs_f64();
         self.last = Instant::now();
 
-        // btrfs mounts one device several times: count each once.
-        let mut seen = HashSet::new();
-        let (mut disk_read, mut disk_written) = (0, 0);
-        for disk in &self.disks {
-            if seen.insert(disk.name()) {
-                disk_read += disk.usage().read_bytes;
-                disk_written += disk.usage().written_bytes;
-            }
-        }
-        let (mut received, mut sent) = (0, 0);
-        for (name, data) in &self.networks {
-            // Loopback and virtual adapters carry the same bytes again.
-            if std::path::Path::new("/sys/class/net")
-                .join(name)
-                .join("device")
-                .exists()
-            {
-                received += data.received();
-                sent += data.transmitted();
-            }
-        }
+        let disks: Vec<_> = linux::disks()
+            .into_iter()
+            .map(|disk| {
+                let now = (disk.read, disk.written, disk.busy);
+                let before = self.counted.insert(disk.name.clone(), now).unwrap_or(now);
+                let busy = now.2.saturating_sub(before.2) as f64 / seconds.max(0.001) / 10.;
+                Disk {
+                    read: per_second(now.0.saturating_sub(before.0), seconds),
+                    written: per_second(now.1.saturating_sub(before.1), seconds),
+                    active: busy.min(100.) as f32,
+                    name: disk.name,
+                    model: disk.model,
+                    kind: disk.kind,
+                    size: disk.size,
+                }
+            })
+            .collect();
+        let mut networks: Vec<_> = self
+            .networks
+            .iter()
+            .map(|(name, data)| (name.to_string_lossy().into_owned(), data))
+            .filter(|(name, _)| is_physical(name))
+            .map(|(name, data)| Network {
+                model: self
+                    .adapters
+                    .entry(name.clone())
+                    .or_insert_with(|| linux::network_model(&name))
+                    .clone(),
+                name,
+                received: per_second(data.received(), seconds),
+                sent: per_second(data.transmitted(), seconds),
+            })
+            .collect();
+        networks.sort_by(|a, b| a.name.cmp(&b.name));
         let mut temperatures: Vec<_> = self
             .components
             .iter()
@@ -190,7 +278,7 @@ impl Sampler {
             .map(|(_, t)| *t)
             .reduce(f32::max);
         let threads = self.system.cpus().len().max(1) as f32;
-        let processes = self
+        let processes: Vec<Process> = self
             .system
             .processes()
             .values()
@@ -225,7 +313,21 @@ impl Sampler {
             })
             .collect();
         let load = System::load_average().map_or([0.; 3], |l| [l.one, l.five, l.fifteen]);
+        let own = std::process::id();
+        let user = processes
+            .iter()
+            .find(|process| process.pid == own)
+            .map(|process| process.user.clone())
+            .unwrap_or_default();
+        let cpus = self.system.cpus();
+        let mhz: u64 = cpus.iter().map(|cpu| cpu.frequency()).sum();
         Snapshot {
+            admin: user == "root",
+            user,
+            uptime: System::uptime().unwrap_or(0),
+            cpu_mhz: mhz / cpus.len().max(1) as u64,
+            cached: linux::cached_memory(),
+            battery: linux::battery(),
             cpu: self.system.global_cpu_usage(),
             cores: self.system.cpus().iter().map(|c| c.usage()).collect(),
             load,
@@ -233,10 +335,12 @@ impl Sampler {
             memory_total: self.system.total_memory(),
             swap_used: self.system.used_swap(),
             swap_total: self.system.total_swap(),
-            disk_read: per_second(disk_read, seconds),
-            disk_written: per_second(disk_written, seconds),
-            received: per_second(received, seconds),
-            sent: per_second(sent, seconds),
+            disk_read: disks.iter().map(|disk| disk.read).sum(),
+            disk_written: disks.iter().map(|disk| disk.written).sum(),
+            received: networks.iter().map(|network| network.received).sum(),
+            sent: networks.iter().map(|network| network.sent).sum(),
+            disks,
+            networks,
             temperatures,
             cpu_temperature,
             gpus: self.cards.read(),
@@ -294,6 +398,8 @@ pub fn start(
         .spawn(move || {
             let mut alarms: [Alarm; 3] = Default::default();
             let mut lists_due = Instant::now();
+            // The language the names below were read in.
+            let mut told = None;
             let mut next = Instant::now();
             loop {
                 let now = Instant::now();
@@ -306,9 +412,15 @@ pub fn start(
                     if tell.send(News::Snapshot(Box::new(snapshot))).is_err() {
                         return;
                     }
+                    let lang = settings.lang.unwrap_or_else(Lang::system);
+                    if told != Some(lang) {
+                        told = Some(lang);
+                        let apps = linux::applications(lang.t("fr", "en"));
+                        let _ = tell.send(News::Specs(sampler.specs(lang)));
+                        let _ = tell.send(News::Applications(apps));
+                    }
                     if now >= lists_due {
                         lists_due = now + Duration::from_secs(4);
-                        let lang = settings.lang.unwrap_or_else(Lang::system);
                         let list = match page {
                             Page::Services => Some(News::Services(linux::services())),
                             Page::Connections => Some(News::Connections(linux::connections())),

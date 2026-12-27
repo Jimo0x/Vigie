@@ -50,6 +50,12 @@ impl Lang {
         }
     }
 
+    /// `41 %` in French, `41%` in English.
+    pub fn percent(self, value: f32, decimals: usize) -> String {
+        let number = self.number(value.into(), decimals);
+        format!("{number}{}", self.t(" %", "%"))
+    }
+
     pub fn bytes(self, bytes: u64) -> String {
         let units = match self {
             Self::Fr => ["o", "Kio", "Mio", "Gio", "Tio"],
@@ -66,6 +72,12 @@ impl Lang {
             self.number(value, usize::from(unit > 0)),
             units[unit]
         )
+    }
+
+    /// The top of a graph of rates: a round number, so without decimals.
+    pub fn scale(self, bytes: f32) -> String {
+        let text = self.bytes(bytes as u64);
+        format!("{}/s", text.replacen(self.t(",0", ".0"), "", 1))
     }
 
     pub fn duration(self, seconds: u64) -> String {
@@ -94,6 +106,11 @@ mod tests {
         assert_eq!(Lang::parse("C.UTF-8"), None);
         assert_eq!(Fr.bytes(1536), "1,5 Kio");
         assert_eq!(En.bytes(512), "512 B");
+        assert_eq!(
+            (Fr.percent(4.25, 1), En.percent(41., 0)),
+            ("4,2 %".into(), "41%".into())
+        );
+        assert_eq!(Fr.scale(5_242_880.), "5 Mio/s");
         assert_eq!(Fr.duration(90_061), "1 j 1 h 1 min");
         assert_eq!(En.duration(61), "1 min 1 s");
         assert_eq!(Fr.duration(12), "12 s");

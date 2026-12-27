@@ -1,29 +1,30 @@
-//! The window.
+//! The window: its state, title bar, tabs, status bar and dialogs. Each page
+//! has a module of its own.
 
 use crate::i18n::Lang;
-use crate::linux::{self, Connection, Service, ServiceAction, StartupApp};
-use crate::sampler::{self, Job, News, Page, Process, Snapshot};
+use crate::linux::{App, Connection, Service, StartupApp};
+use crate::processes::View;
+use crate::sampler::{self, Job, News, Page, Snapshot};
 use crate::settings::{Settings, Theme, write_whole};
-use crate::specs::{self, Section};
-use crate::table::{self, Sort, column};
+use crate::specs::Section;
+use crate::table::Sort;
+use crate::theme::{self, palette};
+use crate::widgets::{
+    HISTORY, Icon, badge, caption_button, combo, focus_ring, icon_button, logo, text,
+};
 use eframe::egui::{
-    self, Align, Button, CentralPanel, Color32, ComboBox, Id, Key, Layout, Modal, Panel, RichText,
-    ScrollArea, Sense, Slider, Stroke, TextEdit, Ui, ViewportBuilder, vec2,
+    self, Align, Align2, Button, CentralPanel, CursorIcon, FontId, Frame, Id, Key, Layout, Margin,
+    Modal, Panel, Rect, ResizeDirection, RichText, ScrollArea, Sense, Stroke, StrokeKind, TextEdit,
+    Ui, UiBuilder, ViewportBuilder, ViewportCommand, pos2, vec2,
 };
 use std::cmp::Ordering;
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, Sender};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
-use sysinfo::Signal;
 
-/// Samples a graph shows.
-const HISTORY: usize = 120;
-const CPU: Color32 = Color32::from_rgb(56, 152, 236);
-const MEMORY: Color32 = Color32::from_rgb(160, 110, 230);
-const DISK: Color32 = Color32::from_rgb(64, 170, 110);
-const NETWORK: Color32 = Color32::from_rgb(224, 140, 50);
-const GPU: Color32 = Color32::from_rgb(220, 90, 120);
+/// Seconds between two readings, as offered in the settings and the status bar.
+pub const INTERVALS: [u64; 5] = [500, 1000, 1500, 3000, 5000];
 
 pub fn run(settings: Settings, page: Page, ask_lang: bool) -> eframe::Result {
     let options = eframe::NativeOptions {
@@ -31,7 +32,9 @@ pub fn run(settings: Settings, page: Page, ask_lang: bool) -> eframe::Result {
             // The desktop file's name: docks and Hyprland rules go by it.
             .with_app_id("vigie")
             .with_title("Vigie")
-            .with_inner_size([1100., 720.])
+            // Like Argus, the window draws its own title bar.
+            .with_decorations(false)
+            .with_inner_size([1280., 800.])
             .with_min_inner_size([640., 420.]),
         ..Default::default()
     };
@@ -39,11 +42,9 @@ pub fn run(settings: Settings, page: Page, ask_lang: bool) -> eframe::Result {
         "vigie",
         options,
         Box::new(move |cc| {
+            egui_extras::install_image_loaders(&cc.egui_ctx);
+            theme::install(&cc.egui_ctx);
             let ctx = cc.egui_ctx.clone();
-            // The keyboard's place is seen on every control.
-            ctx.all_styles_mut(|style| {
-                style.visuals.widgets.active.bg_stroke = Stroke::new(2., CPU);
-            });
             let (jobs, news) =
                 sampler::start(settings.clone(), page, move || ctx.request_repaint())
                     .map_err(|error| error.to_string())?;
@@ -52,137 +53,71 @@ pub fn run(settings: Settings, page: Page, ask_lang: bool) -> eframe::Result {
     )
 }
 
+/// The last samples of each reading, by name: `cpu`, `disk:sda`, `gpu:0`…
 #[derive(Default)]
-struct History {
-    cpu: VecDeque<f32>,
-    memory: VecDeque<f32>,
-    read: VecDeque<f32>,
-    written: VecDeque<f32>,
-    received: VecDeque<f32>,
-    sent: VecDeque<f32>,
-    gpu: VecDeque<f32>,
-}
-
-fn push(values: &mut VecDeque<f32>, value: f32) {
-    if values.len() == HISTORY {
-        values.pop_front();
-    }
-    values.push_back(value);
+pub struct History {
+    series: HashMap<String, VecDeque<f32>>,
+    none: VecDeque<f32>,
 }
 
 impl History {
+    pub fn get(&self, key: &str) -> &VecDeque<f32> {
+        self.series.get(key).unwrap_or(&self.none)
+    }
+
+    fn push(&mut self, key: &str, value: f32) {
+        if !self.series.contains_key(key) {
+            self.series.insert(key.to_owned(), VecDeque::new());
+        }
+        if let Some(values) = self.series.get_mut(key) {
+            if values.len() == HISTORY {
+                values.pop_front();
+            }
+            values.push_back(value);
+        }
+    }
+
     fn take(&mut self, s: &Snapshot) {
-        push(&mut self.cpu, s.cpu);
-        push(&mut self.memory, percent(s.memory_used, s.memory_total));
-        push(&mut self.read, s.disk_read as f32);
-        push(&mut self.written, s.disk_written as f32);
-        push(&mut self.received, s.received as f32);
-        push(&mut self.sent, s.sent as f32);
-        let gpu = s.gpus.iter().filter_map(|gpu| gpu.usage).fold(0., f32::max);
-        push(&mut self.gpu, gpu);
+        self.push("cpu", s.cpu);
+        for (index, usage) in s.cores.iter().enumerate() {
+            self.push(&format!("core:{index}"), *usage);
+        }
+        self.push("mem", percent(s.memory_used, s.memory_total));
+        self.push("swap", percent(s.swap_used, s.swap_total));
+        self.push("disk", (s.disk_read + s.disk_written) as f32);
+        for disk in &s.disks {
+            self.push(&format!("disk:{}", disk.name), disk.active);
+            self.push(&format!("disk-read:{}", disk.name), disk.read as f32);
+            self.push(&format!("disk-write:{}", disk.name), disk.written as f32);
+        }
+        self.push("net", (s.received + s.sent) as f32);
+        for network in &s.networks {
+            self.push(
+                &format!("received:{}", network.name),
+                network.received as f32,
+            );
+            self.push(&format!("sent:{}", network.name), network.sent as f32);
+        }
+        for (index, gpu) in s.gpus.iter().enumerate() {
+            if let Some(usage) = gpu.usage {
+                self.push(&format!("gpu:{index}"), usage);
+            }
+        }
+        if let Some(battery) = &s.battery {
+            self.push("battery", battery.percent);
+        }
     }
 }
 
-fn percent(part: u64, whole: u64) -> f32 {
+pub fn percent(part: u64, whole: u64) -> f32 {
     part as f32 / whole.max(1) as f32 * 100.
 }
 
-/// A question asked before something that cannot be undone.
-struct Question {
-    text: String,
-    yes: &'static str,
-    job: Job,
-}
-
-struct Vigie {
-    settings: Settings,
-    lang: Lang,
-    page: Page,
-    ask_lang: bool,
-    jobs: Sender<Job>,
-    news: Receiver<News>,
-    snapshot: Snapshot,
-    history: History,
-    services: Option<Result<Vec<Service>, String>>,
-    connections: Vec<Connection>,
-    startup: Vec<StartupApp>,
-    specs: Vec<Section>,
-    search: String,
-    grouped: bool,
-    sorts: [Sort; 4],
-    /// The process selected, with its start: the number alone may be reused.
-    process: Option<(u32, u64)>,
-    service: Option<(String, bool)>,
-    startup_file: Option<String>,
-    question: Option<Question>,
-    toast: Option<(String, bool, Instant)>,
-}
-
-/// One row of the process list: a process, or all those of one name.
-struct Row<'a> {
-    first: &'a Process,
-    count: usize,
-    cpu: f32,
-    memory: u64,
-    disk: u64,
-}
-
-fn process_rows<'a>(all: &'a [Process], search: &str, grouped: bool, sort: Sort) -> Vec<Row<'a>> {
-    let search = search.trim().to_lowercase();
-    let found = all.iter().filter(|p| {
-        search.is_empty()
-            || p.name.to_lowercase().contains(&search)
-            || p.command.to_lowercase().contains(&search)
-            || p.user.to_lowercase() == search
-            || p.pid.to_string() == search
-    });
-    let mut rows: Vec<Row> = Vec::new();
-    let mut names: HashMap<&str, usize> = HashMap::new();
-    for process in found {
-        let disk = process.read + process.written;
-        if grouped {
-            if let Some(&at) = names.get(process.name.as_str()) {
-                let row = &mut rows[at];
-                row.count += 1;
-                row.cpu += process.cpu;
-                row.memory += process.memory;
-                row.disk += disk;
-                // The oldest one speaks for its group.
-                if (process.started, process.pid) < (row.first.started, row.first.pid) {
-                    row.first = process;
-                }
-                continue;
-            }
-            names.insert(&process.name, rows.len());
-        }
-        rows.push(Row {
-            first: process,
-            count: 1,
-            cpu: process.cpu,
-            memory: process.memory,
-            disk,
-        });
-    }
-    rows.sort_by(|a, b| {
-        let order = match sort.column {
-            0 => by_text(&a.first.name, &b.first.name),
-            1 => a.first.pid.cmp(&b.first.pid),
-            2 => by_text(&a.first.user, &b.first.user),
-            3 => a.cpu.total_cmp(&b.cpu),
-            4 => a.memory.cmp(&b.memory),
-            5 => a.disk.cmp(&b.disk),
-            _ => a.first.status.cmp(&b.first.status),
-        };
-        directed(order, sort).then(a.first.pid.cmp(&b.first.pid))
-    });
-    rows
-}
-
-fn by_text(a: &str, b: &str) -> Ordering {
+pub fn by_text(a: &str, b: &str) -> Ordering {
     a.to_lowercase().cmp(&b.to_lowercase())
 }
 
-fn directed(order: Ordering, sort: Sort) -> Ordering {
+pub fn directed(order: Ordering, sort: Sort) -> Ordering {
     if sort.descending {
         order.reverse()
     } else {
@@ -190,36 +125,48 @@ fn directed(order: Ordering, sort: Sort) -> Ordering {
     }
 }
 
-/// Fields as RFC 4180 asks, and no field a spreadsheet would run as a formula.
-fn csv(processes: &[Process]) -> String {
-    let quote = |text: &str| {
-        let guard = if text.starts_with(['=', '+', '-', '@', '\t', '\r']) {
-            "'"
-        } else {
-            ""
-        };
-        format!("\"{guard}{}\"", text.replace('"', "\"\""))
-    };
-    let mut out = String::from(
-        "pid,parent,name,user,cpu_percent,memory_bytes,read_bytes_per_s,written_bytes_per_s,status,threads,command\n",
-    );
-    for p in processes {
-        out += &format!(
-            "{},{},{},{},{:.2},{},{},{},{},{},{}\n",
-            p.pid,
-            p.parent.map(|n| n.to_string()).unwrap_or_default(),
-            quote(&p.name),
-            quote(&p.user),
-            p.cpu,
-            p.memory,
-            p.read,
-            p.written,
-            quote(&p.status),
-            p.threads,
-            quote(&p.command)
-        );
-    }
-    out
+/// A question asked before something that cannot be undone.
+pub struct Question {
+    pub text: String,
+    pub yes: &'static str,
+    pub job: Job,
+}
+
+pub struct Vigie {
+    pub settings: Settings,
+    pub lang: Lang,
+    pub page: Page,
+    ask_lang: bool,
+    jobs: Sender<Job>,
+    news: Receiver<News>,
+    /// Readings are left aside: the figures stay as they are.
+    paused: bool,
+    pub snapshot: Snapshot,
+    pub history: History,
+    pub apps: HashMap<String, App>,
+    pub services: Option<Result<Vec<Service>, String>>,
+    pub connections: Vec<Connection>,
+    pub startup: Vec<StartupApp>,
+    pub specs: Vec<Section>,
+    pub search: String,
+    pub view: View,
+    /// The rows folded or unfolded by hand.
+    pub flipped: HashSet<String>,
+    pub pane: bool,
+    pub sorts: [Sort; 4],
+    /// The process selected, with its start: the number alone may be reused.
+    pub process: Option<(u32, u64)>,
+    pub service: Option<(String, bool)>,
+    /// The device shown on the performance page, and whether by core.
+    pub device: String,
+    pub by_core: bool,
+    pub question: Option<Question>,
+    toast: Option<(String, bool, Instant)>,
+}
+
+fn dialog(ctx: &egui::Context, name: &str) -> Modal {
+    let frame = Frame::popup(&ctx.global_style()).inner_margin(20);
+    Modal::new(Id::unique(name)).frame(frame)
 }
 
 /// The user's documents folder when there is one, else the home folder.
@@ -247,14 +194,18 @@ impl Vigie {
             ask_lang,
             jobs,
             news,
+            paused: false,
             snapshot: Snapshot::default(),
             history: History::default(),
+            apps: HashMap::new(),
             services: None,
             connections: Vec::new(),
             startup: Vec::new(),
             specs: Vec::new(),
             search: String::new(),
-            grouped: false,
+            view: View::Categories,
+            flipped: HashSet::new(),
+            pane: true,
             sorts: [
                 sort(3, true),
                 sort(0, false),
@@ -263,29 +214,38 @@ impl Vigie {
             ],
             process: None,
             service: None,
-            startup_file: None,
+            device: "cpu".to_owned(),
+            by_core: false,
             question: None,
             toast: None,
         }
     }
 
-    fn t(&self, fr: &'static str, en: &'static str) -> &'static str {
+    pub fn t(&self, fr: &'static str, en: &'static str) -> &'static str {
         self.lang.t(fr, en)
     }
 
-    fn send(&mut self, job: Job) {
+    /// The processor's clock, empty where the kernel does not give it.
+    pub fn clock(&self) -> String {
+        match self.snapshot.cpu_mhz {
+            0 => String::new(),
+            mhz => format!("{} GHz", self.lang.number(mhz as f64 / 1000., 2)),
+        }
+    }
+
+    pub fn send(&mut self, job: Job) {
         if self.jobs.send(job).is_err() {
             let text = self.t("La collecte s’est arrêtée", "Collection has stopped");
             self.say(text.to_owned(), true);
         }
     }
 
-    fn say(&mut self, text: String, error: bool) {
+    pub fn say(&mut self, text: String, error: bool) {
         self.toast = Some((text, error, Instant::now()));
     }
 
     /// Saves the settings and hands them to the sampler.
-    fn configure(&mut self) {
+    pub fn configure(&mut self) {
         if let Err(error) = self.settings.save() {
             let text = self.t("Paramètres non enregistrés : ", "Settings not saved: ");
             self.say(format!("{text}{error}"), true);
@@ -293,7 +253,7 @@ impl Vigie {
         self.send(Job::Configure(self.settings.clone()));
     }
 
-    fn set_lang(&mut self, lang: Lang) {
+    pub fn set_lang(&mut self, lang: Lang) {
         self.lang = lang;
         self.settings.lang = Some(lang);
         self.configure();
@@ -302,6 +262,7 @@ impl Vigie {
     fn read_news(&mut self) {
         while let Ok(news) = self.news.try_recv() {
             match news {
+                News::Snapshot(_) if self.paused => {}
                 News::Snapshot(snapshot) => {
                     self.history.take(&snapshot);
                     self.snapshot = *snapshot;
@@ -310,6 +271,7 @@ impl Vigie {
                 News::Connections(connections) => self.connections = connections,
                 News::Startup(apps) => self.startup = apps,
                 News::Specs(specs) => self.specs = specs,
+                News::Applications(apps) => self.apps = apps,
                 News::Done(Ok(())) => {
                     let text = self.t("Action effectuée", "Done");
                     self.say(text.to_owned(), false);
@@ -319,7 +281,7 @@ impl Vigie {
         }
     }
 
-    fn export(&mut self, name: &str, extension: &str, text: &str) {
+    pub fn export(&mut self, name: &str, extension: &str, text: &str) {
         let Some(path) = export_path(name, extension) else {
             return;
         };
@@ -334,732 +296,399 @@ impl Vigie {
 
     // ---- Frame ----------------------------------------------------------------
 
-    fn navigation(&mut self, ui: &mut Ui) {
-        ui.add_space(10.);
-        ui.heading("Vigie");
-        ui.weak(concat!("v", env!("CARGO_PKG_VERSION")));
-        ui.add_space(12.);
-        let pages = [
-            (Page::Processes, "Processus", "Processes"),
-            (Page::Performance, "Performances", "Performance"),
-            (Page::Services, "Services", "Services"),
-            (Page::Connections, "Connexions", "Connections"),
-            (Page::Startup, "Démarrage", "Startup"),
-            (Page::Specs, "Spécifications", "Specifications"),
-            (Page::Settings, "Paramètres", "Settings"),
-        ];
-        for (index, (page, fr, en)) in pages.into_iter().enumerate() {
-            let button = Button::selectable(self.page == page, self.t(fr, en))
-                .min_size(vec2(ui.available_width(), 30.));
-            let hint = format!("Ctrl+{}", index + 1);
-            let key = [
-                Key::Num1,
-                Key::Num2,
-                Key::Num3,
-                Key::Num4,
-                Key::Num5,
-                Key::Num6,
-                Key::Num7,
-            ][index];
-            let pressed = ui.input_mut(|i| i.consume_key(egui::Modifiers::CTRL, key));
-            if (ui.add(button).on_hover_text(hint).clicked() || pressed) && self.page != page {
-                self.page = page;
-                self.search.clear();
-                self.send(Job::Show(page));
-            }
+    fn title_bar(&mut self, ui: &mut Ui) {
+        let p = palette(ui);
+        let bar = ui.max_rect();
+        let handle = ui.interact(bar, Id::unique("title-bar"), Sense::click_and_drag());
+        if handle.drag_started() {
+            ui.ctx().send_viewport_cmd(ViewportCommand::StartDrag);
         }
-    }
-
-    fn status(&self, ui: &mut Ui) {
-        let (s, lang) = (&self.snapshot, self.lang);
-        ui.horizontal(|ui| {
-            ui.label(format!("CPU {} %", lang.number(s.cpu.into(), 0)));
-            ui.separator();
-            let memory = percent(s.memory_used, s.memory_total);
-            ui.label(format!("RAM {} %", lang.number(memory.into(), 0)));
-            if let Some(t) = s.cpu_temperature {
-                ui.separator();
-                ui.label(format!("{} °C", lang.number(t.into(), 0)));
-            }
-            ui.separator();
-            ui.label(format!(
-                "{} {}",
-                s.processes.len(),
-                self.t("processus", "processes")
-            ));
-            if let Some((text, error, _)) = &self.toast {
-                ui.separator();
-                let color = if *error {
-                    ui.visuals().error_fg_color
-                } else {
-                    ui.visuals().strong_text_color()
-                };
-                ui.add(egui::Label::new(RichText::new(text).color(color)).truncate());
-            }
-        });
-    }
-
-    fn search_box(&mut self, ui: &mut Ui) {
-        let hint = self.t("Rechercher (Ctrl+F)", "Search (Ctrl+F)");
-        let response = ui.add(
-            TextEdit::singleline(&mut self.search)
-                .hint_text(hint)
-                .desired_width(220.),
+        let maximized = ui.input(|i| i.viewport().maximized.unwrap_or(false));
+        if handle.double_clicked() {
+            ui.ctx()
+                .send_viewport_cmd(ViewportCommand::Maximized(!maximized));
+        }
+        logo(ui, pos2(bar.left() + 28., bar.center().y), 22.);
+        let name = Rect::from_min_size(pos2(bar.left() + 50., bar.top()), vec2(80., bar.height()));
+        text(
+            ui,
+            name,
+            Align2::LEFT_CENTER,
+            "Vigie",
+            FontId::proportional(14.),
+            p.ink,
         );
+
+        let buttons = Rect::from_min_max(pos2(bar.right() - 132., bar.top()), bar.max);
+        ui.scope_builder(UiBuilder::new().max_rect(buttons), |ui| {
+            ui.spacing_mut().item_spacing.x = 0.;
+            ui.horizontal_top(|ui| {
+                let ctx = ui.ctx().clone();
+                let command = |command| ctx.send_viewport_cmd(command);
+                let (small, large, close) = (
+                    self.t("Réduire", "Minimize"),
+                    self.t("Agrandir", "Maximize"),
+                    self.t("Fermer", "Close"),
+                );
+                if caption_button(ui, Icon::Minus, small, false).clicked() {
+                    command(ViewportCommand::Minimized(true));
+                }
+                if caption_button(ui, Icon::Square, large, false).clicked() {
+                    command(ViewportCommand::Maximized(!maximized));
+                }
+                if caption_button(ui, Icon::X, close, true).clicked() {
+                    command(ViewportCommand::Close);
+                }
+            });
+        });
+
+        let hint = match self.page {
+            Page::Processes => self.t(
+                "Rechercher un nom, un PID, une commande",
+                "Search name, PID or command",
+            ),
+            Page::Services => self.t(
+                "Rechercher un nom, une description",
+                "Search name or description",
+            ),
+            Page::Startup => self.t("Rechercher un nom", "Search name"),
+            Page::Connections => self.t(
+                "Rechercher une adresse, un processus",
+                "Search address or process",
+            ),
+            _ => return,
+        };
+        // Centered in the window, as long as the buttons leave it room.
+        let room = (buttons.left() - name.right() - 16.).min(384.);
+        let center = bar
+            .center()
+            .x
+            .min(buttons.left() - 8. - room / 2.)
+            .max(name.right() + room / 2.);
+        let field = Rect::from_center_size(pos2(center, bar.center().y), vec2(room, 32.));
+        ui.painter().rect(
+            field,
+            4.,
+            p.control,
+            Stroke::new(1., p.stroke),
+            StrokeKind::Inside,
+        );
+        Icon::Search.paint(ui, field.left_center() + vec2(18., 0.), 15., p.ink_2);
+        let keys = "Ctrl+F";
+        let wide = room > 300.;
+        let inside = Rect::from_min_max(
+            field.min + vec2(34., 0.),
+            field.max - vec2(if wide { 62. } else { 6. }, 0.),
+        );
+        let edit = TextEdit::singleline(&mut self.search)
+            .id(Id::unique("search"))
+            .frame(Frame::NONE)
+            .margin(Margin::ZERO)
+            .hint_text(RichText::new(hint).color(p.ink_3));
+        // One line of text, centered in the field.
+        let line = Rect::from_center_size(inside.center(), vec2(inside.width(), 18.));
+        let response = ui.put(line, edit);
+        if wide {
+            let key =
+                Rect::from_center_size(pos2(field.right() - 32., field.center().y), vec2(48., 18.));
+            let edge = Stroke::new(1., p.stroke_strong);
+            ui.painter().rect_stroke(key, 3., edge, StrokeKind::Inside);
+            text(
+                ui,
+                key,
+                Align2::CENTER_CENTER,
+                keys,
+                FontId::proportional(11.),
+                p.ink_3,
+            );
+        }
+        if response.has_focus() {
+            focus_ring(ui, field);
+        }
         if ui.input_mut(|i| i.consume_key(egui::Modifiers::CTRL, Key::F)) {
             response.request_focus();
         }
     }
 
-    // ---- Pages ------------------------------------------------------------------
-
-    fn processes(&mut self, ui: &mut Ui) {
-        let lang = self.lang;
-        let selected = self
-            .process
-            .and_then(|(pid, started)| {
-                let mut all = self.snapshot.processes.iter();
-                all.find(|p| p.pid == pid && p.started == started)
-            })
-            .cloned();
-        let mut export = false;
-        ui.horizontal(|ui| {
-            self.search_box(ui);
-            let text = self.t("Grouper par nom", "Group by name");
-            ui.checkbox(&mut self.grouped, text);
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                export = ui
-                    .button(self.t("Exporter en CSV", "Export as CSV"))
-                    .clicked();
-            });
-        });
-        if export {
-            let text = csv(&self.snapshot.processes);
-            self.export("processus", "csv", &text);
-        }
-        if let Some(process) = &selected {
-            Panel::bottom("process-details")
-                .resizable(false)
-                .show(ui, |ui| self.process_details(ui, process));
-        }
-        ui.add_space(6.);
-        let columns = [
-            column(self.t("Nom", "Name"), 0., false),
-            column("PID", 80., true),
-            column(self.t("Utilisateur", "User"), 120., false),
-            column("CPU", 80., true),
-            column(self.t("Mémoire", "Memory"), 110., true),
-            column(self.t("Disque", "Disk"), 120., true),
-            column(self.t("État", "State"), 110., false),
-        ];
-        let rows = process_rows(
-            &self.snapshot.processes,
-            &self.search,
-            self.grouped,
-            self.sorts[0],
-        );
-        let clicked = table::show(
-            ui,
-            "processes",
-            &columns,
-            &mut self.sorts[0],
-            rows.len(),
-            |row| self.process == Some((rows[row].first.pid, rows[row].first.started)),
-            |row, column| {
-                let row = &rows[row];
-                match column {
-                    0 if row.count > 1 => format!("{} ({})", row.first.name, row.count),
-                    0 => row.first.name.clone(),
-                    1 => row.first.pid.to_string(),
-                    2 => row.first.user.clone(),
-                    3 => format!("{} %", lang.number(row.cpu.into(), 1)),
-                    4 => lang.bytes(row.memory),
-                    5 => format!("{}/s", lang.bytes(row.disk)),
-                    _ => status(&row.first.status, lang).to_owned(),
-                }
-            },
-        );
-        if let Some(row) = clicked {
-            let key = (rows[row].first.pid, rows[row].first.started);
-            self.process = (self.process != Some(key)).then_some(key);
+    fn show_page(&mut self, page: Page) {
+        if self.page != page {
+            self.page = page;
+            self.search.clear();
+            self.send(Job::Show(page));
         }
     }
 
-    fn process_details(&mut self, ui: &mut Ui, p: &Process) {
-        let lang = self.lang;
-        ui.add_space(8.);
-        ui.horizontal(|ui| {
-            ui.strong(format!("{} · PID {}", p.name, p.pid));
-            ui.weak(format!(
-                "{} {} · threads {} · {} {}",
-                self.t("parent", "parent"),
-                p.parent.map_or("–".into(), |n| n.to_string()),
-                p.threads,
-                self.t("actif depuis", "running for"),
-                lang.duration(p.run_time),
-            ));
-        });
-        let command = if p.command.is_empty() {
-            &p.exe
-        } else {
-            &p.command
+    fn tabs(&mut self, ui: &mut Ui) {
+        let p = palette(ui);
+        let bar = ui.max_rect();
+        let tools = match self.page {
+            Page::Processes => 210.,
+            Page::Services => 120.,
+            Page::Specs => 80.,
+            _ => 0.,
         };
-        ui.add(egui::Label::new(RichText::new(command).monospace()).truncate())
-            .on_hover_text(command);
-        ui.add_space(4.);
-        ui.horizontal(|ui| {
-            let signal = |signal| Job::Signal {
-                pid: p.pid,
-                started: p.started,
-                signal,
+        let (left, right) = bar.split_left_right_at_x(bar.right() - tools);
+        let pages = [
+            (Page::Processes, "Processus", "Processes"),
+            (Page::Performance, "Performances", "Performance"),
+            (Page::Services, "Services", "Services"),
+            (Page::Startup, "Démarrage", "Startup"),
+            (Page::Connections, "Connexions", "Connections"),
+            (Page::Specs, "Spécifications", "Specifications"),
+            (Page::Settings, "Paramètres", "Settings"),
+            (Page::About, "À propos", "About"),
+        ];
+        let keys = [
+            Key::Num1,
+            Key::Num2,
+            Key::Num3,
+            Key::Num4,
+            Key::Num5,
+            Key::Num6,
+            Key::Num7,
+            Key::Num8,
+        ];
+        ui.scope_builder(UiBuilder::new().max_rect(left), |ui| {
+            ui.style_mut().spacing.scroll.bar_width = 0.;
+            ScrollArea::horizontal().show(ui, |ui| {
+                ui.spacing_mut().item_spacing.x = 4.;
+                ui.horizontal(|ui| {
+                    for (index, ((page, fr, en), key)) in pages.into_iter().zip(keys).enumerate() {
+                        let (on, name) = (self.page == page, self.t(fr, en));
+                        let color = if on { p.ink } else { p.ink_2 };
+                        let font = if on {
+                            theme::semibold(13.)
+                        } else {
+                            theme::body()
+                        };
+                        let galley = ui.painter().layout_no_wrap(name.to_owned(), font, color);
+                        // As wide as in bold: the tabs do not move when chosen.
+                        let width = ui
+                            .painter()
+                            .layout_no_wrap(name.to_owned(), theme::semibold(13.), color)
+                            .size()
+                            .x
+                            + 24.;
+                        let (rect, response) =
+                            ui.allocate_exact_size(vec2(width, 32.), Sense::click());
+                        response.widget_info(|| {
+                            egui::WidgetInfo::selected(egui::Role::Tab, true, on, name)
+                        });
+                        if response.hovered() && !on {
+                            ui.painter().rect_filled(rect, 4., p.hover);
+                        }
+                        let at = rect.center() - galley.size() / 2.;
+                        ui.painter().galley(at, galley, color);
+                        if on {
+                            let mark = Rect::from_center_size(
+                                pos2(rect.center().x, rect.bottom() - 2.),
+                                vec2(16., 3.),
+                            );
+                            ui.painter().rect_filled(mark, 1.5, p.accent);
+                        }
+                        if response.has_focus() {
+                            focus_ring(ui, rect);
+                        }
+                        let pressed = ui.input_mut(|i| i.consume_key(egui::Modifiers::CTRL, key));
+                        let hint = format!("Ctrl+{}", index + 1);
+                        if response.on_hover_text(hint).clicked() || pressed {
+                            self.show_page(page);
+                        }
+                    }
+                });
+            });
+        });
+        let builder = UiBuilder::new()
+            .max_rect(right)
+            .layout(Layout::right_to_left(Align::Center));
+        ui.scope_builder(builder, |ui| match self.page {
+            Page::Processes => {
+                let export = self.t("Exporter en CSV", "Export as CSV");
+                if icon_button(ui, Icon::Download, export, false).clicked() {
+                    self.export_processes();
+                }
+                let pane = self.t("Panneau de détails", "Details pane");
+                if icon_button(ui, Icon::PanelRight, pane, self.pane).clicked() {
+                    self.pane = !self.pane;
+                }
+                let views = [
+                    (
+                        View::Categories,
+                        Some(Icon::LayoutGrid),
+                        self.t("Par catégorie", "By category"),
+                    ),
+                    (
+                        View::Tree,
+                        Some(Icon::ListTree),
+                        self.t("Arborescence", "Tree"),
+                    ),
+                    (View::List, Some(Icon::List), self.t("Liste", "List")),
+                ];
+                crate::widgets::segmented(ui, &mut self.view, &views);
+            }
+            Page::Services => self.service_tools(ui),
+            Page::Specs => self.specs_tools(ui),
+            _ => {}
+        });
+    }
+
+    fn status(&mut self, ui: &mut Ui) {
+        let (lang, p) = (self.lang, palette(ui));
+        let bar = ui.max_rect();
+        let version = concat!("v", env!("CARGO_PKG_VERSION"));
+        let y = bar.center().y;
+        let mut x = badge(ui, pos2(bar.left() + 4., y), version, p.ink_3, false) + 18.;
+
+        // The right end first: what remains is for the figures and messages.
+        let builder = UiBuilder::new()
+            .max_rect(bar)
+            .layout(Layout::right_to_left(Align::Center));
+        let tools = ui.scope_builder(builder, |ui| {
+            ui.spacing_mut().interact_size.y = 22.;
+            ui.spacing_mut().button_padding.y = 2.;
+            let rights = if self.snapshot.admin {
+                self.t("Administrateur", "Administrator")
+            } else {
+                self.t("Utilisateur standard", "Standard user")
             };
-            if ui.button(self.t("Terminer", "End")).clicked() {
-                self.question = Some(Question {
-                    text: format!(
-                        "{} {} ({}) ? {}",
-                        self.t("Terminer", "End"),
-                        p.name,
-                        p.pid,
-                        self.t(
-                            "Les données non enregistrées peuvent être perdues.",
-                            "Unsaved data may be lost."
-                        )
-                    ),
-                    yes: self.t("Terminer", "End"),
-                    job: signal(Signal::Term),
-                });
+            ui.label(RichText::new(rights).font(theme::small()).color(p.ink_2));
+            let (icon, _) = ui.allocate_exact_size(vec2(14., 14.), Sense::hover());
+            Icon::Shield.paint(ui, icon.center(), 13., p.ink_2);
+            ui.add_space(8.);
+            let (icon, name) = if self.paused {
+                (Icon::Play, self.t("Reprendre", "Resume"))
+            } else {
+                (Icon::Pause, self.t("Mettre en pause", "Pause"))
+            };
+            let (rect, response) = ui.allocate_exact_size(vec2(24., 22.), Sense::click());
+            response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name));
+            if response.hovered() || response.has_focus() {
+                ui.painter().rect_filled(rect, 4., p.hover_strong);
             }
-            if ui.button(self.t("Forcer l’arrêt", "Force stop")).clicked() {
-                self.question = Some(Question {
-                    text: format!(
-                        "{} {} ({}) ? {}",
-                        self.t("Forcer l’arrêt de", "Force stop"),
-                        p.name,
-                        p.pid,
-                        self.t(
-                            "Le processus ne pourra rien enregistrer.",
-                            "The process cannot save anything first."
-                        )
-                    ),
-                    yes: self.t("Forcer l’arrêt", "Force stop"),
-                    job: signal(Signal::Kill),
-                });
+            icon.paint(ui, rect.center(), 13., p.ink);
+            if response.on_hover_text(name).clicked() {
+                self.paused = !self.paused;
             }
-            if ui.button(self.t("Suspendre", "Suspend")).clicked() {
-                self.send(signal(Signal::Stop));
-            }
-            if ui.button(self.t("Reprendre", "Resume")).clicked() {
-                self.send(signal(Signal::Continue));
-            }
-            let priorities = [
-                (-5, self.t("Haute (−5)", "High (−5)")),
-                (0, self.t("Normale (0)", "Normal (0)")),
-                (10, self.t("Basse (10)", "Low (10)")),
-                (19, self.t("Très basse (19)", "Lowest (19)")),
-            ];
-            let nice = linux::nice(p.pid);
-            let shown = nice.map_or("–".to_owned(), |n| format!("nice {n}"));
-            ui.label(self.t("Priorité", "Priority"));
-            ComboBox::from_id_salt("nice")
-                .selected_text(shown)
+            let every = |ms: u64| {
+                let seconds = lang.number(ms as f64 / 1000., usize::from(!ms.is_multiple_of(1000)));
+                format!("{} {seconds} s", lang.t("Toutes les", "Updates every"))
+            };
+            let shown = if self.paused {
+                self.t("En pause", "Paused").to_owned()
+            } else {
+                every(self.settings.interval_ms)
+            };
+            let before = self.settings.interval_ms;
+            combo("interval")
+                .selected_text(RichText::new(shown).font(theme::small()))
                 .show_ui(ui, |ui| {
-                    for (value, name) in priorities {
-                        if ui.selectable_label(nice == Some(value), name).clicked() {
-                            self.send(Job::Renice {
-                                pid: p.pid,
-                                started: p.started,
-                                nice: value,
-                            });
-                        }
+                    for ms in INTERVALS {
+                        ui.selectable_value(&mut self.settings.interval_ms, ms, every(ms));
                     }
                 });
-            if ui
-                .button(self.t("Copier la commande", "Copy command"))
-                .clicked()
-            {
-                ui.ctx().copy_text(command.clone());
+            if self.settings.interval_ms != before {
+                self.paused = false;
+                self.configure();
             }
+            ui.min_rect().left()
         });
-        ui.add_space(6.);
-    }
+        let end = tools.inner - 12.;
 
-    fn performance(&self, ui: &mut Ui) {
-        let (s, h, lang) = (&self.snapshot, &self.history, self.lang);
-        let rate = |bytes: u64| format!("{}/s", lang.bytes(bytes));
-        ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
-            ui.columns(2, |ui| {
-                let load = s.load.map(|l| lang.number(l, 2)).join("  ");
-                graph(
-                    &mut ui[0],
-                    self.t("Processeur", "Processor"),
-                    &format!(
-                        "{} % · {} {load}",
-                        lang.number(s.cpu.into(), 0),
-                        self.t("charge", "load")
-                    ),
-                    &[(&h.cpu, CPU)],
-                    Some(100.),
-                );
-                graph(
-                    &mut ui[1],
-                    self.t("Mémoire", "Memory"),
-                    &format!(
-                        "{} / {} · swap {}",
-                        lang.bytes(s.memory_used),
-                        lang.bytes(s.memory_total),
-                        lang.bytes(s.swap_used)
-                    ),
-                    &[(&h.memory, MEMORY)],
-                    Some(100.),
-                );
-                graph(
-                    &mut ui[0],
-                    self.t("Disques", "Disks"),
-                    &format!(
-                        "{} {} · {} {}",
-                        self.t("lecture", "read"),
-                        rate(s.disk_read),
-                        self.t("écriture", "write"),
-                        rate(s.disk_written)
-                    ),
-                    &[(&h.read, DISK), (&h.written, NETWORK)],
-                    None,
-                );
-                graph(
-                    &mut ui[1],
-                    self.t("Réseau", "Network"),
-                    &format!(
-                        "{} {} · {} {}",
-                        self.t("réception", "received"),
-                        rate(s.received),
-                        self.t("envoi", "sent"),
-                        rate(s.sent)
-                    ),
-                    &[(&h.received, NETWORK), (&h.sent, CPU)],
-                    None,
-                );
-            });
-            for gpu in &s.gpus {
-                let mut parts = Vec::new();
-                if gpu.asleep {
-                    parts.push(self.t("en veille", "asleep").to_owned());
-                }
-                if let Some(usage) = gpu.usage {
-                    parts.push(format!("{} %", lang.number(usage.into(), 0)));
-                }
-                if let (Some(used), Some(total)) = (gpu.memory_used, gpu.memory_total) {
-                    parts.push(format!("{} / {}", lang.bytes(used), lang.bytes(total)));
-                }
-                if let Some(t) = gpu.temperature {
-                    parts.push(format!("{} °C", lang.number(t.into(), 0)));
-                }
-                ui.horizontal_wrapped(|ui| {
-                    ui.strong("GPU");
-                    ui.label(&gpu.name);
-                    ui.weak(parts.join(" · "));
-                });
-            }
-            if s.gpus.iter().any(|gpu| gpu.usage.is_some()) {
-                graph(ui, "GPU", "", &[(&h.gpu, GPU)], Some(100.));
-            }
-            ui.add_space(10.);
-            ui.strong(self.t("Cœurs logiques", "Logical cores"));
-            ui.horizontal_wrapped(|ui| {
-                for (index, usage) in s.cores.iter().enumerate() {
-                    let text = format!("{index} : {} %", lang.number((*usage).into(), 0));
-                    ui.add(
-                        egui::ProgressBar::new(usage / 100.)
-                            .desired_width(120.)
-                            .fill(CPU.gamma_multiply(0.6))
-                            .text(text),
-                    );
-                }
-            });
-            if !s.temperatures.is_empty() {
-                ui.add_space(10.);
-                ui.strong(self.t("Températures", "Temperatures"));
-                egui::Grid::new("temperatures")
-                    .num_columns(4)
-                    .spacing([24., 4.])
-                    .show(ui, |ui| {
-                        for pair in s.temperatures.chunks(2) {
-                            for (label, value) in pair {
-                                ui.label(label);
-                                ui.monospace(format!("{} °C", lang.number((*value).into(), 0)));
-                            }
-                            ui.end_row();
-                        }
-                    });
-            }
-        });
-    }
-
-    fn service_list(&mut self, ui: &mut Ui) {
-        let mut act = None;
-        let services = match &self.services {
-            None => {
-                ui.spinner();
-                return;
-            }
-            Some(Err(error)) => {
-                ui.label(self.t("Cette page demande systemd.", "This page needs systemd."));
-                ui.weak(error);
-                return;
-            }
-            Some(Ok(services)) => services.clone(),
-        };
-        let chosen = services
-            .iter()
-            .find(|s| self.service.as_ref() == Some(&(s.name.clone(), s.user)));
-        ui.horizontal(|ui| {
-            self.search_box(ui);
-            ui.add_enabled_ui(chosen.is_some(), |ui| {
-                for (fr, en, action) in [
-                    ("Démarrer", "Start", ServiceAction::Start),
-                    ("Arrêter", "Stop", ServiceAction::Stop),
-                    ("Redémarrer", "Restart", ServiceAction::Restart),
-                ] {
-                    if ui.button(self.t(fr, en)).clicked() {
-                        act = Some((action, self.t(fr, en)));
-                    }
-                }
-            });
-        });
-        if let (Some((action, verb)), Some(service)) = (act, chosen) {
-            let job = Job::Service(service.clone(), action);
-            if action == ServiceAction::Start {
-                self.send(job);
-            } else {
-                self.question = Some(Question {
-                    text: format!("{verb} {} ?", service.name),
-                    yes: verb,
-                    job,
-                });
-            }
-        }
-        ui.add_space(6.);
-        let search = self.search.trim().to_lowercase();
-        let sort = self.sorts[1];
-        let mut rows: Vec<_> = services
-            .iter()
-            .filter(|s| {
-                s.name.to_lowercase().contains(&search)
-                    || s.description.to_lowercase().contains(&search)
-            })
-            .collect();
-        rows.sort_by(|a, b| {
-            let order = match sort.column {
-                0 => by_text(&a.name, &b.name),
-                1 => (&a.active, &a.sub).cmp(&(&b.active, &b.sub)),
-                2 => a.user.cmp(&b.user),
-                _ => by_text(&a.description, &b.description),
-            };
-            directed(order, sort).then_with(|| a.name.cmp(&b.name))
-        });
-        let columns = [
-            column(self.t("Service", "Service"), 300., false),
-            column(self.t("État", "State"), 150., false),
-            column(self.t("Portée", "Scope"), 110., false),
-            column(self.t("Description", "Description"), 0., false),
-        ];
-        let (own, system) = (self.t("utilisateur", "user"), self.t("système", "system"));
-        let clicked = table::show(
-            ui,
-            "services",
-            &columns,
-            &mut self.sorts[1],
-            rows.len(),
-            |row| self.service.as_ref() == Some(&(rows[row].name.clone(), rows[row].user)),
-            |row, column| {
-                let s = rows[row];
-                match column {
-                    0 => s.name.trim_end_matches(".service").to_owned(),
-                    1 => format!("{} ({})", s.active, s.sub),
-                    2 => if s.user { own } else { system }.to_owned(),
-                    _ => s.description.clone(),
-                }
-            },
-        );
-        if let Some(row) = clicked {
-            self.service = Some((rows[row].name.clone(), rows[row].user));
-        }
-    }
-
-    fn connection_list(&mut self, ui: &mut Ui) {
-        self.search_box(ui);
-        ui.add_space(6.);
-        let names: HashMap<u32, &str> = self
-            .snapshot
-            .processes
-            .iter()
-            .map(|p| (p.pid, p.name.as_str()))
-            .collect();
-        let name = |c: &Connection| {
-            c.pid
-                .and_then(|pid| names.get(&pid).copied())
-                .unwrap_or("–")
-        };
-        let search = self.search.trim().to_lowercase();
-        let sort = self.sorts[2];
-        let mut rows: Vec<_> = self
-            .connections
-            .iter()
-            .filter(|c| {
-                search.is_empty()
-                    || [name(c), c.protocol, c.state]
-                        .iter()
-                        .any(|text| text.to_lowercase().contains(&search))
-                    || c.local.to_string().contains(&search)
-                    || c.remote.to_string().contains(&search)
-            })
-            .collect();
-        rows.sort_by(|a, b| {
-            let order = match sort.column {
-                0 => a.protocol.cmp(b.protocol),
-                1 => a.local.cmp(&b.local),
-                2 => a.remote.cmp(&b.remote),
-                3 => a.state.cmp(b.state),
-                4 => by_text(name(a), name(b)),
-                _ => a.pid.cmp(&b.pid),
-            };
-            directed(order, sort).then(a.local.cmp(&b.local))
-        });
-        let columns = [
-            column(self.t("Protocole", "Protocol"), 100., false),
-            column(self.t("Adresse locale", "Local address"), 230., false),
-            column(self.t("Adresse distante", "Remote address"), 0., false),
-            column(self.t("État", "State"), 120., false),
-            column(self.t("Processus", "Process"), 170., false),
-            column("PID", 80., true),
-        ];
-        table::show(
-            ui,
-            "connections",
-            &columns,
-            &mut self.sorts[2],
-            rows.len(),
-            |_| false,
-            |row, column| {
-                let c = rows[row];
-                match column {
-                    0 => c.protocol.to_owned(),
-                    1 => c.local.to_string(),
-                    2 => c.remote.to_string(),
-                    3 => c.state.to_owned(),
-                    4 => name(c).to_owned(),
-                    _ => c.pid.map_or("–".into(), |pid| pid.to_string()),
-                }
-            },
-        );
-    }
-
-    fn startup_list(&mut self, ui: &mut Ui) {
-        let mut switch = None;
-        ui.horizontal(|ui| {
-            self.search_box(ui);
-            let mut apps = self.startup.iter();
-            let chosen = apps.find(|app| self.startup_file.as_ref() == Some(&app.file));
-            let text = match chosen {
-                Some(app) if app.enabled => self.t("Désactiver", "Disable"),
-                _ => self.t("Activer", "Enable"),
-            };
-            if ui
-                .add_enabled(chosen.is_some(), Button::new(text))
-                .clicked()
-            {
-                switch = chosen.cloned();
-            }
-        });
-        if let Some(app) = switch {
-            let enabled = !app.enabled;
-            self.send(Job::Startup(app, enabled));
-        }
-        ui.weak(self.t(
-            "Entrées XDG (~/.config/autostart, /etc/xdg/autostart). Les programmes lancés par la configuration de Hyprland ou de Sway n’y figurent pas.",
-            "XDG entries (~/.config/autostart, /etc/xdg/autostart). Programs started by the Hyprland or Sway configuration are not among them.",
-        ));
-        ui.add_space(6.);
-        let search = self.search.trim().to_lowercase();
-        let sort = self.sorts[3];
-        let mut rows: Vec<_> = self
-            .startup
-            .iter()
-            .filter(|app| app.name.to_lowercase().contains(&search))
-            .collect();
-        rows.sort_by(|a, b| {
-            let order = match sort.column {
-                0 => by_text(&a.name, &b.name),
-                1 => b.enabled.cmp(&a.enabled),
-                2 => a.system.cmp(&b.system),
-                _ => by_text(&a.command, &b.command),
-            };
-            directed(order, sort).then_with(|| a.file.cmp(&b.file))
-        });
-        let columns = [
-            column(self.t("Nom", "Name"), 260., false),
-            column(self.t("État", "State"), 110., false),
-            column(self.t("Portée", "Scope"), 110., false),
-            column(self.t("Commande", "Command"), 0., false),
-        ];
-        let lang = self.lang;
-        let clicked = table::show(
-            ui,
-            "startup",
-            &columns,
-            &mut self.sorts[3],
-            rows.len(),
-            |row| self.startup_file.as_ref() == Some(&rows[row].file),
-            |row, column| {
-                let app = rows[row];
-                match column {
-                    0 => app.name.clone(),
-                    1 if app.enabled => lang.t("activé", "enabled").to_owned(),
-                    1 => lang.t("désactivé", "disabled").to_owned(),
-                    2 if app.system => lang.t("système", "system").to_owned(),
-                    2 => lang.t("utilisateur", "user").to_owned(),
-                    _ => app.command.clone(),
-                }
-            },
-        );
-        if let Some(row) = clicked {
-            self.startup_file = Some(rows[row].file.clone());
-        }
-    }
-
-    fn specifications(&mut self, ui: &mut Ui) {
-        let (mut copy, mut save) = (false, false);
-        ui.horizontal(|ui| {
-            copy = ui.button(self.t("Copier", "Copy")).clicked();
-            save = ui
-                .button(self.t("Enregistrer en Markdown", "Save as Markdown"))
-                .clicked();
-            ui.weak(self.t(
-                "Sans numéro de série ni adresse.",
-                "No serial number, no address.",
-            ));
-        });
-        if copy || save {
-            let text = specs::markdown(&self.specs, self.lang);
-            if copy {
-                ui.ctx().copy_text(text);
-                let done = self.t("Copié", "Copied");
-                self.say(done.to_owned(), false);
-            } else {
-                self.export("specs", "md", &text);
-            }
-        }
-        ui.add_space(6.);
-        if self.specs.is_empty() {
-            ui.spinner();
-        }
-        ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
-            for section in &self.specs {
-                ui.add_space(8.);
-                ui.strong(section.title);
-                egui::Grid::new(section.title)
-                    .num_columns(2)
-                    .min_col_width(170.)
-                    .spacing([16., 6.])
-                    .show(ui, |ui| {
-                        for (name, value) in &section.rows {
-                            ui.weak(*name);
-                            ui.label(value);
-                            ui.end_row();
-                        }
-                    });
-            }
-        });
-    }
-
-    fn preferences(&mut self, ui: &mut Ui) {
-        let before = self.settings.clone();
-        ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
-            ui.spacing_mut().item_spacing.y = 10.;
-            ui.strong(self.t("Langue", "Language"));
-            ui.horizontal(|ui| {
-                for (lang, name) in [(Lang::Fr, "Français"), (Lang::En, "English")] {
-                    if ui.selectable_label(self.lang == lang, name).clicked() {
-                        self.set_lang(lang);
-                    }
-                }
-            });
-            let text = self.t(
-                "Demander la langue à chaque lancement",
-                "Ask for the language at every start",
+        if let Some((message, error, _)) = &self.toast {
+            let color = if *error { p.danger } else { p.ink };
+            let place = Rect::from_min_max(pos2(x, bar.top()), pos2(end, bar.bottom()));
+            text(
+                ui,
+                place,
+                Align2::LEFT_CENTER,
+                message,
+                theme::body(),
+                color,
             );
-            ui.checkbox(&mut self.settings.ask_lang, text);
-            ui.separator();
-            ui.strong(self.t("Thème", "Theme"));
-            ui.horizontal(|ui| {
-                for (theme, fr, en) in [
-                    (Theme::System, "Système", "System"),
-                    (Theme::Dark, "Sombre", "Dark"),
-                    (Theme::Light, "Clair", "Light"),
-                ] {
-                    let text = self.t(fr, en);
-                    ui.selectable_value(&mut self.settings.theme, theme, text);
-                }
-            });
-            ui.separator();
-            ui.strong(self.t("Actualisation", "Refresh"));
-            ui.horizontal(|ui| {
-                for ms in [500, 1000, 1500, 3000, 5000] {
-                    let text = format!("{} s", self.lang.number(ms as f64 / 1000., 1));
-                    ui.selectable_value(&mut self.settings.interval_ms, ms, text);
-                }
-            });
-            ui.separator();
-            ui.strong(self.t("Alertes", "Alerts"));
-            let text = self.t(
-                "Notifier quand une mesure reste au-dessus de son seuil",
-                "Notify when a reading stays above its limit",
-            );
-            ui.checkbox(&mut self.settings.alerts, text);
-            let names = [
-                self.t("Processeur", "Processor"),
-                self.t("Mémoire", "Memory"),
-                self.t("Température", "Temperature"),
-            ];
-            let on = self.settings.alerts;
-            let s = &mut self.settings;
-            for (name, value, unit) in [
-                (names[0], &mut s.alert_cpu, " %"),
-                (names[1], &mut s.alert_memory, " %"),
-                (names[2], &mut s.alert_temperature, " °C"),
-            ] {
-                let slider = Slider::new(value, 40.0..=100.)
-                    .suffix(unit)
-                    .step_by(1.)
-                    .fixed_decimals(0);
-                ui.add_enabled(on, slider.text(name));
+            return;
+        }
+        let s = &self.snapshot;
+        let threads: usize = s.processes.iter().map(|process| process.threads).sum();
+        for (name, value) in [
+            (
+                self.t("Processus", "Processes"),
+                s.processes.len().to_string(),
+            ),
+            ("Threads", threads.to_string()),
+            (self.t("En cache", "Cached"), lang.bytes(s.cached)),
+            ("Swap", lang.bytes(s.swap_used)),
+            (self.t("Actif depuis", "Up time"), lang.duration(s.uptime)),
+        ] {
+            let width = |text: &str| {
+                let font = theme::small();
+                let galley = ui.painter().layout_no_wrap(text.to_owned(), font, p.ink);
+                galley.size().x
+            };
+            let whole = width(name) + 5. + width(&value);
+            if x + whole > end {
+                break;
             }
-            ui.separator();
-            ui.weak(self.t(
-                "Vigie est libre (AGPL-3.0) et dérivé d’Argus, de Ray-lea.",
-                "Vigie is free software (AGPL-3.0) derived from Argus, by Ray-lea.",
-            ));
-            ui.hyperlink_to("github.com/Jimo0x/Vigie", "https://github.com/Jimo0x/Vigie");
+            let at = Rect::from_min_max(pos2(x, bar.top()), pos2(x + whole + 1., bar.bottom()));
+            text(ui, at, Align2::LEFT_CENTER, name, theme::small(), p.ink_3);
+            text(
+                ui,
+                at,
+                Align2::RIGHT_CENTER,
+                &value,
+                theme::small(),
+                p.ink_2,
+            );
+            x += whole + 20.;
+        }
+    }
+
+    /// Without the system's frame, the window's own edges resize it.
+    fn edges(&self, ctx: &egui::Context) {
+        use ResizeDirection::{
+            East, North, NorthEast, NorthWest, South, SouthEast, SouthWest, West,
+        };
+        let window = ctx.content_rect();
+        let (at, pressed, free) = ctx.input(|i| {
+            let view = i.viewport();
+            let filled = view.maximized.unwrap_or(false) || view.fullscreen.unwrap_or(false);
+            (i.pointer.hover_pos(), i.pointer.primary_pressed(), !filled)
         });
-        // A slider being dragged is saved once, when it is let go.
-        let settled = !ui.input(|i| i.pointer.any_down());
-        let id = Id::unique("settings-changed");
-        let changed = before != self.settings || ui.data(|d| d.get_temp(id).unwrap_or(false));
-        ui.data_mut(|d| d.insert_temp(id, changed && !settled));
-        if changed && settled {
-            self.configure();
+        let Some(at) = at.filter(|_| free) else {
+            return;
+        };
+        const EDGE: f32 = 5.;
+        let (west, east) = (at.x < window.left() + EDGE, at.x > window.right() - EDGE);
+        let (north, south) = (at.y < window.top() + EDGE, at.y > window.bottom() - EDGE);
+        let (direction, cursor) = match (north, south, west, east) {
+            (true, _, true, _) => (NorthWest, CursorIcon::ResizeNorthWest),
+            (true, _, _, true) => (NorthEast, CursorIcon::ResizeNorthEast),
+            (_, true, true, _) => (SouthWest, CursorIcon::ResizeSouthWest),
+            (_, true, _, true) => (SouthEast, CursorIcon::ResizeSouthEast),
+            (true, ..) => (North, CursorIcon::ResizeNorth),
+            (_, true, ..) => (South, CursorIcon::ResizeSouth),
+            (_, _, true, _) => (West, CursorIcon::ResizeWest),
+            (_, _, _, true) => (East, CursorIcon::ResizeEast),
+            _ => return,
+        };
+        ctx.set_cursor_icon(cursor);
+        if pressed {
+            ctx.send_viewport_cmd(ViewportCommand::BeginResize(direction));
         }
     }
 
     // ---- Dialogs -------------------------------------------------------------------
 
     fn language_dialog(&mut self, ctx: &egui::Context) {
-        Modal::new(Id::unique("language")).show(ctx, |ui| {
-            ui.set_width(380.);
+        dialog(ctx, "language").show(ctx, |ui| {
+            ui.set_width(400.);
             ui.vertical_centered(|ui| {
-                ui.add_space(8.);
-                ui.heading("Vigie");
+                ui.add_space(12.);
+                let (place, _) = ui.allocate_exact_size(vec2(56., 56.), Sense::hover());
+                logo(ui, place.center(), 56.);
+                ui.add_space(6.);
+                ui.label(RichText::new("Vigie").font(theme::semibold(20.)));
                 ui.label("Choisissez votre langue");
-                ui.label("Choose your language");
+                ui.weak("Choose your language");
                 ui.add_space(12.);
             });
             ui.columns(2, |ui| {
@@ -1067,8 +696,8 @@ impl Vigie {
                     .iter_mut()
                     .zip([(Lang::Fr, "Français"), (Lang::En, "English")])
                 {
-                    let button = Button::new(RichText::new(name).size(18.))
-                        .min_size(vec2(ui.available_width(), 56.));
+                    let button = Button::new(RichText::new(name).size(16.))
+                        .min_size(vec2(ui.available_width(), 48.));
                     let response = ui.vertical_centered_justified(|ui| ui.add(button)).inner;
                     if response.clicked() {
                         self.ask_lang = false;
@@ -1087,12 +716,15 @@ impl Vigie {
             return;
         };
         let (mut yes, mut no) = (false, false);
-        let modal = Modal::new(Id::unique("question")).show(ctx, |ui| {
-            ui.set_width(380.);
-            ui.label(&question.text);
-            ui.add_space(12.);
+        let modal = dialog(ctx, "question").show(ctx, |ui| {
+            let p = palette(ui);
+            ui.set_width(400.);
+            ui.add_space(4.);
+            ui.add(egui::Label::new(&question.text).wrap());
+            ui.add_space(16.);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                yes = ui.button(question.yes).clicked();
+                let button = Button::new(RichText::new(question.yes).color(p.on_accent));
+                yes = ui.add(button.fill(p.accent)).clicked();
                 no = ui.button(self.lang.t("Annuler", "Cancel")).clicked();
             });
         });
@@ -1108,6 +740,12 @@ impl Vigie {
 
 impl eframe::App for Vigie {
     fn ui(&mut self, ui: &mut Ui, _: &mut eframe::Frame) {
+        self.draw(ui);
+    }
+}
+
+impl Vigie {
+    fn draw(&mut self, ui: &mut Ui) {
         self.read_news();
         ui.ctx().set_theme(match self.settings.theme {
             Theme::System => egui::ThemePreference::System,
@@ -1116,23 +754,44 @@ impl eframe::App for Vigie {
         });
         const SHOWN: Duration = Duration::from_secs(6);
         self.toast.take_if(|(_, _, since)| since.elapsed() > SHOWN);
-        Panel::left("navigation")
+        let p = palette(ui);
+        let frame = |x, y| {
+            Frame::new()
+                .fill(p.window)
+                .inner_margin(Margin::symmetric(x, y))
+        };
+        Panel::top("title")
             .resizable(false)
-            .exact_size(160.)
-            .show(ui, |ui| self.navigation(ui));
+            .show_separator_line(false)
+            .exact_size(48.)
+            .frame(frame(0, 0))
+            .show(ui, |ui| self.title_bar(ui));
+        Panel::top("tabs")
+            .resizable(false)
+            .show_separator_line(false)
+            .exact_size(38.)
+            .frame(frame(13, 0))
+            .show(ui, |ui| self.tabs(ui));
         Panel::bottom("status")
             .resizable(false)
+            .show_separator_line(false)
+            .exact_size(31.)
+            .frame(frame(13, 0))
             .show(ui, |ui| self.status(ui));
-        CentralPanel::default().show(ui, |ui| match self.page {
-            Page::Processes => self.processes(ui),
-            Page::Performance => self.performance(ui),
-            Page::Services => self.service_list(ui),
-            Page::Connections => self.connection_list(ui),
-            Page::Startup => self.startup_list(ui),
-            Page::Specs => self.specifications(ui),
-            Page::Settings => self.preferences(ui),
-        });
+        CentralPanel::default()
+            .frame(frame(13, 0))
+            .show(ui, |ui| match self.page {
+                Page::Processes => self.processes(ui),
+                Page::Performance => self.performance(ui),
+                Page::Services => self.service_list(ui),
+                Page::Connections => self.connection_list(ui),
+                Page::Startup => self.startup_list(ui),
+                Page::Specs => self.specifications(ui),
+                Page::Settings => self.preferences(ui),
+                Page::About => self.about(ui),
+            });
         let ctx = ui.ctx().clone();
+        self.edges(&ctx);
         if self.ask_lang {
             self.language_dialog(&ctx);
         } else {
@@ -1141,110 +800,162 @@ impl eframe::App for Vigie {
     }
 }
 
-fn status(name: &str, lang: Lang) -> &str {
-    match name {
-        "Runnable" => lang.t("en cours", "running"),
-        "Sleeping" => lang.t("en attente", "sleeping"),
-        "Idle" => lang.t("inactif", "idle"),
-        "Stopped" => lang.t("suspendu", "stopped"),
-        "Zombie" => "zombie",
-        other => other,
-    }
-}
-
-/// Lines over the last samples, the newest at the right. Without a `limit`,
-/// the highest value in view is the top.
-fn graph(
-    ui: &mut Ui,
-    title: &str,
-    detail: &str,
-    lines: &[(&VecDeque<f32>, Color32)],
-    limit: Option<f32>,
-) {
-    ui.horizontal_wrapped(|ui| {
-        ui.strong(title);
-        ui.weak(detail);
-    });
-    let size = vec2(ui.available_width(), 110.);
-    let (rect, response) = ui.allocate_exact_size(size, Sense::hover());
-    response.widget_info(|| {
-        egui::WidgetInfo::labeled(egui::Role::Image, true, format!("{title} {detail}"))
-    });
-    let painter = ui.painter().with_clip_rect(rect);
-    painter.rect_filled(rect, 4., ui.visuals().extreme_bg_color);
-    let grid = ui.visuals().widgets.noninteractive.bg_stroke;
-    for quarter in 1..4 {
-        let y = rect.top() + rect.height() * quarter as f32 / 4.;
-        painter.hline(rect.x_range(), y, Stroke::new(0.5, grid.color));
-    }
-    let top = limit.unwrap_or_else(|| {
-        let all = lines.iter().flat_map(|(values, _)| values.iter());
-        all.copied().fold(1024., f32::max) * 1.1
-    });
-    let step = rect.width() / (HISTORY - 1) as f32;
-    for (values, color) in lines {
-        let points: Vec<_> = values
-            .iter()
-            .rev()
-            .enumerate()
-            .map(|(age, value)| {
-                let height = (value / top).clamp(0., 1.) * (rect.height() - 4.);
-                egui::pos2(
-                    rect.right() - age as f32 * step,
-                    rect.bottom() - 2. - height,
-                )
-            })
-            .collect();
-        painter.line(points, Stroke::new(1.8, *color));
-    }
-    ui.add_space(10.);
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::linux::Battery;
+    use crate::sampler::{Disk, Network, Process};
+    use eframe::egui::{Event, Modifiers, PointerButton, Pos2, RawInput, Vec2};
+    use std::sync::mpsc::channel;
 
-    fn process(pid: u32, name: &str, cpu: f32) -> Process {
-        Process {
-            pid,
-            name: name.into(),
-            cpu,
-            memory: 10,
-            started: u64::from(pid),
-            ..Default::default()
+    /// A window without a screen: what is drawn, and what is done to it.
+    struct Window {
+        ctx: egui::Context,
+        app: Vigie,
+        jobs: Receiver<Job>,
+        size: Vec2,
+    }
+
+    impl Window {
+        fn open(size: Vec2) -> Self {
+            let ctx = egui::Context::default();
+            egui_extras::install_image_loaders(&ctx);
+            theme::install(&ctx);
+            let (jobs, asked) = channel();
+            let (tell, news) = channel();
+            let mut app = Vigie::new(Settings::default(), Page::Processes, false, jobs, news);
+            app.lang = Lang::Fr;
+            let process = |pid: u32, name: &str| Process {
+                pid,
+                name: name.into(),
+                user: "me".into(),
+                cpu: 50. / pid as f32,
+                memory: 3 << 30,
+                started: 9,
+                command: "é".repeat(700),
+                ..Default::default()
+            };
+            tell.send(News::Snapshot(Box::new(Snapshot {
+                user: "me".into(),
+                cores: vec![10.; 40],
+                memory_total: 8 << 30,
+                disks: vec![Disk::default()],
+                networks: vec![Network::default()],
+                gpus: vec![Default::default()],
+                battery: Some(Battery::default()),
+                temperatures: vec![("x".into(), 50.); 3],
+                processes: vec![process(1, "one"), process(2, "two")],
+                ..Default::default()
+            })))
+            .unwrap();
+            Self {
+                ctx,
+                app,
+                jobs: asked,
+                size,
+            }
+        }
+
+        fn frame(&mut self, events: Vec<Event>) {
+            let input = RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, self.size)),
+                events,
+                ..Default::default()
+            };
+            let mut drawn = self.ctx.run_ui(input, |ui| self.app.draw(ui));
+            // No graphics card is there to take the images.
+            drawn.textures_delta.clear();
+        }
+
+        fn click(&mut self, at: Pos2) {
+            self.frame(vec![Event::PointerMoved(at)]);
+            for pressed in [true, false] {
+                self.frame(vec![Event::PointerButton {
+                    pos: at,
+                    button: PointerButton::Primary,
+                    pressed,
+                    modifiers: Modifiers::NONE,
+                }]);
+            }
         }
     }
 
     #[test]
-    fn rows_are_searched_grouped_and_sorted() {
-        let all = [
-            process(3, "web", 1.),
-            process(1, "web", 2.),
-            process(2, "Shell", 2.5),
-        ];
-        let by_cpu = Sort {
-            column: 3,
-            descending: true,
-        };
-        let pids = |search, grouped| {
-            process_rows(&all, search, grouped, by_cpu)
-                .iter()
-                .map(|row| (row.first.pid, row.count))
-                .collect::<Vec<_>>()
-        };
-        assert_eq!(pids("", false), [(2, 1), (1, 1), (3, 1)]);
-        assert_eq!(pids("", true), [(1, 2), (2, 1)]);
-        assert_eq!(pids("shell", false), [(2, 1)]);
-        assert_eq!(pids("3", false), [(3, 1)]);
+    fn every_page_is_drawn_at_every_size() {
+        for size in [
+            vec2(300., 200.),
+            vec2(700., 500.),
+            vec2(1280., 800.),
+            vec2(2560., 1440.),
+        ] {
+            let mut window = Window::open(size);
+            for page in [
+                Page::Processes,
+                Page::Performance,
+                Page::Services,
+                Page::Startup,
+                Page::Connections,
+                Page::Specs,
+                Page::Settings,
+                Page::About,
+            ] {
+                window.app.page = page;
+                window.frame(Vec::new());
+                window.frame(Vec::new());
+            }
+            window.app.page = Page::Performance;
+            for device in ["cpu", "mem", "disk:", "net:", "gpu:0", "battery"] {
+                window.app.device = device.into();
+                window.app.by_core = device == "cpu";
+                window.frame(Vec::new());
+            }
+        }
     }
 
     #[test]
-    fn exported_fields_are_quoted_and_run_no_formula() {
-        let mut one = process(1, "a\"b", 0.);
-        one.command = "=cmd()".into();
-        let text = csv(&[one]);
-        let line = text.lines().nth(1).unwrap();
-        assert!(line.contains("\"a\"\"b\""), "{line}");
-        assert!(line.ends_with("\"'=cmd()\""), "{line}");
+    fn a_process_is_chosen_and_asked_about_before_it_ends() {
+        let mut window = Window::open(vec2(1280., 800.));
+        window.frame(Vec::new());
+        window.frame(Vec::new());
+        // The rows begin under the band and the header; the first is the category.
+        let row = |index: f32| pos2(300., 276. + 15. + 30. * index);
+        window.click(row(1.));
+        assert_eq!(window.app.process, Some((1, 9)));
+        // "Terminer", at the top of the details pane.
+        window.click(pos2(1000., 306.));
+        assert!(window.app.question.is_some());
+        assert!(window.jobs.try_recv().is_err());
+        window.app.question = None;
+        window.click(row(1.));
+        assert_eq!(window.app.process, None);
+        // The category folds, and takes its rows with it.
+        window.click(row(0.));
+        assert!(window.app.flipped.contains("Background"));
+    }
+
+    #[test]
+    fn a_tab_changes_the_page_and_ctrl_f_the_field() {
+        let mut window = Window::open(vec2(1280., 800.));
+        window.frame(Vec::new());
+        window.app.search = "x".into();
+        window.click(pos2(150., 64.));
+        assert_eq!(window.app.page, Page::Performance);
+        assert!(window.app.search.is_empty());
+        assert!(matches!(
+            window.jobs.try_recv(),
+            Ok(Job::Show(Page::Performance))
+        ));
+        window.app.page = Page::Services;
+        window.frame(Vec::new());
+        let key = |pressed| Event::Key {
+            key: Key::F,
+            physical_key: None,
+            pressed,
+            repeat: false,
+            modifiers: Modifiers::CTRL | Modifiers::COMMAND,
+        };
+        window.frame(vec![key(true)]);
+        window.frame(vec![key(false), Event::Text("ssh".into())]);
+        assert_eq!(window.app.search, "ssh");
     }
 }

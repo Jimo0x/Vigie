@@ -4,10 +4,16 @@
 mod app;
 mod i18n;
 mod linux;
+mod lists;
+mod performance;
+mod preferences;
+mod processes;
 mod sampler;
 mod settings;
 mod specs;
 mod table;
+mod theme;
+mod widgets;
 
 use i18n::Lang;
 use sampler::{Page, Sampler};
@@ -22,7 +28,7 @@ Vigie, moniteur système pour Linux / system monitor for Linux
   vigie --json             un relevé complet en JSON / one full reading as JSON
   vigie --version | --help
 
-PAGE: processes performance services connections startup specs settings
+PAGE: processes performance services connections startup specs settings about
 ";
 
 /// Unlike `print!`, no panic when the reader (`| head`) has gone.
@@ -43,6 +49,7 @@ fn page(name: &str) -> Option<Page> {
         "startup" => Page::Startup,
         "specs" => Page::Specs,
         "settings" => Page::Settings,
+        "about" => Page::About,
         _ => return None,
     })
 }

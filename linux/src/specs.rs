@@ -2,11 +2,24 @@
 //! printed with `vigie --specs`. No serial number and no address is read.
 
 use crate::i18n::Lang;
-use crate::linux::{Gpu, read};
+use crate::linux::{self, Gpu, read};
 use std::path::Path;
 use sysinfo::{Disks, System};
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Part {
+    System,
+    Computer,
+    Processor,
+    Memory,
+    Graphics,
+    Storage,
+    Network,
+    Battery,
+}
+
 pub struct Section {
+    pub part: Part,
     pub title: &'static str,
     pub rows: Vec<(&'static str, String)>,
 }
@@ -28,7 +41,23 @@ fn join(parts: [Option<String>; 2]) -> Option<String> {
     (!text.is_empty()).then_some(text)
 }
 
-pub fn collect(system: &System, disks: &Disks, gpus: &[Gpu], lang: Lang) -> Vec<Section> {
+/// systemd names wireless interfaces `wl…`, wired ones `en…` or `eth…`.
+pub fn adapter(interface: &str, lang: Lang) -> &'static str {
+    match interface.get(..2) {
+        Some("wl") => "Wi-Fi",
+        Some("en" | "et") => "Ethernet",
+        Some("ww") => lang.t("Mobile", "Cellular"),
+        _ => lang.t("Interface", "Interface"),
+    }
+}
+
+pub fn collect(
+    system: &System,
+    disks: &Disks,
+    gpus: &[Gpu],
+    networks: &[(String, String)],
+    lang: Lang,
+) -> Vec<Section> {
     let t = |fr, en| lang.t(fr, en);
     let some = |rows: Vec<(&'static str, Option<String>)>| {
         rows.into_iter()
@@ -44,6 +73,7 @@ pub fn collect(system: &System, disks: &Disks, gpus: &[Gpu], lang: Lang) -> Vec<
         .map(|khz| format!("{} GHz", lang.number(khz / 1e6, 2)));
     let mut sections = vec![
         Section {
+            part: Part::System,
             title: t("Système", "System"),
             rows: some(vec![
                 (
@@ -61,6 +91,7 @@ pub fn collect(system: &System, disks: &Disks, gpus: &[Gpu], lang: Lang) -> Vec<
             ]),
         },
         Section {
+            part: Part::Computer,
             title: t("Ordinateur", "Computer"),
             rows: some(vec![
                 (
@@ -75,6 +106,7 @@ pub fn collect(system: &System, disks: &Disks, gpus: &[Gpu], lang: Lang) -> Vec<
             ]),
         },
         Section {
+            part: Part::Processor,
             title: t("Processeur", "Processor"),
             rows: some(vec![
                 (
@@ -96,6 +128,7 @@ pub fn collect(system: &System, disks: &Disks, gpus: &[Gpu], lang: Lang) -> Vec<
             ]),
         },
         Section {
+            part: Part::Memory,
             title: t("Mémoire", "Memory"),
             rows: some(vec![
                 ("RAM", Some(lang.bytes(system.total_memory()))),
@@ -107,6 +140,7 @@ pub fn collect(system: &System, disks: &Disks, gpus: &[Gpu], lang: Lang) -> Vec<
         },
     ];
     sections.push(Section {
+        part: Part::Graphics,
         title: t("Graphismes", "Graphics"),
         rows: gpus
             .iter()
@@ -119,10 +153,12 @@ pub fn collect(system: &System, disks: &Disks, gpus: &[Gpu], lang: Lang) -> Vec<
     // One line per device: btrfs subvolumes are the same disk mounted again.
     let mut seen = std::collections::HashSet::new();
     sections.push(Section {
+        part: Part::Storage,
         title: t("Stockage", "Storage"),
         rows: disks
             .iter()
-            .filter(|disk| seen.insert(disk.name().to_owned()))
+            // Containers mount their layers as volumes without a size.
+            .filter(|disk| disk.total_space() > 0 && seen.insert(disk.name().to_owned()))
             .map(|disk| {
                 (
                     t("Volume", "Volume"),
@@ -136,28 +172,40 @@ pub fn collect(system: &System, disks: &Disks, gpus: &[Gpu], lang: Lang) -> Vec<
             })
             .collect(),
     });
-    let battery = std::fs::read_dir("/sys/class/power_supply")
-        .into_iter()
-        .flatten()
-        .flatten()
-        .map(|entry| entry.path())
-        .find(|path| read(path.join("type")).as_deref() == Some("Battery"));
-    if let Some(path) = battery {
+    sections.push(Section {
+        part: Part::Network,
+        title: t("Réseau", "Network"),
+        rows: networks
+            .iter()
+            .map(|(interface, model)| (adapter(interface, lang), model.clone()))
+            .collect(),
+    });
+    // The disks themselves, before the volumes on them.
+    if let Some(storage) = sections.iter_mut().find(|s| s.part == Part::Storage) {
+        let found = linux::disks().into_iter().map(|disk| {
+            let size = lang.bytes(disk.size);
+            let text = format!("{} · {} · {size}", disk.model, disk.kind);
+            (t("Disque", "Disk"), text)
+        });
+        storage.rows.splice(0..0, found);
+    }
+    if let Some(path) = linux::battery_dir() {
         let number = |file: &str| read(path.join(file))?.parse::<f64>().ok();
         let pair = |now, design| Some(number(now)? / number(design)? * 100.);
         let health = pair("energy_full", "energy_full_design")
             .or_else(|| pair("charge_full", "charge_full_design"))
             .filter(|health| health.is_finite());
         sections.push(Section {
+            part: Part::Battery,
             title: t("Batterie", "Battery"),
             rows: some(vec![
                 (
                     "Charge",
-                    number("capacity").map(|n| format!("{} %", lang.number(n, 0))),
+                    number("capacity").map(|n| lang.percent(n as f32, 0)),
                 ),
                 (
                     t("Santé", "Health"),
-                    health.map(|n| format!("{} %", lang.number(n, 0))),
+                    health.map(|n| lang.percent(n as f32, 0)),
                 ),
                 (
                     "Cycles",
