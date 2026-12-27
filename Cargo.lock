@@ -7854,7 +7854,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "vigie"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "anyhow",
  "base64 0.23.1",
@@ -7895,7 +7895,7 @@ dependencies = [
 
 [[package]]
 name = "vigie-app"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "anyhow",
  "log",
@@ -7913,7 +7913,7 @@ dependencies = [
 
 [[package]]
 name = "vigie-core"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "arc-swap",
  "log",
@@ -7927,14 +7927,14 @@ dependencies = [
 
 [[package]]
 name = "vigie-fuzz"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
 name = "vigie-plugin"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -7943,7 +7943,7 @@ dependencies = [
 
 [[package]]
 name = "vigie-plugin-cli"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "vigie-app",
  "vigie-plugin",
@@ -7952,7 +7952,7 @@ dependencies = [
 
 [[package]]
 name = "vigie-service"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "embed-resource",
  "reqwest 0.13.5",
@@ -7966,7 +7966,7 @@ dependencies = [
 
 [[package]]
 name = "vigie-update-signature"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "base64 0.23.1",
  "ml-dsa",
@@ -7978,7 +7978,7 @@ dependencies = [
 
 [[package]]
 name = "vigie-update-signer"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "anyhow",
  "base64 0.23.1",
@@ -7991,7 +7991,7 @@ dependencies = [
 
 [[package]]
 name = "vigie-view-logic"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "base64 0.23.1",
  "log",
@@ -8006,7 +8006,7 @@ dependencies = [
 
 [[package]]
 name = "vigie-window-probe"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "anyhow",
  "half",

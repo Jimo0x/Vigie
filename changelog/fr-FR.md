@@ -2,6 +2,21 @@
 
 [English](en-US.md) · **Français**
 
+## [1.1.0](https://github.com/Jimo0x/Vigie/compare/v1.0.0...v1.1.0) - 2026-12-27
+
+Cette version donne à l’édition Linux le design d’Argus, une page Historique, et le réseau et la carte graphique de chaque processus. L’application Windows ne change pas.
+
+### Nouvelles fonctionnalités
+
+- **Design d’Argus sous Linux**: mêmes couleurs, barre de titre, onglets, bandeau de mesures, catégories, panneau de détails et logo que l’application Windows, en thème sombre et clair. Une page À propos s’ajoute.
+- **Page Historique sous Linux**: processeur, mémoire, disque, réseau, carte graphique, températures et batterie sur 5 minutes à 7 jours, avec les programmes les plus actifs à chaque instant. Zoom à la molette, choix d’une période dans la frise, courbe d’un programme par-dessus celles de l’ordinateur. L’enregistrement a lieu tant que Vigie est ouverte et reste sur le disque ; les paramètres le désactivent, le suppriment ou changent sa durée.
+- **Réseau et carte graphique par processus sous Linux**: deux colonnes dans Processus, les détails et l’export CSV. Le réseau compte les connexions TCP de vos propres processus, pas l’UDP.
+- **Un graphique par appareil sous Linux**: chaque disque, chaque carte réseau et la batterie ont leur page dans Performances.
+
+### Autres changements
+
+- **Usage des cartes Intel sous Linux**: il est calculé à partir de vos processus, faute de total publié par le pilote.
+
 ## [1.0.0](https://github.com/Jimo0x/Vigie/releases/tag/v1.0.0) - 2026-12-27
 
 Première version de Vigie, dérivée d’[Argus](https://github.com/Ray-lea/Argus) 0.9.2 de Ray-lea et de ses contributeurs. Les entrées antérieures à 1.0.0 sont celles d’Argus.

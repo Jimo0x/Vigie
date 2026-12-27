@@ -1,7 +1,7 @@
 # Arch Linux, Omarchy, Manjaro, EndeavourOS: run `makepkg -si` in this folder.
 # Maintainer: Jimo0x <Jimo0x@users.noreply.github.com>
 pkgname=vigie
-pkgver=1.0.0
+pkgver=1.1.0
 pkgrel=1
 pkgdesc="Native system monitor in French or English: processes, performance, services, connections, specifications"
 arch=('x86_64' 'aarch64')
@@ -10,6 +10,7 @@ license=('AGPL-3.0-or-later')
 depends=('gcc-libs' 'glibc' 'libglvnd' 'libxkbcommon')
 makedepends=('cargo' 'git')
 optdepends=(
+  'iproute2: network use by process'
   'libnotify: alerts'
   'libx11: X11 sessions'
   'libxcursor: X11 sessions'

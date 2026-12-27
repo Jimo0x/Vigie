@@ -2,6 +2,21 @@
 
 **English** · [Français](fr-FR.md)
 
+## [1.1.0](https://github.com/Jimo0x/Vigie/compare/v1.0.0...v1.1.0) - 2026-12-27
+
+This version gives the Linux edition the design of Argus, a History page, and the network and graphics use of each process. The Windows application does not change.
+
+### Features
+
+- **Design of Argus on Linux**: The same colors, title bar, tabs, overview band, categories, details pane and logo as the Windows application, in dark and light themes. An About page is added.
+- **History page on Linux**: Processor, memory, disk, network, graphics card, temperatures and battery over 5 minutes to 7 days, with the busiest programs at each moment. Zoom with the wheel, choose a period in the overview, lay a program's curve over the computer's. Recording takes place while Vigie is open and stays on the disk; the settings turn it off, delete it or change how long it is kept.
+- **Network and graphics use by process on Linux**: Two columns in Processes, the details and the CSV export. Network counts the TCP connections of your own processes, not UDP.
+- **One graph per device on Linux**: Each disk, each network adapter and the battery have their page in Performance.
+
+### Other
+
+- **Usage of Intel cards on Linux**: It is worked out from your processes, as the driver publishes no total.
+
 ## [1.0.0](https://github.com/Jimo0x/Vigie/releases/tag/v1.0.0) - 2026-12-27
 
 First release of Vigie, a fork of [Argus](https://github.com/Ray-lea/Argus) 0.9.2 by Ray-lea and its contributors. The entries below 1.0.0 are those of Argus.
